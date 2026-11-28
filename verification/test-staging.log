@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:staging
+> node tools/test-staging-build.js
+
+PASS staging guards, repeat build, stale asset cleanup and preservation of the last valid build.

@@ -1,0 +1,7 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:party-balances
+> node tools/test-party-balances.js
+
+PASS isolated full database recovery: protected party history, cash, references and tenant read boundaries
+PASS party balance database — directions, balanced journals, replay, conflicts, all-or-nothing, permissions, closed date
