@@ -1490,6 +1490,19 @@ body.pos-pro .main #posCheckoutBtn:disabled {opacity:.5;cursor:not-allowed}
 .sns-treasury-totals {display:flex;gap:8px 15px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .sns-treasury-totals b {color:var(--ink)}
 @media screen{
+  #modal.sns-pos-item-picker{
+    display:flex;flex-direction:column;min-height:0;height:auto;overflow:hidden;
+    max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);
+  }
+  #modal.sns-pos-item-picker > :is(.modal-h,.modal-f){flex:0 0 auto;width:100%}
+  #modal.sns-pos-item-picker > .modal-b{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto}
+  #modal.sns-pos-item-picker #pickVars{display:flex;gap:6px;flex-wrap:wrap}
+  .sns-foam-pricing{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
+  .sns-foam-pricing legend{font-weight:700;padding:0 6px}
+  .sns-foam-pricing .grid3{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr))}
+  #up_rawPriceSlot > .field{margin:0}
+  #modal.sns-pos-item-picker #pickInfo{font-variant-numeric:tabular-nums}
+  @media(max-width:768px){#modal.sns-pos-item-picker{max-height:calc(100dvh - 24px)}}
   #modal.sns-invoice-preview{
     display:flex;flex-direction:column;min-height:0;height:auto;overflow:hidden;
     max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);
@@ -3549,7 +3562,8 @@ function snsThemeButton(){
 function toggleTheme(){const d=document.body.classList.toggle('dark');db.settings.theme=d?'dark':'light';snsThemeButton();save();}
 
 /* ============ Modal ============ */
-function openModal(html,lg){const m=document.getElementById('modal');m.className='modal'+(lg?' lg':'');m.innerHTML=html;document.getElementById('modalBg').classList.add('open');}
+let snsPurchaseItemDraft=null;
+function openModal(html,lg){snsPurchaseItemDraft=null;const m=document.getElementById('modal');m.className='modal'+(lg?' lg':'');m.innerHTML=html;document.getElementById('modalBg').classList.add('open');}
 
 /* ===== Branded dialogs (replace native confirm/prompt) ===== */
 function confirmBox(message,opts){opts=opts||{};return new Promise(res=>{
@@ -3584,7 +3598,8 @@ function promptBox(message,opts){opts=opts||{};return new Promise(res=>{
   bg.onclick=e=>{if(e.target===bg)done(null);};
   setTimeout(()=>{inp.focus();inp.select();},60);
 });}
-function closeModal(){editSaleCtx=null;activePurchaseOrderId=null;document.getElementById('modalBg').classList.remove('open');}
+function closeModal(){if(snsPurchaseItemDraft&&document.getElementById('f_name')&&snsResumePurchaseItem())return;
+  snsPurchaseItemDraft=null;editSaleCtx=null;activePurchaseOrderId=null;document.getElementById('modalBg').classList.remove('open');}
 document.getElementById('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg')closeModal();});
 
 /* ============ Views ============ */
@@ -4904,7 +4919,7 @@ const lineName=c=>c.label||snsCartonItemName(findProduct(c.pid));
 function cartUsedQty(pid){return cart.filter(c=>c.pid===pid).reduce((s,c)=>s+c.qty,0);}
 function addToCart(pid){const p=findProduct(pid);if(!p)return;
   if(upholsteryKind(p))return upholsteryPicker(p);
-  if(upholsteryCartonSize(p)||upholsteryCartonKg(p))return openItemPicker(pid);
+  if(upholsteryCartonSize(p)||upholsteryCartonKg(p)||snsPlainMeasureUnit(p))return openItemPicker(pid);
   const ex=cart.find(c=>c.pid===pid&&c.price==null&&!c.byWeight);
   if(!posStockAvailable([...cart,{pid,qty:1}],fatCurBranch(),[],snsStockHoldRef(cart)))return;
   if(ex)ex.qty++;else cart.push({lid:uid(),pid,qty:1});renderCart();
@@ -4923,8 +4938,22 @@ function flashPosCard(pid){
   card.appendChild(chk);
   setTimeout(function(){chk.remove();},500);
 }
-function cartQty(lid,d){const c=cart.find(x=>x.lid===lid);if(!c)return;const p=findProduct(c.pid);if(upholsteryKind(p))return upholsteryPicker(p,lid);if(c.boxStock)return openItemPicker(p.id,lid);c.qty+=d;
-  if(c.qty<=0){cart=cart.filter(x=>x.lid!==lid);}else if(d>0&&!posStockAvailable(cart,fatCurBranch(),[],snsStockHoldRef(cart))){c.qty-=d;return;}renderCart();}
+function cartQty(lid,d){
+  const line=cart.find(item=>item.lid===lid),product=findProduct(line?.pid);
+  if(!line||!product)return;
+  if(line.stockHoldRef)return openItemPicker(product.id,lid);
+  if(upholsteryKind(product)||line.boxStock||line.byWeight)return openItemPicker(product.id,lid);
+  const qty=snsPlainMeasureUnit(product)?upholsteryQty(product,line.qty+d):line.qty+d;
+  if(qty<=0){cart=cart.filter(item=>item!==line);renderCart();return;}
+  if(d>0&&!posStockAvailable(cart.map(item=>item===line?{...line,qty}:item),fatCurBranch(),[],snsStockHoldRef(cart)))return;
+  line.qty=qty;
+  if(line.disc>0&&Number.isFinite(line.grossUnit)){
+    const gross=r2(line.grossUnit*qty);
+    line.discAmt=snsPickerDiscount(gross,line.disc,line.discType);
+    line.price=r2(gross-line.discAmt)/qty;
+  }
+  renderCart();
+}
 function cartRemove(lid){var _idx=cart.findIndex(x=>x.lid===lid);if(_idx<0)return;window._cartUndo={item:cart[_idx],idx:_idx,t:Date.now()};cart=cart.filter(x=>x.lid!==lid);renderCart();
   toast(L('تم حذف الصنف','Item removed'),'',{actionLabel:'↩ '+L('تراجع','Undo'),onAction:cartUndoRemove,duration:6000});}
 function cartUndoRemove(){var u=window._cartUndo;if(!u||!u.item)return;if(Date.now()-u.t>15000){window._cartUndo=null;return toast(L('انتهت مهلة التراجع','Undo expired'),'err');}
@@ -4932,9 +4961,24 @@ function cartUndoRemove(){var u=window._cartUndo;if(!u||!u.item)return;if(Date.n
 
 /* ---- Tap product: open picker if weight/variants, else add ---- */
 let pickProd=null,pickVar=-1,pickEditLid=null;
+function snsPlainMeasureUnit(product){
+  if(!product||!upholsteryActive()||upholsteryKind(product)||product.byWeight||upholsteryCartonSize(product)||
+    !fatShowsInStock(product)||product.components?.length)return '';
+  const unit=norm(product.unit);
+  return ['متر','متر طولي','م','meter','metre','m','يارد','yard','yd','كجم','كيلو','kg'].includes(unit)?product.unit:'';
+}
+function snsPickerDiscount(gross,value,type){
+  return type==='pct'?r2(gross*value/100):Math.min(value,gross);
+}
+function snsPickerVariantButtons(product){
+  return (product.variants||[]).map((variant,index)=>`<button type="button" class="cat-chip ${index===pickVar?'active':''}"
+    aria-pressed="${index===pickVar}" onclick="pickVar=${index};pickerRefresh()">${esc(variant.name)}
+    ${variant.extra?`<bdi>(${variant.extra>0?'+':''}${fmt(variant.extra)})</bdi>`:''}</button>`).join('');
+}
 function posTap(pid){const p=findProduct(pid);if(!p)return;
   if(snsLegacyFoamSheet(p)&&fatCan('editProduct'))return snsLegacyFoamChoice(p);
-  if(upholsteryKind(p)||upholsteryCartonSize(p)||p.byWeight||(p.variants&&p.variants.length))openItemPicker(pid);else addToCart(pid);}
+  if(upholsteryKind(p)||upholsteryCartonSize(p)||p.byWeight||p.variants?.length||
+    snsPlainMeasureUnit(p)||upholsteryActive()&&effPrice(p)<=0)openItemPicker(pid);else addToCart(pid);}
 function openItemPicker(pid,editLid){const p=findProduct(pid);if(!p)return;
   if(editLid&&cart.some(line=>line.lid===editLid&&line.stockHoldRef))
     return toast(L('اختار الكمية من تسليم دفعة في حجوزات المخزون','Choose the quantity from Deliver shipment in stock reservations'),'err');
@@ -4950,15 +4994,19 @@ if(upholsteryKind(p))return upholsteryPicker(p,editLid);pickProd=p;pickEditLid=e
   const looseQty=editLine?upholsteryQty(p,editLine.qty-startCartons*cartonUnitQty):0;
   const startGrams=editLine&&editLine.byWeight?Math.round(looseQty*1000):cartonKg?0:(presets[0]||250);
   const boxStock=!!snsCartonBoxes(p);
-  const startQty=editLine&&!editLine.byWeight?looseQty:cartonSize?0:1;
-  openModal(`<div class="modal-h"><h3>${p.byWeight?'⚖️':'🏷️'} ${esc(snsCartonItemName(p))}</h3><div style="display:flex;gap:6px;align-items:center">${(typeof isManager!=='function'||isManager())?`<button class="iconbtn" title="${L('تعديل المنتج','Edit product')}" onclick="editProductFromPos('${p.id}')" style="font-size:16px">✏️</button>`:''}<button class="x" onclick="closeModal()">×</button></div>
+  const measureUnit=snsPlainMeasureUnit(p);
+  const startQty=editLine&&!editLine.byWeight?looseQty:cartonSize?0:measureUnit?'':1;
+  const customValue=editLine?.customPrice>0
+    ? (editLine.customPriceFinal?editLine.customPrice:editLine.grossUnit??editLine.price??editLine.customPrice)
+    : '';
+  openModal(`<div class="modal-h"><h3>${p.byWeight?'⚖️':'🏷️'} ${esc(snsCartonItemName(p))}</h3><div style="display:flex;gap:6px;align-items:center">${(typeof isManager!=='function'||isManager())?`<button class="iconbtn" title="${L('تعديل المنتج','Edit product')}" onclick="editProductFromPos('${p.id}')" style="font-size:16px">✏️</button>`:''}<button class="x" onclick="closeModal()">×</button></div></div>
   <div class="modal-b">
     ${hasVar?`<div class="field"><label>${L('النوع / المتغيّر','Type / Variant')}</label>
-      <div id="pickVars" style="display:flex;gap:6px;flex-wrap:wrap">${p.variants.map((v,i)=>`<span class="cat-chip ${i===pickVar?'active':''}" onclick="pickVar=${i};pickerRefresh()">${esc(v.name)}${v.extra?` (+${fmt(v.extra)})`:''}</span>`).join('')}</div></div>`:''}
+      <div id="pickVars" class="row-acts">${snsPickerVariantButtons(p)}</div></div>`:''}
     ${p.byWeight?`<div class="field"><label>${L('اختر وزن جاهز','Quick weight')}</label>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${presets.map(g=>`<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('pickGrams').value=${g};pickerRefresh()">${g>=1000?(g/1000)+' '+L('كجم','kg'):g+' '+L('جم','g')}</button>`).join('')}</div></div>
       <div class="field"><label>${L('الوزن بالجرام','Weight in grams')}</label><input type="number" inputmode="decimal" id="pickGrams" min="1" step="1" value="${startGrams}" oninput="pickerRefresh()" style="font-size:16px;font-weight:700"></div>`
-      :`<div class="field"><label>${(boxStock?L('علب مفردة','Loose boxes'):L('الكمية','Quantity'))}</label><input type="number" inputmode="decimal" id="pickQty" min="${upholsteryCartonSize(p)?0:1}" step="1" value="${startQty}" oninput="pickerRefresh()" style="font-size:16px;font-weight:700"></div>`}
+      :`<div class="field"><label>${boxStock?L('علب مفردة','Loose boxes'):L('الكمية','Quantity')+(measureUnit?' ('+esc(measureUnit)+')':'')}</label><input type="number" inputmode="decimal" id="pickQty" min="${cartonSize?0:measureUnit?0.001:1}" step="${measureUnit?0.001:1}" value="${startQty}" oninput="pickerRefresh()" style="font-size:16px;font-weight:700"></div>`}
     ${upholsteryCartonSize(p)||cartonKg?`<div class="field"><label for="pickCartons">${L('كراتين','Cartons')} (${cartonKg?cartonKg+' '+L('كجم صافي','kg net'):upholsteryCartonSize(p)+' '+(boxStock?L('علبة','boxes'):L('قطعة','pcs'))})</label><input id="pickCartons" type="number" min="0" step="1" inputmode="numeric" value="${startCartons}" oninput="pickerRefresh()"></div>`:''}
     <div class="field"><label>${L('خصم على الصنف (اختياري)','Item discount (optional)')}</label>
       <div style="display:flex;gap:8px">
@@ -4969,22 +5017,26 @@ if(upholsteryKind(p))return upholsteryPicker(p,editLid);pickProd=p;pickEditLid=e
         </select>
       </div>
     </div>
-    ${(isManager()||db.settings.cashierPriceEdit)?`<div class="field" id="customPriceField"><label style="display:flex;align-items:center;gap:6px">💲 ${L('سعر مخصص للفاتورة فقط (يحفظ السعر الأصلي كما هو)','Custom price for this invoice only (original price unchanged)')}</label>
+    ${(isManager()||db.settings.cashierPriceEdit)?`<div class="field" id="customPriceField"><label style="display:flex;align-items:center;gap:6px">💲 ${L('السعر المخصص النهائي للوحدة في الفاتورة','Final custom unit price for this invoice')}</label>
       <div style="display:flex;align-items:center;gap:8px">
-        <input type="number" inputmode="decimal" id="pickCustomPrice" min="0" step="0.01" placeholder="${fmt(effPrice(p))}" value="${editLine&&editLine.customPrice?editLine.customPrice:''}" oninput="pickerRefresh()" style="flex:1;font-size:15px;font-weight:700;padding:8px 10px;border:2px solid var(--accent);border-radius:9px;background:var(--accent-soft,#fff8ee);color:var(--ink)">
+        <input type="number" inputmode="decimal" id="pickCustomPrice" min="0.01" step="0.01" placeholder="${fmt(effPrice(p)+(+p.variants?.[pickVar]?.extra||0))}" value="${esc(customValue)}" oninput="pickerRefresh()" style="flex:1;font-size:15px;font-weight:700;padding:8px 10px;border:2px solid var(--accent);border-radius:9px;background:var(--accent-soft,#fff8ee);color:var(--ink)">
         <button type="button" onclick="document.getElementById('pickCustomPrice').value='';pickerRefresh()" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:12px">${L('إعادة للأصلي','Reset')}</button>
       </div>
+      <small>${L('خانة فارغة تستخدم سعر الصنف مع إضافة اللون. السعر المخصص يشمل اللون بالفعل، والخصم يتحسب بعده.','Leave blank to use the regular price plus the variant surcharge. The custom price includes the variant and is before discount.')}</small>
     </div>`:''}
-    <div id="pickInfo" style="text-align:center;padding:12px;border-radius:12px;background:var(--primary-soft)"></div><div id="snsPickerStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div>
+    <p id="snsPickerPriceHint" class="hint" aria-live="polite"></p><div id="pickInfo" style="text-align:center;padding:12px;border-radius:12px;background:var(--primary-soft)"></div><div id="snsPickerStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div>
   </div>
   <div class="modal-f"><button class="btn btn-primary" id="snsPickerConfirm" onclick="pickerConfirm()">${editLid?L('تحديث','Update'):L('أضف للسلة','Add to cart')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
+  document.getElementById('modal').classList.add('sns-pos-item-picker');
   pickerRefresh();}
 function pickerCompute(){const p=pickProd;const extra=(pickVar>=0&&p.variants[pickVar])?(+p.variants[pickVar].extra||0):0;
-  var baseUnit=(typeof effPrice==='function'?effPrice(p):(+p.price||0));
-  // السعر المخصص يتغلّب على effPrice — بيحفظ السعر الأصلي كما هو
-  var customPrice=+(document.getElementById('pickCustomPrice')?.value)||0;
-  if(customPrice>0) baseUnit=customPrice;
-  const unit=baseUnit+extra;let qty,label,grams=0;
+  const standardUnit=effPrice(p)+extra;
+  const customInput=document.getElementById('pickCustomPrice');
+  const customPrice=Number(customInput?.value||0);
+  const customValid=!customInput?.validity.badInput&&(!customInput?.value||
+    Number.isFinite(customPrice)&&customPrice>0&&r2(customPrice)===customPrice);
+  const unit=customPrice>0?customPrice:standardUnit;
+  let qty,label,grams=0;
   var discVal=Math.max(0,+(document.getElementById('pickDisc')?.value)||0);
   var discType=(document.getElementById('pickDiscType')?.value)||'amount';
   const weightedCartons=upholsteryCartonKg(p);
@@ -4998,7 +5050,10 @@ function pickerCompute(){const p=pickProd;const extra=(pickVar>=0&&p.variants[pi
     grams=Math.round(qty*1000);
     label=p.name+(pickVar>=0?` — ${p.variants[pickVar].name}`:'')+` (${grams>=1000?(grams/1000)+L('كجم','kg'):grams+L('جم','g')})`;}
   else{const pieces=+(document.getElementById('pickQty')?.value)||0;
-    qty=cartonSize?(validCartons&&Number.isSafeInteger(pieces)&&pieces>=0&&Number.isSafeInteger(pieces+cartons*cartonSize)?pieces+cartons*cartonSize:0):Math.max(1,Math.round(pieces)||1);
+    const measured=!!snsPlainMeasureUnit(p);
+    const validPieces=Number.isFinite(pieces)&&pieces>=0&&
+      (measured?upholsteryQty(p,pieces)===pieces:Number.isSafeInteger(pieces));
+    qty=validPieces&&(cartonSize?validCartons&&Number.isSafeInteger(pieces+cartons*cartonSize):true)?pieces+cartons*cartonSize:0;
     label=p.name+(pickVar>=0?` — ${p.variants[pickVar].name}`:'');}
   if(snsCartonBoxes(p)){
     const boxes=qty-cartons*cartonSize;
@@ -5006,35 +5061,45 @@ function pickerCompute(){const p=pickProd;const extra=(pickVar>=0&&p.variants[pi
     if(boxes>0)label+=' · '+boxes+' '+L('علبة','box(es)');
   }else if(cartons>0&&validCartons)label+=' · '+cartons+' '+L('كرتونة','carton(s)');
   var grossLine=Math.round(unit*qty*100)/100;
-  var discAmt=discType==='pct'?Math.round(grossLine*discVal/100*100)/100:Math.min(discVal,grossLine);
+  const discAmt=snsPickerDiscount(grossLine,discVal,discType);
   var netLine=Math.max(0,Math.round((grossLine-discAmt)*100)/100);
-  var netUnit=qty>0?(cartonUnitQty?netLine/qty:Math.round(netLine/qty*100)/100):0;
-  return {p,unit,qty,grams,label,extra,discVal,discType,discAmt,grossLine,linePrice:netUnit,total:netLine,netUnit,cartons,cartonUnitQty};}
+  const netUnit=qty>0?netLine/qty:0;
+  const discountValid=discType!=='pct'||discVal<=100;
+  return {p,unit,qty,grams,label,extra,discVal,discType,discAmt,grossLine,linePrice:netUnit,total:netLine,netUnit,cartons,cartonUnitQty,
+    customPrice,standardUnit,valid:customValid&&discountValid&&Number.isFinite(unit)&&unit>=0};}
 function pickerRefresh(){const c=pickerCompute();const el=document.getElementById('pickInfo');if(!el)return;
   const otherLines=cart.filter(line=>line.lid!==pickEditLid);
   const needed=c.qty>0?snsSaleStockQuantities([...otherLines,{pid:c.p.id,qty:c.qty}],true):null;
   const branch=fatCurBranch(),holdId=snsStockHoldRef(cart);
   const issues=needed?snsSaleStockShortages(needed,branch,new Map(),holdId):[];
   snsRenderStockShortages(document.getElementById('snsPickerStock'),issues);
-  document.getElementById('snsPickerConfirm').disabled=!needed||issues.length>0;
+  document.getElementById('snsPickerConfirm').disabled=!c.valid||c.total<=0||!needed||issues.length>0;
   const remainingBoxes=()=>snsBoxEquivalent(snsWarehouseSellable(c.p,branch,0,holdId)-
     (needed?.get(c.p)||0),snsCartonBoxes(c.p));
-  // re-render variant chips active state
-  const vbox=document.getElementById('pickVars');if(vbox&&pickProd.variants)vbox.innerHTML=pickProd.variants.map((v,i)=>`<span class="cat-chip ${i===pickVar?'active':''}" onclick="pickVar=${i};pickerRefresh()">${esc(v.name)}${v.extra?` (+${fmt(v.extra)})`:''}</span>`).join('');
+  document.querySelectorAll('#pickVars button').forEach((button,index)=>{
+    button.classList.toggle('active',index===pickVar);
+    button.setAttribute('aria-pressed',String(index===pickVar));
+  });
+  const customInput=document.getElementById('pickCustomPrice');
+  if(customInput)customInput.placeholder=fmt(c.standardUnit);
+  document.getElementById('snsPickerPriceHint').textContent=c.unit<=0?
+    L('الصنف محتاج سعر بيع. راجع بطاقته أو استخدم سعرًا مخصصًا لو عندك الصلاحية.','Set a sale price on the item or enter a custom price if permitted.'):'';
+
   var discLine=c.discAmt>0?`<div style="font-size:12px;color:#c0392b;font-weight:700">${L('خصم','Disc')}: -${money(c.discAmt)}${c.discType==='pct'?` (${c.discVal}%)`:''}</div>`:'';
   var grossStrike=c.discAmt>0?`<span style="text-decoration:line-through;color:var(--muted);font-size:14px;margin-left:8px">${money(c.grossLine)}</span>`:'';
   if(pickProd.byWeight)el.innerHTML=`<div style="font-size:12px;color:var(--muted)">${money(c.unit)}/${L('كجم','kg')} × ${c.grams>=1000?(c.grams/1000)+L('كجم','kg'):c.grams+L('جم','g')}</div>${discLine}<div style="font-family:Cairo;font-weight:800;font-size:26px;color:var(--primary-d)">${money(c.total)}${grossStrike}</div>`;
-  else el.innerHTML=`<div style="font-size:12px;color:var(--muted)">${money(c.unit)} × ${c.qty}${snsCartonBoxes(c.p)?' '+L('علبة','boxes'):''}</div>${snsCartonBoxes(c.p)&&c.qty>0?`<div data-box-balance>${L('المتبقي في المخزن بعد السلة','Warehouse balance after cart')} · ${remainingBoxes()}</div>`:''}${discLine}<div style="font-family:Cairo;font-weight:800;font-size:26px;color:var(--primary-d)">${money(c.total)}${grossStrike}</div>`;}
+  else el.innerHTML=`<div style="font-size:12px;color:var(--muted)">${money(c.unit)} × ${c.qty}${snsCartonBoxes(c.p)?' '+L('علبة','boxes'):snsPlainMeasureUnit(c.p)?' '+esc(snsPlainMeasureUnit(c.p)):''}</div>${snsCartonBoxes(c.p)&&c.qty>0?`<div data-box-balance>${L('المتبقي في المخزن بعد السلة','Warehouse balance after cart')} · ${remainingBoxes()}</div>`:''}${discLine}<div style="font-family:Cairo;font-weight:800;font-size:26px;color:var(--primary-d)">${money(c.total)}${grossStrike}</div>`;}
 function pickerConfirm(){const c=pickerCompute();const p=pickProd;
+  if(!c.valid)return toast(L('راجع السعر المخصص ونسبة الخصم','Check the custom price and discount'),'err');
+  if(c.qty>0&&c.total<=0)return toast(L('سجّل سعر بيع أكبر من صفر قبل إضافة الصنف','Set a positive sale price before adding the item'),'err');
   if(c.qty<=0)return toast(p.byWeight?L('أدخل وزنًا','Enter a weight'):L('أدخل كمية','Enter a quantity'),'err');
   if(!posStockAvailable([...cart.filter(line=>line.lid!==pickEditLid),{pid:p.id,qty:c.qty}],fatCurBranch(),[],snsStockHoldRef(cart)))return;
   const line={pid:p.id,qty:c.qty,price:c.netUnit,label:snsCartonLabel(p)?c.label+' · '+snsCartonLabel(p):c.label,byWeight:!!p.byWeight,grams:c.grams,cartons:c.cartons,cartonUnitQty:c.cartonUnitQty,boxStock:!!snsCartonBoxes(p),variant:pickVar>=0?p.variants[pickVar].name:''};
   // السعر المخصص: بيتحفظ في البند فقط — السعر الأصلي للمنتج يفضل كما هو
-  var _cp=+(document.getElementById('pickCustomPrice')?.value)||0;
-  if(_cp>0){line.customPrice=_cp;line._customPriced=true;}
+  if(c.customPrice>0){line.customPrice=c.customPrice;line.customPriceFinal=true;line._customPriced=true;}
   // price stored is per-unit AFTER item discount (so cart math unit*qty = net line total)
   if(c.discVal>0){line.disc=c.discVal;line.discType=c.discType;line.grossUnit=c.unit;line.discAmt=c.discAmt;}
-  if(pickEditLid){const ex=cart.find(x=>x.lid===pickEditLid);if(ex){delete ex.disc;delete ex.discType;delete ex.grossUnit;delete ex.discAmt;delete ex.customPrice;delete ex._customPriced;Object.assign(ex,line);}}
+  if(pickEditLid){const ex=cart.find(x=>x.lid===pickEditLid);if(ex){delete ex.disc;delete ex.discType;delete ex.grossUnit;delete ex.discAmt;delete ex.customPrice;delete ex.customPriceFinal;delete ex._customPriced;Object.assign(ex,line);}}
   else cart.push({lid:uid(),...line});
   closeModal();renderCart();}
 /* اقتراحات ذكية: أصناف من نفس فئات ما في السلة (نقطة 8) — عرض فقط */
@@ -6599,10 +6664,78 @@ async function bulkClsSave(){
   toast('✅ '+L('تم حفظ تصنيف','Saved')+' '+changed+' '+L('صنف','items'));
   if(current==='products')views.products();
 }
+const SNS_CATALOG_ISSUES={
+  foam:['إسفنج يحتاج مراجعة طريقة البيع','Foam sale setup'],
+  fabric:['قماش بالمتر من غير بطاقة توب','Fabric without a roll card'],
+  bedding:['مخدات أو مراتب بسعر الصنف العادي','Bedding with standard item pricing'],
+  zeroPrice:['مفيش سعر بيع مسجّل','Missing sale price'],
+  zeroCost:['رصيد من غير تكلفة مسجّلة','Stock without recorded cost'],
+  missingCode:['مفيش كود للصنف','Missing stock code'],
+  duplicateCode:['كود مشترك بين أصناف','Shared stock code'],
+  duplicateName:['اسم مشترك بين أصناف','Shared item name'],
+  weight:['وحدة وزن غير مضبوطة','Unconfigured weight unit']
+};
+function snsCatalogReviewRows(){
+  const codes=new Map(),names=new Map();
+  for(const product of db.products){
+    for(const code of new Set(snsPosProductCodes(product).map(fatNorm).filter(Boolean)))codes.set(code,(codes.get(code)||0)+1);
+    const name=fatNorm(product.name);
+    if(name)names.set(name,(names.get(name)||0)+1);
+  }
+  return db.products.map(product=>{
+    const kind=upholsteryKind(product),category=snsUpholsteryCategory(product.cat);
+    const productCodes=snsPosProductCodes(product).map(fatNorm).filter(Boolean);
+    const issues=[];
+    if(category==='إسفنج'&&!kind&&!product.byWeight)issues.push('foam');
+    if(category==='أقمشة'&&!kind)issues.push('fabric');
+    if(['مخدات','مراتب'].includes(category)&&!kind)issues.push('bedding');
+    if(fatShowsInMenu(product)&&![product.price,product.wholeSalePrice,product.onlinePrice,product.upholstery?.volumeRate,
+      product.upholstery?.kgPrice,product.upholstery?.pieceKgPrice].some(value=>Number(value)>0))issues.push('zeroPrice');
+    if(fatShowsInStock(product)&&Number(product.qty)>0&&!(Number.isFinite(effCost(product))&&effCost(product)>0))issues.push('zeroCost');
+    if(!productCodes.length)issues.push('missingCode');
+    if(productCodes.some(code=>codes.get(code)>1))issues.push('duplicateCode');
+    if(names.get(fatNorm(product.name))>1)issues.push('duplicateName');
+    if(!kind&&!product.byWeight&&norm(product.unit)==='وزن')issues.push('weight');
+    return {product,category,issues};
+  }).filter(row=>row.issues.length);
+}
+function snsOpenCatalogReview(){
+  if(!upholsteryActive()||!isManager()||snsViewAccess('products')!=='open')return;
+  const rows=snsCatalogReviewRows();
+  const counts=Object.fromEntries(Object.keys(SNS_CATALOG_ISSUES).map(key=>[key,rows.filter(row=>row.issues.includes(key)).length]));
+  openModal(`<div class="modal-h"><h3>${L('مراجعة جاهزية الأصناف للبيع','Catalog readiness for sale')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b" id="snsCatalogReview">
+      <p class="hint">${L('المراجعة على بيانات المحل الحالية. تأكد من نتيجة المراجعة قبل تعديل السعر أو طريقة البيع.','Review the current item details before changing any sale price or mode.')}</p>
+      <div class="grid2"><label class="field">${L('بحث بالاسم أو الكود','Find by name or code')}<input type="search" id="snsCatalogSearch"></label>
+      <label class="field">${L('سبب المراجعة','Review reason')}<select id="snsCatalogIssue">
+        <option value="">${L('كل ملاحظات الأصناف','All findings')} (${rows.length})</option>
+        ${Object.entries(SNS_CATALOG_ISSUES).filter(([key])=>counts[key]).map(([key,labels])=>
+          `<option value="${key}">${L(...labels)} (${counts[key]})</option>`).join('')}
+      </select></label></div>
+      <div id="snsCatalogReviewRows" aria-live="polite"></div>
+    </div><div class="modal-f"><button class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
+  const query=document.getElementById('snsCatalogSearch'),issue=document.getElementById('snsCatalogIssue');
+  const target=document.getElementById('snsCatalogReviewRows');
+  const render=()=>{
+    const filtered=rows.filter(({product,issues})=>(!issue.value||issues.includes(issue.value))&&snsPosMatches(product,query.value));
+    target.innerHTML=filtered.length?`<div class="sns-table-scroll"><table><thead><tr><th>${L('الصنف','Item')}</th>
+      <th>${L('سبب المراجعة','Review reason')}</th><th></th></tr></thead><tbody>
+      ${filtered.map(({product,category,issues})=>`<tr><td><b>${esc(product.name)}</b><br>${esc(product.sku||product.barcode||'')} · ${esc(category||'—')}</td>
+        <td>${issues.map(key=>esc(L(...SNS_CATALOG_ISSUES[key]))).join(' · ')}</td>
+        <td><button type="button" class="btn btn-ghost btn-sm" data-item="${esc(product.id)}" onclick="snsEditCatalogReviewItem(this)">${L('افتح البطاقة','Open item')}</button></td></tr>`).join('')}
+      </tbody></table></div>`:`<p class="hint">${L('مفيش أصناف مطابقة للمراجعة دي.','No items match this review.')}</p>`;
+  };
+  query.addEventListener('input',render);issue.addEventListener('change',render);render();
+}
+function snsEditCatalogReviewItem(button){
+  if(!button.closest('#modalBg.open #snsCatalogReview')||!isManager()||!fatCan('editProduct'))return;
+  productForm(button.dataset.item);
+}
 views.products=()=>{
   document.getElementById('topActions').innerHTML=
     (isManager()&&snsUnusedExamples().length?`<button class="btn btn-ghost btn-sm" onclick="snsRemoveUnusedExamples()">${L('مراجعة الأصناف التجريبية','Review sample items')}</button>`:'')+
     (snsCanRegisterFoamCut()?`<button class="btn btn-ghost" onclick="snsOpenFoamCut()">${L('تسجيل ناتج القص','Record cutting output')}</button><button class="btn btn-ghost" onclick="snsFoamCutLog()">${L('سجل ناتج القص','Cutting results')}</button>`:'')+
+    (upholsteryActive()&&isManager()?`<button type="button" class="btn btn-ghost" onclick="snsOpenCatalogReview()">${L('مراجعة جاهزية الأصناف','Catalog readiness')}</button>`:'')+
     (upholsteryActive()?`<button type="button" class="btn btn-ghost" onclick="snsCartonRegister()">${L('كراتين الألوان','Color cartons')}</button>`:'')+
     `<button class="btn btn-ghost btn-sm" onclick="catManageModal()">🗂️ ${L('التصنيفات','Categories')}</button>`+
     (db.branches.length>1?`<button type="button" class="btn btn-ghost" onclick="stockTransferForm()">${L('تحويل بين الفروع','Branch transfer')}</button>`:'')+
@@ -7146,6 +7279,7 @@ function upholsteryQty(p,n){return upholsteryKind(p)?Math.round((+n||0)*1000000)
 function upholsteryFields(p,id,initialKind){
   if(!upholsteryActive()&&!upholsteryKind(p))return '';
   const kind=upholsteryKind(p)||initialKind||'', u=p.upholstery||{};
+  const nameDimensions=id&&!u.saleDefaults?.length?snsFoamNameDimensions(p):null;
   const field=(key,label,type='number')=>'<label class="field">'+label+'<input id="up_'+key+'" type="'+type+'" min="0" step="any" value="'+esc(u[key]??'')+'"></label>';
   return '<div class="field"><label for="up_kind">'+L('وحدة البيع المتخصصة','Specialised sale type')+'</label>'+
     '<select id="up_kind" onchange="snsPickUpholsteryCategory(this.value);upholsteryProductMode()" '+(id?'disabled':'')+'>'+
@@ -7165,9 +7299,24 @@ function upholsteryFields(p,id,initialKind){
     '<select id="up_bedding_basis" data-initial="'+esc(u.priceBasis||'')+'" onchange="upholsteryProductMode()">'+
     [['linear',L('بالمتر الطولي','By linear metre')],['area',L('بالمتر المربع','By square metre')],['volume',L('بالمتر المكعب','By cubic metre')],['unit',L('سعر ثابت للقطعة','Fixed price per piece')]].map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')+
     '</select></label><p class="hint">'+L('الكمية والتكلفة بالقطعة. سعر البيع والجملة حسب أساس التسعير أعلاه.','Stock and cost are per piece. Sales and wholesale rates use the selected pricing basis.')+'</p></div>'+
-    '<div id="up_foamPiece"><label class="field">'+L('سعر الإسفنج بالمتر المكعب','Foam sale rate per cubic metre')+
-    '<input id="up_pieceVolumeRate" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(u.volumeRate||'')+'"></label>'+
-    '<p class="hint">'+L('التكلفة والمخزون بالقطعة. اكتب سعر المتر المكعب للبيع بالمقاس، أو عبّي سعر البيع الأساسي للبيع بالقطعة، أو أضف سعر الكيلو للبيع بوزن الميزان.','Stock and cost are per piece. Set a cubic-metre rate for dimensions, the main sale price for fixed piece pricing, or a kilogram rate for scale weight.')+'</p>'+
+    `<fieldset id="up_foamPricing" class="sns-foam-pricing" oninput="snsFoamProductPreview()">
+      <legend>${L('تسعير الإسفنج بالمقاس','Foam pricing by dimensions')}</legend>
+      <div class="grid3">
+        ${[['length',L('الطول (سم)','Length (cm)')],['width',L('العرض (سم)','Width (cm)')],['height',L('الارتفاع / السُمك (سم)','Height / thickness (cm)')]].map(([key,label])=>
+          `<label class="field">${label}<input id="up_default_${key}" type="number" min="0.001" step="any" inputmode="decimal" value="${esc(u.saleDefaults?.[key]??'')}"></label>`).join('')}
+        <div id="up_rawPriceSlot" hidden></div>
+        <label class="field" id="up_pieceRateField">${L('سعر الإسفنج بالمتر المكعب','Foam sale rate per cubic metre')}
+          <input id="up_pieceVolumeRate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(u.volumeRate||'')}"></label>
+        <label class="field">${L('الخصم الافتراضي للصنف (%)','Default item discount (%)')}
+          <input id="up_default_discount" type="number" min="0" max="99.99" step="0.01" inputmode="decimal" value="${esc(u.saleDefaults?.discount??'')}"></label>
+      </div>
+      ${nameDimensions?`<button type="button" class="btn btn-ghost btn-sm"
+        data-length="${nameDimensions.length}" data-width="${nameDimensions.width}" data-height="${nameDimensions.height}"
+        onclick="snsCopyFoamNameDimensions(this)">${L('استخدم المقاسات المكتوبة في الاسم','Use dimensions written in the name')}</button>`:''}
+      <p id="up_foamProductPreview" class="hint sns-sale-preview" aria-live="polite"></p>
+      <p class="hint">${L('المقاسات والخصم يُملوا تلقائيًا في البيع ويمكن مراجعتهم هناك. رقم المتر المكعب هو سعر البيع، والحجم يتحسب من الأبعاد.','Measurements and discount are filled in at sale. The cubic-metre field is the sale rate. Volume is calculated from the dimensions.')}</p>
+    </fieldset>`+
+    '<div id="up_foamPiece"><p class="hint">'+L('التكلفة والمخزون بالقطعة. اكتب سعر المتر المكعب للبيع بالمقاس، أو عبّي سعر البيع الأساسي للبيع بالقطعة، أو أضف سعر الكيلو للبيع بوزن الميزان.','Stock and cost are per piece. Set a cubic-metre rate for dimensions, the main sale price for fixed piece pricing, or a kilogram rate for scale weight.')+'</p>'+
     field('pieceKgPrice',L('سعر كيلو الإسفنج المخزّن بالقطعة (اختياري)','Price per kg for piece inventory (optional)'))+
     field('pieceKgWholesale',L('سعر جملة الكيلو (اختياري)','Wholesale price per kg (optional)'))+'</div>' +
     `<details id="up_offcut"><summary>${L('أبعاد قطعة باقية من القص','Offcut dimensions')}</summary>
@@ -7180,6 +7329,39 @@ function snsPickUpholsteryCategory(kind){
   const category=({fabric:'أقمشة',foam:'إسفنج',foamPiece:'إسفنج',pillow:'مخدات',mattress:'مراتب'})[kind];
   if(select&&!select.value&&[...select.options].some(option=>option.value===category))select.value=category;
 }
+function snsFoamNameDimensions(product){
+  if(snsUpholsteryCategory(product?.cat)!=='إسفنج')return null;
+  const name=String(product.name||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g,'.');
+  const match=name.match(/(\d+(?:\.\d+)?)\s*(سم|ملي)\s*\|\s*(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)\s*سم\s*(?:\||$)/);
+  if(!match)return null;
+  const [height,width,length]=[Number(match[1])/(match[2]==='ملي'?10:1),Number(match[3]),Number(match[4])];
+  return [height,width,length].every(n=>Number.isFinite(n)&&n>0)?{height,width,length}:null;
+}
+function snsCopyFoamNameDimensions(button){
+  const fields=button.closest('#up_foamPricing');
+  if(!fields)return;
+  const dimensions=['length','width','height'].map(key=>[fields.querySelector('#up_default_'+key),Number(button.dataset[key])]);
+  if(dimensions.some(([field,value])=>!field||field.value!==''||!Number.isFinite(value)||value<=0))
+    return toast(L('راجع المقاسات اللي دخلتها قبل استخدام مقاسات الاسم','Review the dimensions already entered before using the name'), 'err');
+  for(const [field,value] of dimensions)field.value=value;
+  snsFoamProductPreview();
+}
+function snsFoamProductPreview(){
+  const result=document.getElementById('up_foamProductPreview');
+  if(!result)return;
+  const read=key=>Number(document.getElementById(key)?.value||0);
+  const [length,width,height]=['length','width','height'].map(key=>read('up_default_'+key));
+  const rate=read(document.getElementById('up_kind').value==='foam'?'f_price':'up_pieceVolumeRate');
+  const discount=read('up_default_discount'),volume=width*length*height/1e6;
+  if(![length,width,height].every(n=>Number.isFinite(n)&&n>0)||!Number.isFinite(volume)||volume<=0||
+    !Number.isFinite(rate)||rate<0||discount<0||discount>=100){
+    result.textContent=L('أدخل الأبعاد الثلاثة لعرض حجم وسعر القطعة.','Enter all three dimensions to preview volume and price.');
+    return;
+  }
+  const gross=r2(volume*rate),total=r2(gross-r2(gross*discount/100));
+  result.textContent=L('حجم القطعة','Piece volume')+' '+Number(volume.toFixed(6))+' '+L('م³','m³')+' · '+
+    L('السعر قبل الخصم','Price before discount')+' '+money(gross)+' · '+L('بعد خصم الصنف','After item discount')+' '+money(total);
+}
 function upholsteryProductMode(){
   const kind=document.getElementById('up_kind')?.value;
   if(kind===undefined)return;
@@ -7189,6 +7371,14 @@ function upholsteryProductMode(){
   const legacyFoam=!kind&&snsUpholsteryCategory(document.getElementById('f_cat')?.value)==='إسفنج';
   const basis=document.getElementById('up_bedding_basis');
   document.getElementById('up_bedding').hidden=!finished||kind==='foamPiece';
+  const rateHome=document.getElementById('f_priceHome'),rateSlot=document.getElementById('up_rawPriceSlot');
+  const priceField=document.getElementById('f_price').closest('.field');
+  const isRawFoam=kind==='foam';
+  const priceTarget=isRawFoam?rateSlot:rateHome;
+  if(priceField.parentElement!==priceTarget)priceTarget.append(priceField);
+  rateHome.hidden=isRawFoam;rateSlot.hidden=!isRawFoam;
+  document.getElementById('up_foamPricing').hidden=!(isRawFoam||kind==='foamPiece'||legacyFoam);
+  document.getElementById('up_pieceRateField').hidden=isRawFoam;
   document.getElementById('up_foamPiece').hidden=!(kind==='foamPiece'||legacyFoam);
   document.getElementById('up_offcut').hidden=kind!=='foamPiece';
   if(finished&&basis.dataset.kind!==kind){
@@ -7209,7 +7399,8 @@ function upholsteryProductMode(){
   if(!kind&&unit.readOnly)unit.value=unit.dataset.standard||L('قطعة','pc');
   unit.readOnly=!!kind;
   if(kind)unit.value=upholsteryUnit(kind);
-  calcProdMargin();
+  if(isRawFoam)document.getElementById('f_priceLbl').textContent=L('سعر الإسفنج بالمتر المكعب','Foam sale rate per cubic metre');
+  snsFoamProductPreview();calcProdMargin();
 }
 function upholsteryProductData(g,id){
   const legacyFoam=!g('up_kind')&&snsUpholsteryCategory(g('f_cat'))==='إسفنج'&&g('up_pieceVolumeRate')!=='';
@@ -7259,6 +7450,18 @@ function upholsteryProductData(g,id){
     u.kgWholesale=+g('up_kgWholesale');
     if((u.kgPrice||u.kgWholesale)&&!u.density)return reject('أدخل الكثافة عشان تبيع بالكيلو','Enter density to sell by weight');
   }
+  if(['foam','foamPiece'].includes(kind)){
+    const dimensions=['length','width','height'].map(key=>[key,g('up_default_'+key)]);
+    if(dimensions.some(([,value])=>value!=='')&&
+      !dimensions.every(([,value])=>Number.isFinite(+value)&&+value>0))
+      return reject('اكتب الأبعاد الثلاثة بأرقام أكبر من صفر أو سيبهم فاضيين','Enter all three positive dimensions or leave them blank');
+    const discount=Number(g('up_default_discount'));
+    if(!Number.isFinite(discount)||discount<0||discount>=100)
+      return reject('اكتب خصمًا افتراضيًا أقل من 100٪','Enter a default discount below 100%');
+    if(dimensions[0][1]||discount){
+      u.saleDefaults={...(dimensions[0][1]?Object.fromEntries(dimensions.map(([key,value])=>[key,+value])):{}),discount};
+    }
+  }
   return {upholstery:u,unit:upholsteryUnit(kind)};
 }
 function upholsteryPrice(line,p){
@@ -7268,6 +7471,7 @@ function upholsteryPrice(line,p){
   if(['finished','fixed_piece','weighed_piece'].includes(line.measure.mode))return line.measure.rate*line.measure.factor;
   if(Number.isFinite(line.measure.rate)&&Number.isFinite(line.measure.billable)&&line.qty>0)
     return line.measure.rate*line.measure.billable/line.qty;
+  if(u.kind==='fabric'&&Number.isFinite(line.measure.quotedRate))return line.measure.quotedRate;
   if(u.kind==='fabric'&&u.remnantAt>0&&u.remnantPrice>0&&(fatCurBranch()?fatBQOf(p,fatCurBranch()):p.qty)<=u.remnantAt)return u.remnantPrice;
   if(!['kg','kg_size'].includes(line.measure.mode))return effPrice(p);
   const rate=(posPriceTier==='wholesale'&&u.kgWholesale>0)?u.kgWholesale:u.kgPrice||effPrice(p)/u.density;
@@ -7552,7 +7756,8 @@ async function snsSaveFoamCut(form){
 function snsFabricFinder(preset=null){
   if(!upholsteryActive()||snsViewAccess('pos')!=='open')return;
   openModal(`<div class="modal-h"><h3>${L('اختار أنسب توب','Find the best roll')}</h3><button class="x" onclick="closeModal()">×</button></div>
-    <form id="snsFabricFinderForm" onsubmit="event.preventDefault();snsFindFabric(this)">
+    <form id="snsFabricFinderForm" data-family="${esc(preset?.family||'')}"
+      data-mode="${esc(preset?.mode||'fabric_cuts')}" data-color="${esc(preset?.color||'')}" data-discount="${esc(preset?.discount??0)}" onsubmit="event.preventDefault();snsFindFabric(this)">
       <div class="modal-b"><div class="grid2">
       <label class="field">${L('الخامة أو اللون أو كود التوب','Material, colour or roll code')}<input name="query" value="${esc(preset?.query||'')}" required></label>
       <label class="field">${L('طول القصّة (سم)','Length per cut (cm)')}<input name="length" type="number" min="0.001" step="any" value="${esc(preset?.length||'')}" required></label>
@@ -7571,7 +7776,8 @@ function snsFindAlternativeRoll(){
   const {mode,amount,count=1}=line.measure;
   const unit=mode==='m'?100:mode==='yd'?91.44:1;
   const length=Number((amount*unit).toPrecision(12)),u=product.upholstery;
-  snsFabricFinder({query:[u.family||product.name,u.color].filter(Boolean).join(' '),length,count});
+  snsFabricFinder({query:[u.family||product.name,u.color].filter(Boolean).join(' '),length,count,
+    family:u.family,color:u.color,mode,discount:line.lineDiscPct});
 }
 function snsCandidateStock(product,branch){
   const here=branch===fatCurBranch();
@@ -7588,19 +7794,27 @@ function snsFindFabric(form){
   if(!query||!(cm>0)||!Number.isFinite(cm)||!Number.isSafeInteger(count)||count<1)return;
   const here=fatCurBranch(),warehouses=fatBranchList();
   if(!warehouses.some(row=>row.id===here)){target.textContent=L('اختار مخزن للبيع أولًا','Select a warehouse first');return;}
-  const candidates=db.products.filter(product=>product.upholstery?.kind==='fabric'&&matchesFabric(product,product.upholstery,query));
+  const normalize=value=>norm(value).replace(/\s+/g,' ');
+  const family=normalize(form.dataset.family),color=normalize(form.dataset.color);
+  const candidates=db.products.filter(product=>{
+    const u=product.upholstery;
+    return u?.kind==='fabric'&&(!family||family===normalize(u.family))&&(!color||color===normalize(u.color))&&
+      matchesFabric(product,u,query);
+  });
   const eligible=candidates.filter(product=>!snsFabricCutIssue(product,'fabric_cuts',cm));
-  const matches=[],stockByBranch=new Map();
+  const matches=[],partial=[],stockByBranch=new Map();
   for(const {id:branch} of warehouses){
     let total=0,longest=0,recordedOnly=false;
     for(const product of eligible){
-      const needed=upholsteryQty(product,upholsteryQty(product,cm/100)*count);
+      const cut=upholsteryQty(product,cm/100),needed=upholsteryQty(product,cut*count);
       const stock=snsCandidateStock(product,branch);
       total+=stock.quantity;
       longest=Math.max(longest,stock.quantity);
       recordedOnly=stock.recordedOnly;
       if(needed>0&&Number.isFinite(needed)&&stock.quantity+1e-9>=needed)
         matches.push({product,branch,needed,left:upholsteryQty(product,stock.quantity-needed),recordedOnly});
+      else if(branch===here&&count>1&&cut>0&&stock.quantity+1e-9>=cut)
+        partial.push({product,count:Math.min(count-1,Math.floor((stock.quantity+1e-9)/cut))});
     }
     stockByBranch.set(branch,{total,longest,recordedOnly});
   }
@@ -7615,16 +7829,24 @@ function snsFindFabric(form){
   const notice=summary?`<details ${matches.length?'':'open'}><summary>${L('سبب عدم كفاية الرصيد حسب المخزن','Stock shortage by warehouse')}</summary><ul>${summary}</ul></details>`:
     candidates.length&&!eligible.length?`<p>${esc(snsFabricCutIssue(candidates[0],'fabric_cuts',cm))}</p>`:'';
   matches.sort((a,b)=>Number(b.branch===here)-Number(a.branch===here)||a.left-b.left);
+  const cutOptions=partial.length&&!matches.some(row=>row.branch===here)?`<details open>
+    <summary>${L('توزيع القصّات المتساوية على أكتر من توب','Split equal cuts across rolls')}</summary>
+    <p class="hint">${L('راجع درجة اللون ودفعة الصباغة قبل اختيار كل توب. الطول الموضّح لكل قصّة يظل متصلًا.','Check shade and dye lot before selecting each roll. Each cut stays continuous.')}</p>
+    <ul>${partial.sort((a,b)=>b.count-a.count).slice(0,20).map(row=>`
+      <li><b>${esc(row.product.name)}</b> · ${esc(upholsteryRollLabel(row.product))}
+      <button type="button" class="btn btn-ghost btn-sm" data-product="${esc(row.product.id)}"
+        data-amount="${cm}" data-count="${row.count}" data-discount="${esc(form.dataset.discount)}"
+        data-branch="${esc(here)}" onclick="snsUseFittingCut(this,'fabric')">${L('اختار قصّات من التوب','Select cuts from roll')} (${row.count})</button></li>`).join('')}</ul></details>`:'';
   target.innerHTML=(matches.length?`<ul style="padding-inline-start:20px">${matches.slice(0,20).map(row=>`
     <li style="margin:8px 0"><b>${esc(row.product.name)}</b> · ${esc(upholsteryRollLabel(row.product))} · ${esc(branchName(row.branch))}
     ${row.product.location?' · '+esc(row.product.location):''}<br>
     ${row.recordedOnly?L('رصيد مسجّل، أكّد الحجز مع المخزن','Recorded stock; confirm reservations')+' · ':''}
     ${L('الباقي بعد القص','Length left')}: <bdi>${row.left} ${L('م','m')}</bdi>
     ${row.branch===here?`<button type="button" class="btn btn-ghost btn-sm" data-product="${esc(row.product.id)}"
-      data-amount="${cm}" data-count="${count}" data-branch="${esc(here)}" onclick="snsUseFittingCut(this,'fabric')">${L('اختار التوب','Select roll')}</button>`:
+      data-mode="${esc(form.dataset.mode)}" data-amount="${cm}" data-count="${count}" data-discount="${esc(form.dataset.discount)}" data-branch="${esc(here)}" onclick="snsUseFittingCut(this,'fabric')">${L('اختار التوب','Select roll')}</button>`:
       snsWarehouseRequestsAvailable()?`<button type="button" class="btn btn-ghost btn-sm" data-product="${esc(row.product.id)}"
         data-source="${esc(row.branch)}" data-quantity="${row.needed}" onclick="snsWarehouseRequestOpen(this)">${L('اطلب من المخزن','Request from warehouse')}</button>`:''}
-    </li>`).join('')}</ul>`:`<p>${L('مفيش توب واحد فيه الطول المتصل المطلوب.','No single roll has the continuous length required.')}</p>`) + notice;
+    </li>`).join('')}</ul>`:`<p>${L('مفيش توب واحد فيه الطول المتصل المطلوب.','No single roll has the continuous length required.')}</p>`) + notice + cutOptions;
 }
 function matchesFabric(product,u,query){
   return matches([product.name,product.sku,u.family,u.color,u.roll].filter(Boolean).join(' '),query);
@@ -7634,7 +7856,10 @@ function snsUseFittingCut(button,type){
   const product=findProduct(button.dataset.product);
   if(!product||upholsteryKind(product)!==(type==='fabric'?'fabric':'foamPiece'))return;
   upholsteryPicker(product);
-  const fields=type==='fabric'?{mode:'fabric_cuts',amount:button.dataset.amount,count:button.dataset.count}:
+  const mode=button.dataset.mode||'fabric_cuts';
+  const cm=Number(button.dataset.amount);
+  const amount=String(Number((cm/(mode==='m'?100:mode==='yd'?91.44:1)).toPrecision(12)));
+  const fields=type==='fabric'?{mode,amount,count:button.dataset.count,discount:button.dataset.discount||0}:
     {mode:'finished',shape:'rectangle',width:button.dataset.width,length:button.dataset.length,
       height:button.dataset.height,length_unit:'cm',count:button.dataset.count||1,discount:button.dataset.discount||0};
   for(const [key,value] of Object.entries(fields)){
@@ -7877,7 +8102,9 @@ function upholsteryPicker(p,lid,invoiceIndex){
   ]:[['size',L('بالمقاس','By dimensions')],['piece',L('بالقطعة حسب المقاس','By piece and dimensions')],...(canWeigh?[['kg_size',L('بالوزن المحسوب من المقاس','By weight from dimensions')],['kg',L('بالوزن الفعلي من الميزان','By actual scale weight')]]:[])];
   const input=(id,label,value)=>'<label class="field">'+label+'<input id="up_pick_'+id+'" type="number" inputmode="decimal" step="any" min="0" value="'+esc(value??'')+'" oninput="upholsteryPreview()"></label>';
   const roll=fabric?' · '+esc(upholsteryRollLabel(p)):'';
-  const savedGeometry=!line&&u.kind==='foamPiece'&&(p.foamOffcut||p.foamCutSize);
+  const isFoam=['foam','foamPiece'].includes(u.kind);
+  const defaults=!line?.measure&&isFoam?u.saleDefaults:null;
+  const savedGeometry=!line?.measure&&isFoam&&(p.foamOffcut||defaults?.length&&defaults||p.foamCutSize);
   const lengthAsCm=m.lengthInputUnit?m.lengthInputUnit==='cm':finished||!!savedGeometry;
   const shape=m.shape||'rectangle';
   const shapeField=u.kind==='foamPiece'?'<label class="field" id="up_pick_shape_field">'+L('شكل قطعة الإسفنج','Foam piece shape')+
@@ -7895,8 +8122,12 @@ function upholsteryPicker(p,lid,invoiceIndex){
     input('length',L('الطول','Length'),lengthAsCm&&m.length?Number((m.length*100).toPrecision(12)):m.length??savedGeometry?.length)+
     input('height',L('السُمك (سم)','Thickness (cm)'),m.height??savedGeometry?.height)+
     (u.kind==='foamPiece'?input('low_height',L('السُمك عند الطرف الرفيع (سم)','Thin-end thickness (cm)'),m.lowHeight??0):'')+
-    lengthUnit+'</div><div id="up_pick_count_box">'+input('count',L('عدد القطع بنفس المقاس','Pieces of the same size'),m.count||1)+'</div>'+
-    input('discount',L('خصم الصنف (%)','Item discount (%)'),line?.lineDiscPct??0)+
+    lengthUnit+
+    (isFoam?'<label class="field" id="up_pick_volume_field">'+L('الحجم المحسوب (م³)','Calculated volume (m³)')+
+      '<input id="up_pick_volume" readonly></label><label class="field" id="up_pick_rate_field">'+
+      L('سعر المتر المكعب','Cubic-metre rate')+'<input id="up_pick_rate" readonly></label>':'')+
+    '</div><div id="up_pick_count_box">'+input('count',L('عدد القطع بنفس المقاس','Pieces of the same size'),m.count||1)+'</div>'+
+    input('discount',L('خصم الصنف (%)','Item discount (%)'),line?.measure?(line.lineDiscPct??0):(defaults?.discount??0))+
     (p.foamOffcut&&!line?'<p class="hint">'+L('لو هتبيع جزء مستطيل من القطعة وتحتفظ بالباقي، سجّل ناتج القص من الأصناف الأول.','For a smaller rectangular cut, record cutting output in inventory first.')+'</p>':'')+
     '<p class="hint" id="up_pick_weight_hint" hidden>'+L('لو ممكن ترجع قطعة لوحدها، وزّنها وسجّلها في بند مستقل. الوزن الإجمالي يُرتجع كبند كامل.','Weigh and record each piece on a separate line if it may be returned individually. A grouped scale weight is returned as a whole line.')+'</p>'+
     '<p class="hint sns-sale-preview" id="up_pick_info" aria-live="polite"></p>'+
@@ -7951,6 +8182,7 @@ function upholsteryReadPicker(){
   const measure=sized||finished?{mode,width,length,height,lengthInputUnit}: {mode,amount};
   if(wholeRoll)Object.assign(measure,{amount:qty,branch:fatCurBranch()});
   if(fabricCuts)Object.assign(measure,{count});
+  if(u.kind==='fabric'&&Number.isFinite(old?.measure?.quotedRate))measure.quotedRate=old.measure.quotedRate;
   if(finished){
     const physical=p.foamOffcut;
     if(physical&&shape==='rectangle'&&
@@ -8073,6 +8305,15 @@ function upholsteryPreview(){
   document.getElementById('up_pick_weight_hint').hidden=!weighed;
   document.getElementById('up_pick_size_box').style.display=size?'':'none';
   const line=upholsteryReadPicker();
+  const volumeField=document.getElementById('up_pick_volume');
+  if(volumeField){
+    const measure=line?.measure;
+    const isVolume=mode==='size'||mode==='piece'||mode==='finished';
+    const rateField=document.getElementById('up_pick_rate');
+    volumeField.parentElement.hidden=rateField.parentElement.hidden=!isVolume;
+    volumeField.value=isVolume&&measure?String(Number(((measure.factor??measure.billable)*(measure.factor!=null?measure.count:1)).toFixed(6))):'';
+    rateField.value=isVolume?fmt(measure?.rate??(p.upholstery.kind==='foamPiece'?p.upholstery.volumeRate:effPrice(p))):'';
+  }
   const price=line?lineUnit(line):0;
   const otherLines=invoiceLine?invLines.filter(c=>c!==invoiceLine&&snsInvoiceLineIncluded(c)&&
     (!upholsteryKind(findProduct(c.pid))||c.measure)):line?cart.filter(c=>c.lid!==line.lid):cart;
@@ -8152,7 +8393,17 @@ function upholsteryQuote(q){
   go('pos');
   if(current!=='pos')return;
   closeModal();
-  cart=q.items.map(it=>({lid:uid(),pid:it.pid,qty:it.qty,price:it.price,label:it.name,measure:it.measure,quoteId:q.id,cartons:it.cartons,cartonUnitQty:it.cartonUnitQty,boxStock:it.boxStock,byWeight:it.byWeight,grams:it.grams}));
+  cart=q.items.map(it=>{
+    const line={lid:uid(),pid:it.pid,qty:it.qty,price:it.price,label:it.name,measure:it.measure,quoteId:q.id,
+      cartons:it.cartons,cartonUnitQty:it.cartonUnitQty,boxStock:it.boxStock,byWeight:it.byWeight,grams:it.grams};
+    if(!SNS_FABRIC_MODES.includes(it.measure?.mode)||!Number.isFinite(it.price)||it.price<0)return line;
+    const pct=it.lineDiscPct,gross=r2(it.grossUnit*it.qty);
+    const hasDiscount=pct>0&&pct<100&&Number.isFinite(it.grossUnit)&&it.grossUnit>0&&
+      r2(gross-r2(gross*pct/100))===r2(it.price*it.qty);
+    line.measure={...it.measure,quotedRate:hasDiscount?it.grossUnit:it.price};
+    if(hasDiscount){delete line.price;line.lineDiscPct=pct;}
+    return line;
+  });
   posDiscount=q.disc||0;
   posDiscountOverride=true;
   window._discPct=false;
@@ -8282,7 +8533,7 @@ function productForm(id,initialKind,initialCategory){
     </details>
     <div class="grid2">
       <div class="field"><label>${L('سعر الشراء (التكلفة)','Cost / Buy Price')}</label><input id="f_cost" type="number" inputmode="decimal" step="0.01" value="${p.cost||''}" oninput="calcProdMargin()"></div>
-      <div class="field"><label id="f_priceLbl">${p.byWeight?L('سعر الكيلو','Price per kg'):L('سعر البيع بالتجزئة','Retail Price')}</label><input id="f_price" type="number" inputmode="decimal" step="0.01" value="${p.price||''}" oninput="calcProdMargin()"></div>
+      <div id="f_priceHome"><div class="field"><label for="f_price" id="f_priceLbl">${p.byWeight?L('سعر الكيلو','Price per kg'):L('سعر البيع بالتجزئة','Retail Price')}</label><input id="f_price" type="number" inputmode="decimal" step="0.01" value="${p.price||''}" oninput="calcProdMargin()"></div></div>
     </div>
     <div id="marginPreview" style="margin-bottom:14px">${id&&p.cost>0?`<div class="hint">📊 ${L('هامش الربح الحالي','Current margin')}: <b style="color:${margin>=30?'var(--ok)':margin>=15?'var(--gold)':'var(--danger)'}">${margin}%</b> — ${L('ربح الوحدة','Unit profit')}: <b>${money(p.price-p.cost)}</b></div>`:''}</div>
     ${id&&p.priceHistory&&p.priceHistory.length?`<details style="margin-bottom:14px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)">📜 ${L('سجل تغيّر الأسعار','Price change history')} (${p.priceHistory.length})</summary>
@@ -8330,7 +8581,10 @@ function productForm(id,initialKind,initialCategory){
   <div class="modal-f"><button class="btn btn-primary" onclick="saveProduct('${id||''}')">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
   // Show new cat input when "new" is selected
   renderCompRows();document.getElementById('f_cat').addEventListener('change',function(){
-    document.getElementById('f_cat_new').style.display=this.value==='__new__'?'block':'none';upholsteryProductMode();
+    document.getElementById('f_cat_new').style.display=this.value==='__new__'?'block':'none';
+    const type=document.getElementById('up_kind');
+    if(!id&&type&&!type.value&&snsUpholsteryCategory(this.value)==='إسفنج')type.value='foamPiece';
+    upholsteryProductMode();
   });
   renderVariantRows();upholsteryProductMode();
   if(!id&&initialKind&&isFabricShop)document.getElementById('f_name').focus();
@@ -8375,6 +8629,10 @@ function prodClearImage(){prodImgData='';const pv=document.getElementById('f_img
 function saveProduct(id,allowDuplicateSku=false){
   const g=x=>{const e=document.getElementById(x);return e?e.value:'';};
   const guided=!id&&!!document.querySelector('#modal [data-sns-first-item]');
+  const purchaseDraft=!id&&snsPurchaseItemDraft;
+  if(purchaseDraft&&(!snsPurchaseDraftMatches(purchaseDraft)||Number(g('f_qty'))!==0||
+    !['simple','raw'].includes(g('f_itemType'))))
+    return toast(L('من فاتورة الشراء احفظ صنف مخزون برصيد صفر','Create a stock item with zero opening stock from a purchase invoice'),'err');
   const name=g('f_name').trim();if(!name)return toast(L('اكتب الاسم','Enter name'),'err');
   if(!fatCan('editProduct'))return toast(L('مالكش صلاحية تعديل الأصناف','No permission to edit items'),'err');
   const oldProduct=id?findProduct(id):null;
@@ -8476,7 +8734,9 @@ function saveProduct(id,allowDuplicateSku=false){
     prodCatFilter=cat;
     prodTab='list';
   }
-  prodImgData='';prodVariants=[];logAudit(id?L('تعديل صنف','Edit item'):L('إضافة صنف','Add item'),name);save();closeModal();
+  prodImgData='';prodVariants=[];logAudit(id?L('تعديل صنف','Edit item'):L('إضافة صنف','Add item'),name);save();
+  if(purchaseDraft)return savedProduct;
+  closeModal();
   if(window._editFromPos){window._editFromPos=false;go('pos');
     // رجّع السلة المحفوظة بعد ما الكاشير اتفتح من جديد
     if(window._posCartSnapshot){var snap=window._posCartSnapshot;window._posCartSnapshot=null;
@@ -8777,7 +9037,7 @@ function invQuickAddParty(isCust){
     toast('✅ '+(isCust?L('تمت إضافة العميل','Customer added'):L('تمت إضافة المورد','Supplier added')));
   });
 }
-function invoiceForm(kind,fromQuote,preSupplierId){invKind=kind;if(kind==='purchase')setTimeout(function(){var _pa=typeof invPriceAlerts==='function'?invPriceAlerts():[];if(_pa.length)showInvPriceAlerts();},400);invLines=(window._poPrefill&&window._poPrefill.length)?window._poPrefill:[{pid:'',qty:1,price:0}];window._poPrefill=null;activePurchaseOrderId=kind==='purchase'?pendingPurchaseOrderId:null;pendingPurchaseOrderId=null;
+function invoiceForm(kind,fromQuote,preSupplierId){invKind=kind;invLines=(window._poPrefill&&window._poPrefill.length)?window._poPrefill:[{pid:'',qty:1,price:0}];window._poPrefill=null;activePurchaseOrderId=kind==='purchase'?pendingPurchaseOrderId:null;pendingPurchaseOrderId=null;
   const isSale=kind!=='purchase';const parties=isSale?db.customers:db.suppliers;let preCust=preSupplierId||'';
   if(fromQuote){const qd=db.quotes.find(x=>x.id===fromQuote);invLines=qd.items.map(it=>({pid:it.pid,qty:it.qty,price:it.price,label:it.name,measure:it.measure,lineDiscPct:it.lineDiscPct}));preCust=qd.customerId||'';}
   const banksOpt=db.banks.map(b=>`<option value="${b.id}">🏦 ${esc(b.name)}</option>`).join('');
@@ -8793,7 +9053,10 @@ function invoiceForm(kind,fromQuote,preSupplierId){invKind=kind;if(kind==='purch
     ${isSale&&kind!=='quote'?`<label>${L('قناة البيع','Sales channel')}</label><select id="inv_channel"><option value="dinein" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='dinein'?'selected':''}>🍽️ ${L('صالة','Dine-in')}</option><option value="takeaway" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='takeaway'?'selected':''}>🥡 ${L('تيك أواي','Takeaway')}</option><option value="delivery" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='delivery'?'selected':''}>🛵 ${L('دليفري','Delivery')}</option></select>`:''}
     ${isSale&&kind!=='quote'&&(db.promoters||[]).length?`<div class="field"><label>🤝 ${L('كود مسوّق','Promo code')}</label><input id="inv_promo" placeholder="${L('اختياري','optional')}" style="font-family:monospace;text-transform:uppercase"></div>`:''}</div></div>
     ${!isSale?purchExtraHtml(editSaleCtx&&editSaleCtx.orig):''}
-    ${db.products.length?'':`<div class="hint">⚠️ ${L('أضف أصنافًا أولًا','Add items first')}</div>`}
+    ${!isSale?`<button type="button" class="btn btn-ghost btn-sm" onclick="showInvPriceAlerts()">${L('راجع أسعار الشراء السابقة','Compare previous purchase prices')}</button>
+      <div id="snsPurchasePriceChanges" aria-live="polite"></div>`:''}
+    ${!isSale?`<p class="hint">${L('اربط السطر بصنف أو سجّل صنف مخزون جديد من نفس السطر. الكمية تضاف للمخزن عند حفظ الفاتورة. الاسم الحر يُسجّل في الحسابات فقط.','Link the line to an item or create a stock item on the line. Stock is received when the invoice is saved. Free-text lines are posted to accounts only.')}</p>`:
+      db.products.length?'':`<div class="hint">⚠️ ${L('أضف أصنافًا أولًا','Add items first')}</div>`}
     <table class="inv-items"><thead><tr><th style="width:42%">${invKind==='purchase'?L('الصنف / الخامة','Item / Material'):L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th><th></th></tr></thead><tbody id="invBody"></tbody></table>
     ${isSale?'<div id="snsInvoiceMeasurement"></div>':''}
     ${kind==='sale'?'<div id="snsInvoiceStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div>':''}
@@ -8845,6 +9108,59 @@ function fatApplyPack(i){
 /* نسخة قديمة غير مستخدمة — النسخة الفعّالة أدناه في الملف */
 function _legacy_rmInvLine(i){invLines.splice(i,1);if(!invLines.length)invLines.push({pid:'',qty:1,price:0});renderInvLines();calcInv();}
 function togglePaid(){const pm=document.getElementById('inv_pm').value;document.getElementById('paidWrap').style.display=pm==='partial'?'block':'none';const dw=document.getElementById('dueDateWrap');if(dw)dw.style.display=(pm==='partial'||pm==='credit')?'block':'none';calcInv();}
+function snsPurchaseDraftMatches(draft){
+  return draft&&invKind==='purchase'&&invLines.includes(draft.line)&&
+    draft.org===CURRENT_ORG&&draft.user===CURRENT_UID&&draft.branch===activeBranch();
+}
+function snsNewPurchaseItem(index){
+  const line=invLines[index],modal=document.getElementById('modal');
+  if(invKind!=='purchase'||activePurchaseOrderId||!line||line.pid||!fatCan('editProduct')||
+    !modal.closest('#modalBg.open')||!modal.querySelector('#inv_party'))return;
+  const nodes=document.createDocumentFragment();
+  const draft={nodes,line,org:CURRENT_ORG,user:CURRENT_UID,branch:activeBranch(),modalClass:modal.className,
+    scroll:modal.parentElement.scrollTop};
+  nodes.append(...modal.childNodes);
+  productForm('');
+  snsPurchaseItemDraft=draft;
+  const name=modal.querySelector('#f_name'),qty=modal.querySelector('#f_qty');
+  name.value=line.name||'';
+  qty.value='0';qty.readOnly=true;
+  const hint=document.createElement('p');
+  hint.className='hint';
+  hint.textContent=L('احفظ بطاقة الصنف للرجوع للفاتورة. الرصيد هيدخل من الفاتورة بعد اعتمادها.','Save the item to return to the invoice. Stock is received when the invoice is posted.');
+  modal.querySelector('.modal-b').prepend(hint);
+  const button=modal.querySelector('.modal-f .btn-primary');
+  button.textContent=L('احفظ واربط بالفاتورة','Save and link to invoice');
+  button.onclick=()=>snsSavePurchaseItem(button);
+  modal.parentElement.scrollTop=0;
+  name.focus();
+}
+async function snsSavePurchaseItem(button){
+  const draft=snsPurchaseItemDraft;
+  if(button.disabled||!snsPurchaseDraftMatches(draft))return;
+  button.disabled=true;
+  try{
+    const item=await saveProduct('');
+    if(item&&draft===snsPurchaseItemDraft)snsResumePurchaseItem(item);
+  }finally{button.disabled=false;}
+}
+function snsResumePurchaseItem(item){
+  const draft=snsPurchaseItemDraft;
+  snsPurchaseItemDraft=null;
+  if(!snsPurchaseDraftMatches(draft))return false;
+  const modal=document.getElementById('modal');
+  modal.className=draft.modalClass;
+  modal.replaceChildren(draft.nodes);
+  if(item){
+    draft.line.pid=item.id;
+    draft.line.name=item.name;
+    if(!draft.line.priceEntered&&!(draft.line.price>0))draft.line.price=item.cost;
+    delete draft.line.unresolvedStock;delete draft.line.stockSearch;
+    renderInvLines();calcInv();
+  }
+  modal.parentElement.scrollTop=draft.scroll;
+  return true;
+}
 function snsInvoiceLineIncluded(line){return (line.pid||(invKind==='purchase'&&(line.name||'').trim()))&&line.qty>0;}
 function calcInv(){const sub=invLines.filter(snsInvoiceLineIncluded).reduce((s,l)=>s+l.qty*l.price,0);const discInput=document.getElementById('inv_disc');
   const disc=discInput.value===''&&invKind!=='purchase'?r2(sub*snsCustomerDiscountPct(document.getElementById('inv_party').value)/100):+discInput.value||0,vatP=+document.getElementById('inv_vat').value||0;
@@ -8859,7 +9175,10 @@ function calcInv(){const sub=invLines.filter(snsInvoiceLineIncluded).reduce((s,l
     snsRenderStockShortages(stockNotice,needed&&previous?snsSaleStockShortages(needed,fatCurBranch(),previous):[]);
   }
   return {sub,disc,vat,vatP,total};}
-function saveInvoice(){if(!document.querySelector('#modalBg.open #inv_party'))return;const isSale=(invKind!=='purchase');const lines=invLines.filter(snsInvoiceLineIncluded);if(!lines.length)return toast(L('أضف صنفًا','Add an item'),'err');
+function saveInvoice(){if(!document.querySelector('#modalBg.open #inv_party'))return;const isSale=(invKind!=='purchase');
+  if(!isSale&&invLines.some(line=>line.unresolvedStock))
+    return toast(L('اسم ربط المخزون مش مطابق لصنف. اختار صنف من القائمة أو امسح خانة الربط.','Stock link does not match an item. Select a listed item or clear the stock-link field.'),'err');
+  const lines=invLines.filter(snsInvoiceLineIncluded);if(!lines.length)return toast(L('أضف صنفًا','Add an item'),'err');
   if(isSale&&lines.some(l=>upholsteryKind(findProduct(l.pid))&&!l.measure))
     return toast(L('حدد المقاس من زر «المقاس والخصم» لكل صنف مقاس قبل الحفظ','Set the measurement on every measured item before saving'),'err');
   if(lines.some(l=>snsCartonBoxes(findProduct(l.pid))&&!Number.isSafeInteger(l.qty)))
@@ -8902,6 +9221,12 @@ function saveInvoice(){if(!document.querySelector('#modalBg.open #inv_party'))re
     logAudit(wasEdit?L('تعديل فاتورة بيع','Edit sale'):L('فاتورة بيع','Sale invoice'),`${invNo(rec)} — ${money(T.total)}`);save();closeModal();go('sales');toast(wasEdit?L('تم تعديل الفاتورة','Invoice updated'):L('تم حفظ الفاتورة','Invoice saved'));viewInvoice('sale',rec.id);
   }else{
     if(paid>0&&!snsCanPaySupplier())return;
+    if(items.some(item=>{
+      if(!item.pid)return false;
+      const product=findProduct(item.pid),quantity=item.qty*item.stockFactor;
+      return !Number.isFinite(quantity)||upholsteryQty(product,quantity)<=0||
+        (snsFinishedBedding(upholsteryKind(product))||snsCartonBoxes(product))&&!Number.isSafeInteger(quantity);
+    }))return toast(L('راجع وحدة الشراء ومعامل التحويل قبل الحفظ','Check the purchase unit and conversion factor'),'err');
     const party=partyId?findSupplier(partyId):null;if(due>0&&!party)return toast(L('اختر موردًا للآجل','Select a supplier for credit'),'err');
     const order=activePurchaseOrderId?db.purchaseOrders.find(o=>o.id===activePurchaseOrderId):null;
     const remaining=order?purchaseOrderRemaining(order):null;
@@ -9172,7 +9497,7 @@ function returnForm(kind,id){const isSale=kind==='sale';const s=(isSale?db.sales
   const hasReturnable=retLines.some(line=>line._maxRet>0);
   openModal(`<div class="modal-h"><h3>↩️ ${L('مرتجع','Return')} #${s.no}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b"><div class="hint">${isSale?L('يُعاد الصنف للمخزون ويُرد المبلغ.','Item returns to stock and amount refunded.'):L('يُخصم الصنف من المخزون.','Item deducted from stock.')}</div>
-  ${retLines.some(line=>line.measure?.mode==='fabric_cuts')?`<p class="hint">${L('اكتب طول القصّات الراجعة بالمتر. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned cut length in metres. A manager records each cut separately.')}</p>`:''}
+  ${kind==='sale'&&retLines.some(snsIsFabricCutReturn)?`<p class="hint">${L('اكتب طول القماش المرتجع بالمتر حتى لو اتباع بالسنتيمتر أو الياردة. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned length in metres, even if sold in centimetres or yards. A manager records each cut separately.')}</p>`:''}
   ${!hasReturnable?`<div style="background:var(--danger-soft);color:var(--danger);padding:12px;border-radius:10px;font-weight:600">✋ ${availability.needsReview?L('فيه مرتجعات سابقة محتاجة مراجعة قبل ما تسجّل مرتجع جديد.','Review the previous returns for this invoice before recording another.'):L('هذه الفاتورة اترجعت بالكامل من قبل','This invoice was already fully returned')}</div>`:''}
   <table class="inv-items"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الأصلية','Original')}</th><th>${L('مرتجع سابق','Prev returned')}</th><th>${L('يمكن إرجاعه','Returnable')}</th><th>${L('إرجاع','Return qty')}</th></tr></thead><tbody>
   ${retLines.map((it,i)=>`<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(it.name)}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
@@ -9189,16 +9514,20 @@ function snsReturnBranchAllowed(invoice){
   toast(message,'err');
   return false;
 }
+function snsIsFabricCutReturn(line){
+  return SNS_FABRIC_MODES.includes(line.measure?.mode);
+}
 function snsReturnedFabricCuts(lines){
   const cuts=[];
   for(const line of lines){
-    if(line.measure?.mode!=='fabric_cuts')continue;
+    if(!snsIsFabricCutReturn(line))continue;
     const source=findProduct(line.pid);
-    const length=upholsteryQty(source,line.measure.amount/100);
-    const count=Math.round(line.ret/length);
-    if(upholsteryKind(source)!=='fabric'||!(length>0)||!Number.isSafeInteger(count)||count<1||
-      count>line.measure.count||Math.abs(count*length-line.ret)>0.0000005||
-      !Number.isFinite(line.cost)||line.cost<0)return null;
+    if(upholsteryKind(source)!=='fabric'||!Number.isFinite(line.cost)||line.cost<0)return null;
+    const grouped=line.measure.mode==='fabric_cuts';
+    const length=grouped?upholsteryQty(source,line.measure.amount/100):line.ret;
+    const count=grouped?Math.round(line.ret/length):1;
+    if(!(length>0)||!Number.isSafeInteger(count)||count<1||
+      (grouped&&(count>line.measure.count||Math.abs(count*length-line.ret)>0.0000005)))return null;
     cuts.push({line,source,length,count});
   }
   return cuts;
@@ -9288,7 +9617,7 @@ function saveReturn(){
     if(amount>cash)addCash('out',r2(amount-cash),note,rec.id,s.splitAcct);
   };
   if(isSale){{const note=`مرتجع بيع #${rec.no}`;
-    saleStockIn(lines.filter(l=>l.measure?.mode!=='fabric_cuts').map(l=>({pid:l.pid,qty:l.ret})),note,rec.id);
+    saleStockIn(lines.filter(l=>!snsIsFabricCutReturn(l)).map(l=>({pid:l.pid,qty:l.ret})),note,rec.id);
     snsReceiveFabricCuts(returnedCuts,rec,note);}if((s.dueAmount||0)>0&&s.customerId){const c=findCustomer(s.customerId);const cut=Math.min(s.dueAmount,refund);s.dueAmount=r2(s.dueAmount-cut);if(c)c.balance=r2(c.balance-cut);refundCash(r2(refund-cut));}else refundCash(refund);}
   else{lines.filter(l=>l.pid&&findProduct(l.pid)).forEach(l=>moveStock(l.pid,-l.ret*(l.stockFactor||1),'out',`مرتجع شراء #${rec.no}`,rec.id));if((s.dueAmount||0)>0&&s.supplierId){const sp=findSupplier(s.supplierId);const cut=Math.min(s.dueAmount,refund);s.dueAmount=r2(s.dueAmount-cut);if(sp)sp.balance=r2(sp.balance-cut);addCash('in',r2(refund-cut),`استرداد #${rec.no}`,rec.id,racct);}else addCash('in',refund,`استرداد #${rec.no}`,rec.id,racct);}
   if(s.posting){
@@ -14518,8 +14847,8 @@ function setLineProduct(i,pid){
     delete invLines[i].measure;delete invLines[i].label;delete invLines[i].lineDiscPct;
     snsCloseInvoiceMeasurement();
   }
-  invLines[i].pid=pid;var p=findProduct(pid);
-  if(p){if(!invLines[i].measure)invLines[i].price=invKind==='purchase'?p.cost:p.price;if(invKind==='purchase'&&!invLines[i].name)invLines[i].name=p.name;}
+  invLines[i].pid=pid;delete invLines[i].unresolvedStock;delete invLines[i].stockSearch;var p=findProduct(pid);
+  if(p){if(!invLines[i].measure&&!(invKind==='purchase'&&invLines[i].priceEntered))invLines[i].price=invKind==='purchase'?p.cost:p.price;if(invKind==='purchase'&&!invLines[i].name)invLines[i].name=p.name;}
   renderInvLines();calcInv();}
 /* Override addInvLine: includes name field */
 function addInvLine(){invLines.push({pid:'',name:'',qty:1,price:0});renderInvLines();calcInv();}
@@ -14867,14 +15196,19 @@ function invPriceAlerts(){var out=[];
     var chg=Math.round((ln.price-lp)/lp*1000)/10;
     if(Math.abs(chg)>=5)out.push({pid:ln.pid,name:p.name,last:lp,now:+ln.price,chg:chg});});
   return out;}
-function showInvPriceAlerts(){var alerts=invPriceAlerts();if(!alerts.length)return;
+function showInvPriceAlerts(){
+  const target=document.getElementById('snsPurchasePriceChanges');
+  if(!target)return;
+  var alerts=invPriceAlerts();
+  if(!alerts.length){
+    target.textContent=L('مفيش فرق 5٪ أو أكتر للأصناف المرتبطة بأسعار سابقة.','No change of 5% or more on linked items with previous prices.');
+    return;
+  }
   var html=alerts.map(function(a){var up=a.chg>0;
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;margin-bottom:6px;background:'+(up?'rgba(220,76,76,.08)':'rgba(23,136,58,.08)')+';border:1px solid '+(up?'var(--danger)':'var(--ok)')+'">'+
     '<div><b>'+esc(a.name)+'</b><div style="font-size:11px;color:var(--muted)">'+L('آخر سعر','Last price')+': '+money(a.last)+'</div></div>'+
     '<div style="text-align:left;font-weight:800;color:'+(up?'var(--danger)':'var(--ok)')+'">'+money(a.now)+' <span style="font-size:11px">'+(up?'▲':'▼')+Math.abs(a.chg)+'%</span></div></div>';}).join('');
-  openModal('<div class="modal-h"><h3>'+(alerts.some(function(a){return a.chg>0;})?' ⚠️':' 💰')+' '+L('تغيير في أسعار الخامات','Price changes')+'</h3><button class="x" onclick="closeModal()">×</button></div>'+
-  '<div class="modal-b">'+html+'</div>'+
-  '<div class="modal-f"><button class="btn btn-primary" onclick="closeModal()">'+L('حسنًا','OK')+'</button></div>');}
+  target.innerHTML=html;}
 
 /* 4) Category P&L Report */
 function catPLPanel(from,to){
@@ -16793,7 +17127,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.11.29-r39';
+const SNS_RELEASE_ID='2026.11.30-r42';
 
 function setSyncStatus(state){
   var el=document.getElementById('syncDot');if(!el)return;
@@ -20006,26 +20340,36 @@ window.fatAcctLedgerHtml=function(name,f,t){
 };
 
 /* ───────── 4) بحث الأصناف في فواتير البيع + ربط المخزون في الشراء ───────── */
+function snsPurchaseLookupLabel(product){
+  const name=snsCartonItemName(product);
+  const code=product.cartonIdentity?.code||product.upholstery?.roll||product.sku||product.barcode;
+  return code&&!product.cartonIdentity?name+' · '+code:name;
+}
 function fatInvEnsureDatalists(){
   var menu=db.products.filter(function(p){return fatShowsInMenu(p);});
   var stock=db.products.filter(function(p){return fatShowsInStock(p);});
   ['inv_items_dl','inv_stock_dl'].forEach(function(id,ix){
     var dl=document.getElementById(id);
     if(!dl){dl=document.createElement('datalist');dl.id=id;document.body.appendChild(dl);}
-    dl.innerHTML=(ix===0?menu:stock).map(function(p){return '<option data-id="'+p.id+'" value="'+esc(snsCartonItemName(p))+'">';}).join('');
+    dl.innerHTML=(ix===0?menu:stock).map(function(p){return '<option data-id="'+p.id+'" value="'+esc(ix===1?snsPurchaseLookupLabel(p):snsCartonItemName(p))+'">';}).join('');
   });
 }
 window.fatInvItemType=function(i,val,isStock){
   var pool=db.products.filter(function(p){return isStock?fatShowsInStock(p):fatShowsInMenu(p);});
   var v=(val||'').trim();
-  var p=pool.find(function(x){return snsCartonItemName(x).trim()===v;});
-  if(!p){
-    const matches=pool.filter(x=>x.name.trim()===v);
+  const exact=pool.filter(product=>(isStock?snsPurchaseLookupLabel(product):snsCartonItemName(product)).trim()===v);
+  let p=exact.length===1?exact[0]:null;
+  if(!exact.length&&v){
+    const matches=pool.filter(product=>product.name.trim()===v||snsCartonItemName(product).trim()===v||
+      isStock&&snsPosProductCodes(product).some(code=>fatNorm(code)===fatNorm(v)));
     if(matches.length===1)p=matches[0];
   }
   if(p){setLineProduct(i,p.id);}
   else if(!isStock){invLines[i].pid='';delete invLines[i].measure;delete invLines[i].label;delete invLines[i].lineDiscPct;snsCloseInvoiceMeasurement();calcInv();}
-  else if(isStock&&!v){invLines[i].pid='';}
+  else{
+    invLines[i].pid='';invLines[i].unresolvedStock=Boolean(v);invLines[i].stockSearch=v;
+    renderInvLines();calcInv();
+  }
 };
 window.renderInvLines=function(){var isPurch=(invKind==='purchase');
   fatInvEnsureDatalists();
@@ -20034,10 +20378,11 @@ window.renderInvLines=function(){var isPurch=(invKind==='purchase');
     const measured=!isPurch&&upholsteryKind(lp);
     if(isPurch){
       return '<tr><td><input value="'+esc(ln.name||'')+'" placeholder="'+L('اسم الصنف أو الخامة','Item or material name')+'" oninput="invLines['+i+'].name=this.value" style="width:100%;margin-bottom:4px">'+
-      '<input list="inv_stock_dl" value="'+(lp?esc(snsCartonItemName(lp)):'')+'" placeholder="\ud83d\udd0d '+L('ربط بالمخزون (ابحث بالاسم — اختياري)','Link to stock (search — optional)')+'" onchange="fatInvItemType('+i+',this.value,true)" oninput="if(!this.value){invLines['+i+'].pid=\'\';}" style="width:100%;font-size:11.5px;color:var(--muted)">'+
+      '<input list="inv_stock_dl" value="'+(lp?esc(snsPurchaseLookupLabel(lp)):esc(ln.stockSearch||''))+'" placeholder="\ud83d\udd0d '+L('ربط بالمخزون (ابحث بالاسم — اختياري)','Link to stock (search — optional)')+'" onchange="fatInvItemType('+i+',this.value,true)" oninput="if(!this.value){invLines['+i+'].pid=\'\';}" style="width:100%;font-size:11.5px;color:var(--muted)">'+
+      (!lp&&!activePurchaseOrderId&&fatCan('editProduct')?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsNewPurchaseItem('+i+')">'+L('صنف مخزون جديد','New stock item')+'</button>':'')+
       (lp?'<div style="font-size:10.5px;color:var(--ok);margin-top:2px">\ud83d\udce6 '+L('مرتبط:','Linked:')+' '+esc(snsCartonItemName(lp))+' ('+fmt(lp.qty)+')</div>':'')+'</td>'+
-      '<td><input type="number" inputmode="decimal" min="0" step="any" value="'+ln.qty+'" oninput="invLines['+i+'].qty=+this.value;calcInv()">'+(snsCartonBoxes(lp)?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsBoxesPurchase('+i+')">'+L('إدخال بالكراتين','Enter cartons')+'</button><small> '+L('الكمية بالعلبة','Quantity in boxes')+'</small>':'')+'</td>'+
-      '<td><input type="number" inputmode="decimal" value="'+ln.price+'" oninput="invLines['+i+'].price=+this.value;calcInv()"></td>'+
+      '<td><input type="number" inputmode="decimal" min="0" step="any" value="'+ln.qty+'" oninput="invLines['+i+'].qty=+this.value;calcInv()">'+(snsCartonBoxes(lp)?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsBoxesPurchase('+i+')">'+L('إدخال بالكراتين','Enter cartons')+'</button><small> '+L('الكمية بالعلبة','Quantity in boxes')+'</small>':lp?'<small>'+esc(lp.buyUnit||lp.unit||'')+'</small>':'')+'</td>'+
+      '<td><input type="number" inputmode="decimal" value="'+ln.price+'" oninput="invLines['+i+'].price=+this.value;invLines['+i+'].priceEntered=true;calcInv()"></td>'+
       '<td class="t-num">'+money(ln.qty*ln.price)+'</td>'+
       '<td><button class="iconbtn del" onclick="rmInvLine('+i+')">\u00d7</button></td></tr>';}
     return '<tr><td><input list="inv_items_dl" value="'+(lp?esc(snsCartonItemName(lp)):'')+'" placeholder="\ud83d\udd0d '+L('ابحث عن الصنف بالاسم...','Search item by name...')+'" onchange="fatInvItemType('+i+',this.value,false)" style="width:100%">'+
