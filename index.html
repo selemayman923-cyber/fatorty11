@@ -3733,6 +3733,7 @@ views.admin=async()=>{
           <td><span class="badge ${currentPlan?'ok':'muted'}">${status}${currentPlan&&days!==null?' · '+days+L('ي','d'):''}</span></td>
           <td><div class="row-acts">
           <button type="button" class="btn btn-primary btn-sm" onclick="adminTransferForm(this.closest('tr').dataset.org)">${L('مراجعة تحويل','Review transfer')}</button>
+          ${admin&&hasPlan&&days!==null?`<button type="button" class="btn btn-ghost btn-sm" onclick="adminSubscriptionDaysForm(this)">${L('تعديل المدة','Adjust duration')}</button>`:''}
           ${currentPlan?`<button type="button" class="btn btn-ghost btn-sm" onclick="adminBillingStop(this,'suspended')">${L('إيقاف','Suspend')}</button>`:''}
           ${hasPlan&&!['cancelled','canceled'].includes(shop.status)?`<button type="button" class="btn btn-danger btn-sm" onclick="adminBillingStop(this,'cancelled')">${L('إلغاء الاشتراك','Cancel subscription')}</button>`:''}
           </div></td></tr>`;
@@ -3820,6 +3821,83 @@ async function adminReviewTransfer(form,decision){
     delete form.dataset.busy;
     buttons.forEach(button=>button.disabled=false);
   }
+}
+function adminSubscriptionDaysForm(button){
+  const row=button.closest('tr[data-org]');
+  if(!IS_ADMIN||!row||current!=='admin')return;
+  openModal(`<form id="snsSubscriptionDays" data-org="${esc(row.dataset.org)}" onsubmit="event.preventDefault()">
+    <div class="modal-h"><h3>${L('تعديل مدة الاشتراك بالأيام','Adjust subscription days')}</h3>
+    <button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+    <div class="modal-b">
+      <p><b>${esc(row.querySelector('b')?.textContent||'')}</b></p>
+      <div class="grid2">
+        <label class="field">${L('نوع التعديل','Adjustment')}<select name="mode">
+          <option value="add">${L('زيادة أيام على تاريخ الانتهاء','Add days to expiry')}</option>
+          <option value="subtract">${L('خصم أيام من تاريخ الانتهاء','Subtract days from expiry')}</option>
+          <option value="set">${L('تحديد مدة جديدة من النهارده','Set a new duration from today')}</option>
+        </select></label>
+        <label class="field">${L('عدد الأيام','Days')}<input name="days" type="number" min="1" max="2147483647" step="1" inputmode="numeric" required></label>
+      </div>
+      <label class="field">${L('سبب التعديل','Reason')}<textarea name="reason" rows="2" maxlength="500" required></textarea></label>
+      <p class="hint">${L('لو الاشتراك موقوف أو ملغي، هيفضل بنفس الحالة بعد تغيير مدته.','A suspended or cancelled subscription keeps its status after a date change.')}</p>
+      <p id="snsSubscriptionDaysResult" role="status"></p>
+    </div><div class="modal-f">
+      <button type="button" class="btn btn-ghost" data-preview>${L('معاينة الانتهاء','Preview expiry')}</button>
+      <button type="submit" class="btn btn-primary" data-apply disabled>${L('حفظ مدة الاشتراك','Save duration')}</button>
+    </div></form>`);
+  const form=document.getElementById('snsSubscriptionDays');
+  const output=form.querySelector('#snsSubscriptionDaysResult');
+  const previewButton=form.querySelector('[data-preview]');
+  const applyButton=form.querySelector('[data-apply]');
+  const user=CURRENT_UID,key=user+':'+row.dataset.org;
+  let preview=null,changes=0;
+  const isCurrent=()=>user===CURRENT_UID&&IS_ADMIN&&current==='admin'&&!!form.closest('#modalBg.open');
+  const dateLabel=value=>new Intl.DateTimeFormat(db.settings.lang==='en'?'en':'ar-EG',
+    {dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'}).format(new Date(value));
+  const update=async save=>{
+    if(!isCurrent()||snsAdminPending.has(key)||(save&&!preview))return;
+    const values=new FormData(form);
+    const days=Number(values.get('days')),reason=String(values.get('reason')).trim();
+    if(!form.reportValidity())return;
+    if(!reason){output.textContent=L('اكتب سبب التعديل.','Enter an adjustment reason.');return;}
+    const request={p_org:form.dataset.org,p_mode:values.get('mode'),p_days:days};
+    if(save)Object.assign(request,{p_reason:reason,p_expected_expiry:preview.previous_expiry,
+      p_expected_status:preview.status,p_preview_at:preview.preview_at});
+    const revision=changes;
+    snsAdminPending.add(key);
+    preview=null;
+    applyButton.disabled=previewButton.disabled=true;
+    try{
+      const {data,error}=await sb.rpc('sns_admin_subscription_days',request);
+      if(error)throw error;
+      if(!isCurrent())return;
+      if(save){
+        closeModal();
+        toast(L('اتحفظت مدة الاشتراك. تاريخ الانتهاء ','Subscription duration saved. Expiry ')+dateLabel(data.expires_at));
+        views.admin();
+      }else if(revision===changes){
+        preview=data;
+        output.textContent=L('الحالي ','Current ')+dateLabel(data.previous_expiry)+' · '+
+          L('بعد التعديل ','After adjustment ')+dateLabel(data.expires_at)+
+          (data.expired?' · '+L('المدة هتكون منتهية','The duration will be expired'):'');
+      }
+    }catch(error){
+      if(!isCurrent())return;
+      output.textContent=error?.code==='40001'?L('الاشتراك اتغيّر أو المعاينة انتهت. اعمل معاينة جديدة.','Subscription changed or preview expired. Preview again.'):
+        ['PGRST202','42883'].includes(error?.code)?L('تعديل المدة يحتاج تثبيت تحديث قاعدة البيانات.','Install the database update to adjust subscription days.'):
+        error?.code==='42501'?L('تعديل المدة متاح لأدمن النظام المخوّل.','Duration changes require a platform administrator.'):
+        L('تعذّر تعديل المدة. راجع العدد والاشتراك أو جرّب مرة تانية.','Could not adjust the duration. Check the value and subscription or retry.');
+    }finally{
+      snsAdminPending.delete(key);
+      previewButton.disabled=false;
+      applyButton.disabled=!preview;
+    }
+  };
+  form.addEventListener('input',()=>{
+    changes++;preview=null;applyButton.disabled=true;output.textContent='';
+  });
+  previewButton.addEventListener('click',()=>update(false));
+  form.addEventListener('submit',event=>{event.preventDefault();update(true);});
 }
 async function adminBillingStop(button,status){
   if(!(IS_ADMIN||SNS_BILLING_REVIEWER)||!['suspended','cancelled'].includes(status))return;
@@ -7765,7 +7843,9 @@ function snsFabricFinder(preset=null){
       <button type="submit" class="btn btn-primary">${L('عرض الأتواب المناسبة','Find matching rolls')}</button>
       <div id="snsFabricMatches" aria-live="polite"></div></div>
     </form>`);
-  if(preset)snsFindFabric(document.getElementById('snsFabricFinderForm'));
+  const form=document.getElementById('snsFabricFinderForm');
+  if(preset)snsFindFabric(form);
+  else form.elements.namedItem('query').focus();
 }
 function snsFindAlternativeRoll(){
   const picker=document.getElementById('up_picker');
@@ -9490,6 +9570,16 @@ async function delSale(id){
 async function delPurchase(id){if(typeof fatCan==='function'&&!fatCan('deleteInvoice'))return toast(L('مالكش صلاحية','No permission'),'err');if(!await confirmBox(L('حذف الفاتورة؟','Delete invoice?')))return;const s=db.purchases.find(x=>x.id===id);s.items.forEach(it=>moveStock(it.pid,-it.qty,'out',`إلغاء شراء #${s.no}`,id));addCash('in',s.paidAmount||0,`إلغاء شراء #${s.no}`,id,s.acct||'cash');if((s.dueAmount||0)>0&&s.supplierId){const sp=findSupplier(s.supplierId);if(sp)sp.balance-=s.dueAmount;}logAudit(L('حذف فاتورة شراء','Delete purchase'),`${invNo(s)} — ${money(s.total)}`);var _opu=db.purchases.find(x=>x.id===id);if(_opu)trashAdd('purchase',_opu,'#'+(_opu.no||''));db.purchases=db.purchases.filter(x=>x.id!==id);save();go('purchases');toast(L('تم الحذف','Deleted'));}
 
 /* Returns */
+function snsSaleReturnUnit(line){
+  const product=findProduct(line.pid);
+  if(line.boxStock||snsCartonBoxes(product))return L('علبة','box');
+  if(snsIsFabricCutReturn(line))return L('متر','m');
+  if(line.measure){
+    const kind=upholsteryKind(product);
+    if(kind)return upholsteryUnit(kind);
+  }
+  return product?.unit||'';
+}
 let retLines=[],retCtx=null;
 function returnForm(kind,id){const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;retCtx={kind,id,s};
   const availability=snsReturnAvailability(s,snsInvoiceReturns(s,kind));
@@ -9500,8 +9590,12 @@ function returnForm(kind,id){const isSale=kind==='sale';const s=(isSale?db.sales
   ${kind==='sale'&&retLines.some(snsIsFabricCutReturn)?`<p class="hint">${L('اكتب طول القماش المرتجع بالمتر حتى لو اتباع بالسنتيمتر أو الياردة. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned length in metres, even if sold in centimetres or yards. A manager records each cut separately.')}</p>`:''}
   ${!hasReturnable?`<div style="background:var(--danger-soft);color:var(--danger);padding:12px;border-radius:10px;font-weight:600">✋ ${availability.needsReview?L('فيه مرتجعات سابقة محتاجة مراجعة قبل ما تسجّل مرتجع جديد.','Review the previous returns for this invoice before recording another.'):L('هذه الفاتورة اترجعت بالكامل من قبل','This invoice was already fully returned')}</div>`:''}
   <table class="inv-items"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الأصلية','Original')}</th><th>${L('مرتجع سابق','Prev returned')}</th><th>${L('يمكن إرجاعه','Returnable')}</th><th>${L('إرجاع','Return qty')}</th></tr></thead><tbody>
-  ${retLines.map((it,i)=>`<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(it.name)}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
-    `<input type="number" inputmode="decimal" step="any" min="0" max="${it._maxRet}" value="0" oninput="retLines[${i}].ret=Math.min(${it._maxRet},Math.max(0,+this.value));calcRet()">`):L('لا يمكن','N/A')}</td></tr>`).join('')}</tbody></table>
+  ${retLines.map((it,i)=>{
+    const unit=isSale?snsSaleReturnUnit(it):'';
+    const label=L('كمية المرتجع','Return quantity')+' · '+it.name+(unit?' · '+unit:'');
+    const unitLabel=unit?` <span class="muted">${esc(unit)}</span>`:'';
+    return `<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(it.name)}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
+    `<input type="number" aria-label="${esc(label)}" inputmode="decimal" step="any" min="0" max="${it._maxRet}" value="0" oninput="retLines[${i}].ret=Math.min(${it._maxRet},Math.max(0,+this.value));calcRet()">${unitLabel}`):L('لا يمكن','N/A')}</td></tr>`;}).join('')}</tbody></table>
   <div class="inv-totals" id="retTotals"></div></div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveReturn()" ${!hasReturnable?'disabled':''}>✅ ${L('تأكيد','Confirm')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);calcRet();}
 function calcRet(){const bill=snsRefundAmounts(retCtx.s,retLines,retCtx.kind);const total=bill?bill.net+bill.vat:retLines.reduce((s,l)=>s+l.ret*l.price,0);document.getElementById('retTotals').innerHTML=`<div class="row grand"><span>${L('قيمة المرتجع','Return value')}</span><span>${money(total)}</span></div>`;}
@@ -16609,7 +16703,8 @@ function csvParse(text,strict=false){
 /* Arabic column aliases */
 var COL_ALIASES={
   name:['name','الاسم','اسم','اسم الصنف','اسم العميل','اسم المورد','product'],
-  sku:['sku','كود','الكود','barcode','باركود'],
+  sku:['sku','كود','الكود'],
+  barcode:['barcode','باركود','الباركود'],
   price:['price','سعر البيع','السعر','سعر','selling price'],
   cost:['cost','تكلفة','التكلفة','سعر الشراء'],
   qty:['qty','quantity','opening quantity','الكمية الافتتاحية','كمية','الكمية','المخزون','stock'],
@@ -16739,7 +16834,7 @@ function csvPreview(type,text){
     snsPBSetup(isSupplier?'suppliers':'customers');
     return toast(L('ملف تقرير. ارفعه في شاشة مطابقة الأرصدة للمعاينة.','Upload the report in Reconcile balances for preview.'));
   }
-  var fields=isProduct?['name','sku','price','cost','qty','min','cat','unit','expiry','warehouse']:
+  var fields=isProduct?['name','sku','barcode','notes','price','cost','qty','min','cat','unit','expiry','warehouse']:
     (isSupplier?['name','phone','address']:['name','phone','address','balance']);
   var label=isProduct?L('أصناف','Products'):(isSupplier?L('موردين','Suppliers'):L('عملاء','Customers'));
   // map columns
@@ -16877,18 +16972,27 @@ function snsReviewPartyImport(rows,columns,isSupplier,withOpening=false){
 }
 function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
   const code=value=>String(value||'').trim().toLowerCase();
-  const existing=new Set(db.products.map(item=>code(item.sku)).filter(Boolean));
-  const seen=new Map();
+  const existing=new Set(db.products.flatMap(snsPosProductCodes).map(code).filter(Boolean));
+  const seen=new Map(),codeOwners=new Map();
   const active=activeBranch();
   const warehouses=fatBranchList();
   const withWarehouse=Number.isInteger(columns.warehouse)&&columns.warehouse>=0;
   const byWarehouse=new Map();
   const read=(row,key)=>String(row[columns[key]]??'').trim();
+  for(const row of rows){
+    const barcode=code(read(row,'barcode')),sku=code(read(row,'sku'))||barcode;
+    if(!sku)continue;
+    for(const value of [sku,barcode].filter(Boolean)){
+      if(!codeOwners.has(value))codeOwners.set(value,sku);
+      else if(codeOwners.get(value)!==sku)codeOwners.set(value,null);
+    }
+  }
   const ready=[],issues=[],totals=new Map();
   for(const [index,row] of rows.entries()){
     const line=lineNumbers[index]??index+2;
     const item={};
-    for(const field of ['name','sku','cat','unit','expiry'])item[field]=read(row,field);
+    for(const field of ['name','sku','barcode','notes','cat','unit','expiry'])item[field]=read(row,field);
+    item.sku=item.sku||item.barcode;
     const errors=[];
     const requestedWarehouse=read(row,'warehouse');
     const matchesWarehouse=requestedWarehouse?warehouses.filter(site=>site.id===requestedWarehouse||norm(site.name)===norm(requestedWarehouse)):[];
@@ -16897,10 +17001,13 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
       errors.push(L('اسم المخزن غير معروف أو مكرر','Warehouse name is unknown or ambiguous'));
     if(warehouse!==active&&(!isManager()||window._fatMyBranch))
       errors.push(L('استيراد أكثر من مخزن متاح للمدير','Only an unrestricted manager can import across warehouses'));
-    if(requestedWarehouse&&!item.sku)errors.push(L('اكتب كود الصنف مع اسم المخزن','Provide an item code with the warehouse'));
     if(!item.name)errors.push(L('اسم الصنف ناقص','Item name is missing'));
     const sku=code(item.sku);
-    if(sku&&existing.has(sku))errors.push(L('الكود موجود في المخزون','Code already exists in inventory'));
+    const codes=[...new Set([sku,code(item.barcode)].filter(Boolean))];
+    if(!sku)errors.push(L('اكتب كود صنف أو باركود عشان الاستيراد ما يكررش الصنف','Provide an item code or barcode to prevent duplicates'));
+    if(codes.some(value=>existing.has(value)))errors.push(L('الكود أو الباركود موجود في المخزون','Code or barcode already exists in inventory'));
+    if(codes.some(value=>codeOwners.get(value)===null))
+      errors.push(L('الكود أو الباركود مشترك بين صنفين في الملف','Code or barcode is shared by two items in the file'));
 
     if(item.unit&&(!/^[\p{L}\p{N}²³ ._/-]{1,30}$/u.test(item.unit)||!/[\p{L}]/u.test(item.unit)))
       errors.push(L('وحدة القياس غير صالحة','Invalid unit of measure'));
@@ -16919,7 +17026,7 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
     }
     if(['قطعه','علبه','كرتونه','لوح','pc','pcs','box','carton','piece'].includes(norm(item.unit))&&!Number.isSafeInteger(item.qty))
       errors.push(L('الوحدة دي تحتاج عدد صحيح في الكمية الافتتاحية','This unit requires a whole opening quantity'));
-    const identity=JSON.stringify([norm(item.name),norm(item.cat),norm(item.unit),item.expiry,item.price,item.cost,item.min]);
+    const identity=JSON.stringify([norm(item.name),norm(item.cat),norm(item.unit),item.expiry,item.price,item.cost,item.min,code(item.barcode),item.notes]);
     const previous=sku?seen.get(sku):null;
     if(previous){
       if(!withWarehouse||previous.warehouses.has(warehouse))
@@ -16933,11 +17040,9 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
     }
     if(item.qty&&!item.unit)issues.push({line,name:item.name,message:L('الوحدة فاضية. راجع وحدة الصنف قبل البيع.','Missing unit. Review the item unit before selling.'),warning:true});
     if(!read(row,'qty'))issues.push({line,name:item.name,message:L('الكمية فاضية، هيتضاف برصيد صفر','Blank quantity will import as zero'),warning:true});
-    if(sku){
-      if(!previous)seen.set(sku,{identity,warehouses:new Set([warehouse])});
-      else previous.warehouses.add(warehouse);
-    }
-    ready.push({...item,line,warehouse,importKey:sku||'row:'+index});
+    if(!previous)seen.set(sku,{identity,warehouses:new Set([warehouse])});
+    else previous.warehouses.add(warehouse);
+    ready.push({...item,line,warehouse,importKey:sku});
     if(item.qty){
       totals.set(item.unit,(totals.get(item.unit)||0)+item.qty);
       if(!byWarehouse.has(warehouse))byWarehouse.set(warehouse,new Map());
@@ -16952,13 +17057,13 @@ function snsOpeningStockPreview(review,branch){
   const totals=formatCounts(review.totals);
   const issueRows=review.issues.slice(0,50).map(issue=>`<tr><td>${issue.line}</td><td>${esc(issue.name||'—')}</td>
     <td>${issue.warning?L('تنبيه','Warning'):L('هيتخطى','Skipped')}</td><td>${esc(issue.message)}</td></tr>`).join('');
-  const samples=review.ready.slice(0,8).map(item=>`<tr><td>${item.line}</td><td>${esc(item.name)}</td><td>${esc(item.sku||'—')}</td><td>${esc(String(item.qty))}</td><td>${esc(item.unit||'—')}</td>${review.withWarehouse?`<td>${esc(branchName(item.warehouse))}</td>`:''}</tr>`).join('');
+  const samples=review.ready.slice(0,8).map(item=>`<tr><td>${item.line}</td><td>${esc(item.name)}</td><td>${esc(item.sku||'—')}</td><td>${esc(item.barcode||'—')}</td><td>${esc(String(item.qty))}</td><td>${esc(item.unit||'—')}</td>${review.withWarehouse?`<td>${esc(branchName(item.warehouse))}</td>`:''}</tr>`).join('');
   return `<p class="hint" role="status">${L('الفرع','Branch')} ${esc(branchName(branch))} ·
       ${L('جاهز للاستيراد','Ready to import')} ${review.ready.length} · ${L('هيتخطى','Skipped')} ${review.skipped}</p>
     <p>${L('إجمالي الكميات الافتتاحية','Opening quantity totals')} · ${totals||'0'}</p>
     ${review.withWarehouse?`<ul data-opening-warehouse-totals>${[...review.byWarehouse].map(([id,counts])=>
       `<li>${esc(branchName(id))} · ${formatCounts(counts)}</li>`).join('')}</ul>`:''}
-    ${samples?`<div style="overflow:auto"><table><thead><tr><th>${L('سطر','Row')}</th><th>${L('الصنف','Item')}</th><th>${L('الكود','Code')}</th><th>${L('الكمية','Quantity')}</th><th>${L('الوحدة','Unit')}</th>${review.withWarehouse?`<th>${L('المخزن','Warehouse')}</th>`:''}</tr></thead><tbody>${samples}</tbody></table></div><p class="hint">${L('المعاينة تعرض أول 8 أصناف جاهزة بحد أقصى','Preview shows up to 8 ready items')}</p>`:''}
+    ${samples?`<div style="overflow:auto"><table><thead><tr><th>${L('سطر','Row')}</th><th>${L('الصنف','Item')}</th><th>${L('الكود','Code')}</th><th>${L('الباركود','Barcode')}</th><th>${L('الكمية','Quantity')}</th><th>${L('الوحدة','Unit')}</th>${review.withWarehouse?`<th>${L('المخزن','Warehouse')}</th>`:''}</tr></thead><tbody>${samples}</tbody></table></div><p class="hint">${L('المعاينة تعرض أول 8 أصناف جاهزة بحد أقصى','Preview shows up to 8 ready items')}</p>`:''}
     ${issueRows?`<h4>${L('مراجعة الصفوف','Review rows')}</h4><div style="max-height:220px;overflow:auto" tabindex="0"><table><thead><tr><th>${L('سطر','Row')}</th><th>${L('الصنف','Item')}</th><th>${L('الحالة','Status')}</th><th>${L('التفاصيل','Details')}</th></tr></thead><tbody>${issueRows}</tbody></table></div>
       ${review.issues.length>50?`<p class="hint">${L('عرض أول 50 مشكلة من','Showing first 50 issues out of')} ${review.issues.length}</p>`:''}`:''}`;
 }
@@ -17019,7 +17124,7 @@ async function csvDoImport(type,rows,colMap,button,openingDate){
     for(const {line:ignored,qty,warehouse,importKey,...item} of review.ready){
       let product=products.get(importKey);
       if(!product){
-        product={...item,id:stockIds.get(importKey)||uid(),qty:0,cat:item.cat||fallbackCategory,notes:'',img:'',byWeight:false,variants:[],components:[],priceHistory:[],location:''};
+        product={...item,id:stockIds.get(importKey)||uid(),qty:0,cat:item.cat||fallbackCategory,img:'',byWeight:false,variants:[],components:[],priceHistory:[],location:''};
         db.products.push(product);
         products.set(importKey,product);
         imported.push(product);
@@ -17127,7 +17232,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.11.30-r42';
+const SNS_RELEASE_ID='2026.11.30-r45';
 
 function setSyncStatus(state){
   var el=document.getElementById('syncDot');if(!el)return;
