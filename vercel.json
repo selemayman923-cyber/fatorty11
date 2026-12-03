@@ -1,0 +1,27 @@
+{
+  "routes": [
+    {
+      "src": "^/(github|tools|supabase|acceptance-evidence|verification)(/.*)?$",
+      "status": 404,
+      "dest": "/404.html"
+    },
+    {
+      "src": "^/$",
+      "dest": "/landing.html"
+    },
+    {
+      "src": "^/(privacy|terms|refund|disclaimer)/?$",
+      "dest": "/$1.html"
+    },
+    {
+      "src": "^/index.html$",
+      "headers": {
+        "X-Robots-Tag": "noindex, follow"
+      },
+      "continue": true
+    },
+    {
+      "handle": "filesystem"
+    }
+  ]
+}

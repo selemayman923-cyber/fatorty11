@@ -40,16 +40,38 @@ async function build() {
   }
   const stagingWorker = replaceOnce(worker, /^const CACHE = '[^']+';$/m, "const CACHE = 'sns-staging-" + release + "';");
 
-  await fs.mkdir(output);
+  const run = await fs.mkdtemp(output + '-');
+  const fresh = path.join(run, 'fresh');
+  const previous = path.join(run, 'previous');
+  let oldMoved = false;
+  let preservePrevious = false;
   try {
-    await fs.writeFile(path.join(output, 'index.html'), html);
-    await fs.writeFile(path.join(output, 'sw.js'), stagingWorker);
-    for (const asset of ['manifest.json', 'wholesale.js', 'vendor']) {
-      await fs.cp(path.join(root, asset), path.join(output, asset), { recursive: true });
+    await fs.mkdir(fresh);
+    await fs.writeFile(path.join(fresh, 'index.html'), html);
+    await fs.writeFile(path.join(fresh, 'sw.js'), stagingWorker);
+    for (const asset of ['manifest.json','wholesale.js','vendor','assets','landing.html','terms.html','privacy.html','refund.html',
+      'disclaimer.html','404.html','offline-license-public.json','vercel.json']) {
+      await fs.cp(path.join(root, asset), path.join(fresh, asset), { recursive: true });
     }
+    try {
+      await fs.rename(output, previous);
+      oldMoved = true;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    await fs.rename(fresh, output);
   } catch (error) {
-    await fs.rm(output, { recursive: true, force: true });
+    if (oldMoved) {
+      try {
+        await fs.rename(previous, output);
+      } catch (rollbackError) {
+        preservePrevious = true;
+        error.message += ' Previous build kept in ' + previous + ' (' + rollbackError.code + ').';
+      }
+    }
     throw error;
+  } finally {
+    if (!preservePrevious) await fs.rm(run, { recursive: true, force: true });
   }
   console.log('Built SNS staging files in dist-staging.');
 }
