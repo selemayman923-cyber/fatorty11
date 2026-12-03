@@ -9935,7 +9935,16 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
   if(!snsCanPost(date,editSaleCtx?.orig?.date))return;
   const branch=activeBranch();
   if(!db.branches.some(row=>row.id===branch))return toast(L('اختار فرع قبل حفظ الفاتورة','Select a branch before saving the invoice'),'err');
-  const {pm,paid,due,acct}=T.payment;const dueDate=due>0?(document.getElementById('inv_due')?.value||addDays(date,30)):'';
+  const {pm,paid,due,acct}=T.payment;
+  const historicalSale=correction&&snsHistoricalSaleCorrection(editSaleCtx.orig);
+  const historicalPurchase=!!editPurchaseCtx&&editPurchaseCtx.date!==today();
+  const historical=historicalSale?editSaleCtx.orig:historicalPurchase?editPurchaseCtx:null;
+  if(historical){
+    const problem=snsHistoricalInvoiceIssue(historical,items,paid,acct,isSale);
+    if(problem)return toast(problem,'err');
+    if(historicalSale)items.forEach((item,index)=>{item.cost=historical.items[index].cost;});
+  }
+  const dueDate=due>0?(document.getElementById('inv_due')?.value||addDays(date,30)):'';
   if(invKind==='sale'){
     const original=editSaleCtx?.orig;
     if(original?.branch&&original.branch!==branch)return toast(L('افتح فرع الفاتورة الأصلية قبل التعديل','Switch to the original invoice branch before editing'),'err');
@@ -9954,13 +9963,15 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
       }
       if(db.sales.some(row=>row.no===db.seq.sale))db.seq.sale=Math.max(...db.sales.map(row=>+row.no||0))+1;
       saleNo=db.seq.sale++;
-      saleStockIn(original.items,L('عكس فاتورة للتصحيح','Reverse invoice for correction')+' #'+original.no,original.id);
-      fatReverseSalePay(original,L('عكس فاتورة للتصحيح','Reverse invoice for correction')+' #'+original.no);
+      if(!historicalSale){
+        saleStockIn(original.items,L('عكس فاتورة للتصحيح','Reverse invoice for correction')+' #'+original.no,original.id);
+        fatReverseSalePay(original,L('عكس فاتورة للتصحيح','Reverse invoice for correction')+' #'+original.no);
+      }
       if(original.dueAmount>0&&original.customerId){
         const customer=findCustomer(original.customerId);
         if(customer)customer.balance=r2((+customer.balance||0)-original.dueAmount);
       }
-      original.voided={date:today(),by:currentUserName(),at:new Date().toISOString(),reason};
+      original.voided={date,by:currentUserName(),at:new Date().toISOString(),reason};
       original.dueAmount=0;
       original.replacementSaleId=saleId;
     }else if(original){
@@ -9971,8 +9982,13 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
     if(original)db.editLog.push({id:uid(),at:new Date().toISOString(),user:currentUserName(),
       saleNo:original.no,oldTotal:original.total,newTotal:T.total,branch,
       ...(correction?{originalId:original.id,replacementId:saleId,reason:original.voided.reason}:{})});
-    const rec={id:saleId,no:saleNo,date,ts:new Date().toISOString(),customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,cost,profit:T.total-T.vat-cost,paidAmount:paid,dueAmount:due,dueDate,payMethod:pm,acct,shiftSessionId:((typeof _activeShift!=='undefined'&&_activeShift)?_activeShift.id:''),...(!isSale?purchExtraRead():{}),invoiceImage:window._invImg||'',branch,orderType:((document.getElementById('inv_channel')||{}).value)||((editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType)||'dinein'),...snsSaleOperator(editSaleCtx?.orig),promoCode:((document.getElementById('inv_promo')||{}).value||'').trim().toUpperCase()||'',source:src,edited:!!editSaleCtx,...(correction?{replacesSaleId:original.id,correctionReason:original.voided.reason,invoiceNote:original.invoiceNote||''}:{})};
-    snsPostInvoice(rec,'sale');db.sales.push(rec);saleStockOut(items,`بيع #${rec.no}`,rec.id,date);addCash('in',paid,`بيع #${rec.no}`,rec.id,acct,date);if(due>0&&party)party.balance=r2(Number(party.balance||0)+due);
+    const rec={id:saleId,no:saleNo,date,ts:new Date().toISOString(),customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,cost,profit:T.total-T.vat-cost,paidAmount:paid,dueAmount:due,dueDate,payMethod:pm,acct,shiftSessionId:historicalSale?(original.shiftSessionId||''):(_activeShift?.id||''),...(!isSale?purchExtraRead():{}),invoiceImage:window._invImg||'',branch,orderType:((document.getElementById('inv_channel')||{}).value)||((editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType)||'dinein'),...snsSaleOperator(editSaleCtx?.orig),promoCode:((document.getElementById('inv_promo')||{}).value||'').trim().toUpperCase()||'',source:src,edited:!!editSaleCtx,...(correction?{replacesSaleId:original.id,correctionReason:original.voided.reason,invoiceNote:original.invoiceNote||''}:{})};
+    snsPostInvoice(rec,'sale');db.sales.push(rec);
+    if(!historicalSale){
+      saleStockOut(items,`بيع #${rec.no}`,rec.id,date);
+      addCash('in',paid,`بيع #${rec.no}`,rec.id,acct,date);
+    }
+    if(due>0&&party)party.balance=r2(Number(party.balance||0)+due);
     if(party)awardPoints(party,T.total);bumpOps();const wasEdit=!!editSaleCtx;editSaleCtx=null;
     logAudit(wasEdit?L('تعديل فاتورة بيع','Edit sale'):L('فاتورة بيع','Sale invoice'),`${invNo(rec)} — ${money(T.total)}`);save();closeModal();go('sales');toast(wasEdit?L('تم تعديل الفاتورة','Invoice updated'):L('تم حفظ الفاتورة','Invoice saved'));viewInvoice('sale',rec.id);
   }else{
@@ -10002,11 +10018,14 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
     const rec={id:uid(),no:db.seq.purchase++,date,...(order?{purchaseOrderId:order.id}:{}),supplierId:partyId,supplierName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,paidAmount:paid,dueAmount:due,dueDate,payMethod:pm,acct,branch,
       ...(original?{replacesPurchaseId:original.id,correctionReason:reason,invoiceNote:original.invoiceNote||''}:{})};
     if(original){
-      for(const {product,qty,cost} of correctionPlan.products){
-        moveStock(product.id,-qty,'out',L('عكس استلام للتصحيح','Reverse receipt for correction'),original.id,date);
-        product.cost=cost;
+      if(historicalPurchase)rec.receiptStockRef=original.receiptStockRef||original.id;
+      else{
+        for(const {product,qty,cost} of correctionPlan.products){
+          moveStock(product.id,-qty,'out',L('عكس استلام للتصحيح','Reverse receipt for correction'),original.id,date);
+          product.cost=cost;
+        }
+        if(original.paidAmount>0)addCash('in',original.paidAmount,L('عكس سداد للتصحيح','Reverse supplier payment for correction'),original.id,original.acct||'cash',date);
       }
-      if(original.paidAmount>0)addCash('in',original.paidAmount,L('عكس سداد للتصحيح','Reverse supplier payment for correction'),original.id,original.acct||'cash',date);
       if(original.dueAmount>0)party.balance=r2((+party.balance||0)-original.dueAmount);
       original.voided={date,by:currentUserName(),at:new Date().toISOString(),reason};
       original.replacementPurchaseId=rec.id;
@@ -10023,9 +10042,13 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
       if(!item.pid)continue;
       const product=findProduct(item.pid);
       const quantity=upholsteryQty(product,item.qty*item.stockFactor);
-      if(!previous)weightedCost.set(item.pid,{value:product.qty*(product.cost||0)+item.netAmount,beforeQty:product.qty,beforeCost:+product.cost||0,beforeMoves:db.stockMoves.filter(move=>move.pid===item.pid).length});
-      else previous.value+=item.netAmount;
-      moveStock(item.pid,quantity,'in',`شراء #${rec.no}`,rec.id,date);
+      if(!previous){
+        const prior=historicalPurchase?original.receiptCostBefore?.[item.pid]:null;
+        const before=historicalPurchase?{qty:prior?.qty??0,cost:prior?.cost??0,moves:prior?.moves??0}:
+          {qty:product.qty,cost:+product.cost||0,moves:db.stockMoves.filter(move=>move.pid===item.pid).length};
+        weightedCost.set(item.pid,{value:before.qty*before.cost+item.netAmount,beforeQty:before.qty,beforeCost:before.cost,beforeMoves:before.moves});
+      }else previous.value+=item.netAmount;
+      if(!historicalPurchase)moveStock(item.pid,quantity,'in',`شراء #${rec.no}`,rec.id,date);
     }
     rec.receiptCostBefore=Object.fromEntries([...weightedCost].map(([id,{beforeQty,beforeCost,beforeMoves}])=>[id,{qty:beforeQty,cost:beforeCost,moves:beforeMoves}]));
     for(const [id,{value}] of weightedCost){
@@ -10033,7 +10056,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
       if(product.qty>0)product.cost=Math.round(value/product.qty*100000000)/100000000;
     }
     snsPostInvoice(rec,'purchase');db.purchases.push(rec);
-    addCash('out',paid,`شراء #${rec.no}`,rec.id,acct,date);
+    if(!historicalPurchase)addCash('out',paid,`شراء #${rec.no}`,rec.id,acct,date);
     if(due>0&&party)party.balance=r2((+party.balance||0)+due);bumpOps();
     if(order){
       order.status=purchaseOrderRemaining(order).length?'partial':'received';
@@ -10263,8 +10286,9 @@ function snsPurchaseCorrectionPlan(invoice){
   if(!snsCanEditPurchase()||!snsInvoiceDetailsEditable('purchase',invoice)||!db.purchases.includes(invoice)||!invoice.posting||
     invoice.priceAdjustment||snsReceiptPriceDocument(invoice.id))
     return deny('التصحيح للمالك من مخزن الفاتورة، للفاتورة المرحّلة.','The owner can correct a posted invoice from its own warehouse.');
-  if(invoice.date!==today()||window.fatPeriodLocked?.(invoice.date))
-    return deny('التصحيح متاح لفاتورة اليوم في فترة مفتوحة.','The correction is available for today’s invoice in an open period.');
+  if(!snsValidCommitmentDate(invoice.date)||invoice.date>today()||window.fatPeriodLocked?.(invoice.date))
+    return deny('تاريخ الفاتورة لازم يكون في فترة مفتوحة. للفترة المقفولة استخدم مرتجع أو تسوية بتاريخ مفتوح.',
+      'The invoice must be in an open period. Use a return or settlement dated in an open period for locked invoices.');
   if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||V2_SNAP.purchases?.[invoice.id]!==snapStr(invoice)))
     return deny('كمّل مزامنة فاتورة الشراء قبل تصحيحها.','Sync the purchase invoice before correcting it.');
   if(invoice.purchaseOrderId||invoice.settlementRefs?.length||snsInvoiceReturns(invoice,'purchase').length||
@@ -10284,7 +10308,7 @@ function snsPurchaseCorrectionPlan(invoice){
   for(const [product,raw] of quantities){
     const qty=upholsteryQty(product,raw);
     const moves=db.stockMoves.filter(move=>move.pid===product.id);
-    const receipts=moves.filter(move=>move.ref===invoice.id);
+    const receipts=moves.filter(move=>move.ref===(invoice.receiptStockRef||invoice.id));
     const snapshot=invoice.receiptCostBefore?.[product.id];
     const beforeMoves=snapshot?.moves??0;
     const beforeQty=upholsteryQty(product,product.qty-qty);
@@ -10318,8 +10342,9 @@ function snsReceiptPriceSource(invoice){
     !Number.isSafeInteger(qty)||qty<=0||!(line.netAmount>0)||r2(line.netAmount)!==r2(invoice.total))
     return deny('يلزم استلام موثّق لصنف بالقطعة بدأ من رصيد صفر.','The receipt must document a piece-count item starting from zero stock.');
   const moves=db.stockMoves.filter(row=>row.pid===line.pid&&row.date>=invoice.date);
-  const receipts=moves.filter(row=>row.ref===invoice.id);
-  const departures=moves.filter(row=>row.ref!==invoice.id);
+  const receiptRef=invoice.receiptStockRef||invoice.id;
+  const receipts=moves.filter(row=>row.ref===receiptRef);
+  const departures=moves.filter(row=>row.ref!==receiptRef);
   const relatedIds=new Set(departures.map(row=>row.ref));
   const sales=db.sales.filter(row=>relatedIds.has(row.id));
   const sells=new Map(sales.map(row=>[row.id,sumReceiptSaleUnits(row,line.pid)]));
@@ -10431,7 +10456,8 @@ function snsEditPurchase(id){
   document.querySelector('#modal .modal-h h3').textContent=L('تعديل فاتورة الشراء','Edit purchase invoice')+' '+invNo(invoice);
   document.querySelector('#modal .modal-b').insertAdjacentHTML('afterbegin',`<label class="field">${L('سبب التصحيح','Correction reason')}
     <input id="snsPurchaseCorrectionReason" maxlength="250"></label>
-    <p class="hint">${L('الحفظ يعكس الأصل بإذن موثّق ويصدر فاتورة بديلة برقم جديد.','Saving reverses the original and issues a linked replacement.')}</p>`);
+    <p class="hint">${L('الحفظ يعكس الأصل بإذن موثّق ويصدر فاتورة بديلة برقم جديد.','Saving reverses the original and issues a linked replacement.')}</p>
+    ${invoice.date!==today()?`<p class="hint">${snsHistoricalCorrectionHint()}</p>`:''}`);
   renderInvLines();togglePaid();calcInv();
 }
 function snsInvoiceDetailsEditable(kind,invoice){
@@ -10468,14 +10494,34 @@ function snsCorrectionUnsupportedItem(line){
   return !product||line.variant||line.byWeight||product.byWeight||product.variants?.length||product.trackBatch||product.trackSerial||
     upholsteryKind(product)==='fabric'||line.measure?.mode?.startsWith('fabric_')||product.components?.length;
 }
+function snsHistoricalSaleCorrection(invoice){
+  return invoice.date!==today()||(invoice.shiftSessionId||'')!==(shiftSessionLoad()?.id||'');
+}
+function snsHistoricalInvoiceIssue(invoice,items,paid,account,isSale){
+  if(r2(paid)!==r2(+invoice.paidAmount||0)||(paid>0&&account!==(invoice.acct||'cash')))
+    return L('التصحيح التاريخي يحتفظ بالمدفوع وحسابه. استخدم حركة تحصيل أو سداد أو مرتجع لو فيه مبلغ اتحرك فعليًا.',
+      'A historical correction retains the payment and its account. Use a collection, payment or return for actual cash movements.');
+  if(items.length!==invoice.items.length||items.some((item,index)=>{
+    const original=invoice.items[index];
+    return item.pid!==original.pid||item.qty!==original.qty||
+      (isSale?(!Number.isFinite(original.cost)||snapStr(item.measure||null)!==snapStr(original.measure||null)):
+        item.stockFactor!==original.stockFactor);
+  }))return L('التصحيح التاريخي يحتفظ بالأصناف والكميات والمقاسات. استخدم مستند مرتجع لتصحيح الكمية.',
+    'A historical correction retains items, quantities and measurements. Use a return to correct quantities.');
+  return '';
+}
+function snsHistoricalCorrectionHint(){
+  return L('تقدر تصحح السعر أو الخصم. الأصناف والكميات والمدفوع وحسابه تفضل زي الأصل.',
+    'You can correct prices or discounts. Items, quantities and the amount and account paid stay as recorded.');
+}
 function snsSaleCorrectionIssue(invoice){
   if(!db.sales.includes(invoice)||!snsSaleEditAllowed(invoice))
     return L('التصحيح من مخزن الفاتورة، لصاحب الحساب أو كاشير الوردية المسموح له.','The owner or authorized shift cashier must correct from the invoice warehouse.');
-  if(invoice.date!==today()||window.fatPeriodLocked?.(invoice.date))
-    return L('تصحيح البنود متاح لفواتير اليوم في فترة مفتوحة.','Line correction is available for today’s invoices in an open period.');
-  const shift=shiftSessionLoad();
-  if((invoice.shiftSessionId||'')!==(shift?.id||''))
-    return L('لازم تكون الوردية الأصلية مفتوحة على الجهاز.','The original shift must be open on this device.');
+  if(!snsValidCommitmentDate(invoice.date)||invoice.date>today()||window.fatPeriodLocked?.(invoice.date))
+    return L('تاريخ الفاتورة لازم يكون في فترة مفتوحة. للفترة المقفولة استخدم مرتجع أو تسوية بتاريخ مفتوح.',
+      'The invoice must be in an open period. Use a return or settlement dated in an open period for locked invoices.');
+  if(snsHistoricalSaleCorrection(invoice)&&!snsInvoiceDetailsEditable('sale',invoice))
+    return L('المالك فقط يقدر يصحح فاتورة سابقة أو من وردية مقفولة.','A manager must correct an earlier invoice or a closed-shift invoice.');
   if(CURRENT_ORG&&(!V2_READY||V2_CONFLICT_ORG===CURRENT_ORG||!navigator.onLine||V2_SNAP.sales?.[invoice.id]!==snapStr(invoice)))
     return L('كمّل مزامنة الفاتورة على الجهاز قبل تصحيحها.','Sync the invoice before correcting it.');
   if(invoice.installments?.length||invoice.settlementRefs?.length||snsInvoiceReturns(invoice,'sale').length||
@@ -10585,6 +10631,7 @@ async function editSale(id){
       <h4 id="snsCorrectionHeading">${L('معاينة أثر التصحيح','Preview correction effects')}</h4>
       <div id="snsCorrectionPreview"></div></section>`);
     body.insertAdjacentHTML('afterbegin',`<p class="hint">${L('حفظ التصحيح يعكس الفاتورة الأصلية ويصدر فاتورة بديلة برقم جديد. راجع المبلغ قبل الحفظ.','Saving reverses the original and issues a replacement with a new number. Review the amounts before saving.')}</p>
+      ${snsHistoricalSaleCorrection(s)?`<p class="hint">${snsHistoricalCorrectionHint()}</p>`:''}
       <label class="field" for="snsSaleCorrectionReason">${L('سبب التصحيح','Correction reason')}
         <input id="snsSaleCorrectionReason" maxlength="250"></label>`);
   }
@@ -18490,7 +18537,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.03-r55';
+const SNS_RELEASE_ID='2026.12.03-r56';
 
 function setSyncStatus(state){
   var el=document.getElementById('syncDot');if(!el)return;
