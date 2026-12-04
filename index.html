@@ -7326,7 +7326,7 @@ views.products=()=>{
     (upholsteryActive()&&isManager()?`<button type="button" class="btn btn-ghost" onclick="snsOpenCatalogReview()">${L('مراجعة جاهزية الأصناف','Catalog readiness')}</button>`:'')+
     (upholsteryActive()?`<button type="button" class="btn btn-ghost" onclick="snsCartonRegister()">${L('كراتين الألوان','Color cartons')}</button>`:'')+
     `<button class="btn btn-ghost btn-sm" onclick="catManageModal()">🗂️ ${L('التصنيفات','Categories')}</button>`+
-    (db.branches.length>1?`<button type="button" class="btn btn-ghost" onclick="stockTransferForm()">${L('تحويل بين الفروع','Branch transfer')}</button>`:'')+
+    (db.branches.length>1&&snsCanDirectWarehouseTransfer()?`<button type="button" class="btn btn-ghost" onclick="stockTransferForm()">${L('تحويل بين الفروع','Branch transfer')}</button>`:'')+
     `<button class="btn btn-ghost btn-sm" onclick="bundlesPanel()">🎁 ${L('تجميعات','Bundles')}${db.bundles&&db.bundles.length?` (${db.bundles.length})`:''}</button>`+
     `<button type="button" class="btn btn-ghost" onclick="snsImportOptions('products')">${L('استيراد الأصناف','Import items')}</button>`+
     `<button type="button" class="btn btn-ghost" onclick="exportProductsExcel()">${L('تصدير Excel','Export Excel')}</button>`+
@@ -7506,11 +7506,47 @@ function renderProductsList(list){var _full=list;list=list.slice(0,_cap('product
     }).join('')}</tbody></table>${_moreBtn('products',_full.length)}`:
     `<div class="empty"><span class="big">🏷️</span>${L('أضف أول منتج','Add your first item')}</div>`;}
 
+function snsWarehouseBalanceTable(product,warehouses){
+  const total={onHand:0,reserved:0,available:0};
+  const qty=value=>esc(snsCartonBoxes(product)?snsBoxEquivalent(value,snsCartonBoxes(product)):snsStockQuantityLabel(product,value));
+  const rows=warehouses.map(warehouse=>{
+    const onHand=fatBQOf({...product},warehouse.id);
+    const reserved=snsStockHeld(product.id,warehouse.id);
+    const available=snsWarehouseSellable(product,warehouse.id);
+    total.onHand+=onHand;total.reserved+=reserved;total.available+=available;
+    return `<tr><th scope="row">${esc(warehouse.name)}</th><td>${qty(onHand)}</td><td>${qty(reserved)}</td><td>${qty(available)}</td></tr>`;
+  }).join('');
+  return `<div style="overflow:auto"><table><thead><tr>
+    <th>${L('المخزن','Warehouse')}</th><th>${L('الرصيد','On hand')}</th><th>${L('المحجوز','Reserved')}</th><th>${L('المتاح للبيع','Sellable')}</th>
+    </tr></thead><tbody>${rows}</tbody><tfoot><tr><th scope="row">${L('إجمالي الرصيد المعروض','Displayed total')}</th>
+    <td>${qty(total.onHand)}</td><td>${qty(total.reserved)}</td><td>${qty(total.available)}</td></tr></tfoot></table></div>`;
+}
+function snsOpenItemWarehouseBalances(id){
+  const product=findProduct(id);
+  if(!product||!fatShowsInStock(product)||snsViewAccess('products')!=='open')return;
+  const warehouses=snsVisibleStockWarehouses();
+  openModal(`<div class="modal-h"><h3>${L('رصيد المخازن','Warehouse balances')} · ${esc(product.name)}</h3>
+    <button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+    <div class="modal-b">${product.sku?`<p class="hint"><bdi>${esc(product.sku)}</bdi></p>`:''}
+    ${snsWarehouseBalanceTable(product,warehouses)}</div>
+    ${snsCanDirectWarehouseTransfer()&&warehouses.length>1?`<div class="modal-f"><button class="btn btn-primary"
+      data-id="${esc(id)}" onclick="fatTransferModal(this.dataset.id)">${L('تحويل هذا الصنف','Transfer this item')}</button></div>`:''}`);
+}
+function snsVisibleStockWarehouses(){
+  const warehouses=fatBranchList();
+  return window._fatMyBranch?warehouses.filter(warehouse=>warehouse.id===window._fatMyBranch):warehouses;
+}
+function snsCanDirectWarehouseTransfer(){
+  const role=CURRENT_ORG?CURRENT_ROLE:db.settings.role;
+  return role==='manager'||(role==='stockkeeper'&&!window._fatMyBranch);
+}
+
 function snsProductActions(trigger){
   const id=trigger.parentElement.dataset.id;
   const product=findProduct(id);
   if(!product)return;
   snsRecordActions(trigger,product.name,[
+    ...(fatShowsInStock(product)?[{label:L('رصيد المخازن','Warehouse balances'),run:()=>snsOpenItemWarehouseBalances(id)}]:[]),
     {label:L('حركة المخزون','Stock history'),run:()=>stockHistory(id)},
     {label:L('تاريخ الأسعار','Price history'),run:()=>priceHistory(id)},
     {label:L('مقارنة الموردين','Compare suppliers'),run:()=>supplierCompare(id)},
@@ -18859,7 +18895,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.04-r58';
+const SNS_RELEASE_ID='2026.12.04-r59';
 
 function setSyncStatus(state){
   var el=document.getElementById('syncDot');if(!el)return;
@@ -26496,15 +26532,20 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
 
   window._tfRows = null;
 
-  window.fatTransferModal = function () {
+  window.fatTransferModal = function (productId, reversalId) {
+    if(!snsCanDirectWarehouseTransfer())return;
+    const reversal=reversalId&&db.transfers.find(row=>row.id===reversalId);
+    if(reversalId&&!snsMayReverseWarehouseTransfer(reversal))return;
     var brs = window.fatBranchList();
     if (brs.length < 2) {
       return toast(L('محتاج فرعين على الأقل — ضيف فرع من الإعدادات',
         'You need at least 2 branches — add one in Settings'), 'err');
     }
-    var from = window.fatCurBranch() || brs[0].id;
-    var to = (brs.filter(function (b) { return b.id !== from; })[0] || brs[0]).id;
-    window._tfRows = [{ pid: '', qty: 1 }];
+    var from = reversal?.to || window.fatCurBranch() || brs[0].id;
+    var to = reversal?.from || brs.find(branch=>branch.id!==from).id;
+    window._tfRows = reversal?reversal.items.map(({pid,qty})=>({pid,qty})):[{pid:productId||'',qty:1}];
+    const locked=reversal?' disabled':'';
+    const noteLabel=reversal?L('سبب التصحيح (مطلوب)','Correction reason (required)'):L('سبب التحويل أو ملاحظة','Reason or note');
 
     var opt = function (sel) {
       return brs.map(function (b) {
@@ -26512,25 +26553,25 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
       }).join('');
     };
 
-    openModal('<div class="modal-h"><h3>🔄 ' + L('تحويل مخزون بين الفروع', 'Transfer stock between branches') +
+    openModal('<div class="modal-h"><h3>🔄 ' + (reversal?L('عكس تحويل','Reverse transfer')+' '+esc(reversal.ref):L('تحويل مخزون بين الفروع', 'Transfer stock between branches')) +
       '</h3><button class="x" onclick="closeModal()">×</button></div>' +
-      '<div class="modal-b">' +
+      '<div class="modal-b" id="snsTransferBody" data-reversal="'+esc(reversal?.id||'')+'">' +
       '<div class="grid2">' +
-      '<div class="field"><label>' + L('من فرع', 'From branch') + '</label>' +
-      '<select id="tf_from" onchange="fatTfRender()">' + opt(from) + '</select></div>' +
-      '<div class="field"><label>' + L('إلى فرع', 'To branch') + '</label>' +
-      '<select id="tf_to">' + opt(to) + '</select></div></div>' +
+      '<div class="field"><label for="tf_from">' + L('من مخزن', 'From warehouse') + '</label>' +
+      '<select id="tf_from" onchange="fatTfRender()"'+locked+'>' + opt(from) + '</select></div>' +
+      '<div class="field"><label for="tf_to">' + L('إلى مخزن', 'To warehouse') + '</label>' +
+      '<select id="tf_to" onchange="fatTfPreview()"'+locked+'>' + opt(to) + '</select></div></div>' +
       '<div class="field"><label>' + L('الأصناف المحوّلة', 'Items to transfer') + '</label>' +
       '<div id="tf_rows"></div>' +
-      '<button type="button" class="btn btn-ghost btn-sm" onclick="fatTfAddRow()" style="margin-top:6px">+ ' +
-      L('صنف', 'item') + '</button></div>' +
-      '<div class="field"><label>' + L('ملاحظات', 'Notes') + '</label>' +
-      '<input id="tf_note" placeholder="' + L('اختياري', 'optional') + '"></div>' +
+      (reversal?'':'<button type="button" class="btn btn-ghost btn-sm" onclick="fatTfAddRow()">+ '+L('صنف','item')+'</button>')+'</div>' +
+      '<div id="snsTransferPreview" aria-live="polite"></div>' +
+      '<div class="field"><label for="tf_note">' + noteLabel + '</label>' +
+      '<input id="tf_note" maxlength="250"></div>' +
       '<div class="hint">💡 ' + L('الكمية بتتنقل من رصيد الفرع الأول لرصيد الفرع التاني. إجمالي المخزون عندك مبيتغيّرش.',
         'Quantity moves from one branch balance to the other. Your total stock is unchanged.') + '</div>' +
       '</div>' +
       '<div class="modal-f">' +
-      '<button class="btn btn-primary" onclick="fatTfConfirm()">✅ ' + L('تنفيذ التحويل', 'Execute transfer') + '</button>' +
+      '<button type="button" id="snsTransferConfirm" class="btn btn-primary" onclick="fatTfConfirm()">✅ ' + L('تنفيذ التحويل', 'Execute transfer') + '</button>' +
       '<button class="btn btn-ghost" onclick="closeModal()">' + L('إلغاء', 'Cancel') + '</button></div>');
     window.fatTfRender();
   };
@@ -26549,68 +26590,109 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     if (!a[i]) return;
     a[i][k] = (k === 'qty') ? (+v || 0) : v;
     if (k === 'pid') window.fatTfRender();
+    else window.fatTfPreview();
   };
 
   window.fatTfRender = function () {
     var box = document.getElementById('tf_rows');
     if (!box) return;
-    var fromEl = document.getElementById('tf_from');
-    var from = fromEl ? fromEl.value : window.fatCurBranch();
-    var stockable = (db.products || []).filter(function (p) {
-      try { if (typeof fatShowsInStock === 'function') return fatShowsInStock(p); } catch (e) {}
-      return !(p.components && p.components.length);
-    }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ar'); });
+    const locked=document.getElementById('snsTransferBody').dataset.reversal?' disabled':'';
+    const stockable=db.products.filter(fatShowsInStock).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+    box.innerHTML=(window._tfRows||[]).map((row,i)=>{
+      const product=findProduct(row.pid);
+      const unit=product?(snsCartonBoxes(product)?L('علبة','box'):snsStockQuantityLabel(product,1).replace(/^1 /,'')):'';
+      return `<div class="grid2" style="margin-bottom:8px">
+        <label class="field">${L('الصنف','Item')} ${i+1}
+          <select onchange="fatTfSet(${i},'pid',this.value)"${locked}>
+            <option value="">${L('اختر صنف…','Pick item…')}</option>
+            ${stockable.map(p=>`<option value="${esc(p.id)}" ${row.pid===p.id?'selected':''}>${esc(snsCartonItemName(p))}${p.sku?' · '+esc(p.sku):''}</option>`).join('')}
+          </select></label>
+        <div style="display:flex;align-items:end;gap:8px">
+          <label class="field" style="flex:1">${L('الكمية','Quantity')}${unit?' · '+esc(unit):''}
+            <input type="number" inputmode="decimal" step="any" min="0" value="${row.qty||''}"
+              oninput="fatTfSet(${i},'qty',this.value)"${locked}></label>
+          ${locked?'':`<button type="button" class="iconbtn del" aria-label="${L('حذف السطر','Remove line')}" onclick="fatTfDelRow(${i})">×</button>`}
+        </div></div>`;
+    }).join('');
+    window.fatTfPreview();
+  };
 
-    box.innerHTML = (window._tfRows || []).map(function (r, i) {
-      var avail = r.pid ? window.fatBQOf(findProduct(r.pid), from) : null;
-      var bad = (avail !== null && r.qty > avail + 1e-9);
-      return '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">' +
-        '<select onchange="fatTfSet(' + i + ',\'pid\',this.value)" style="flex:1;min-width:0">' +
-        '<option value="">' + L('اختر صنف…', 'Pick item…') + '</option>' +
-        stockable.map(function (p) {
-          return '<option value="' + p.id + '"' + (r.pid === p.id ? ' selected' : '') + '>' + esc(snsCartonItemName(p)) + '</option>';
-        }).join('') + '</select>' +
-        '<input type="number" inputmode="decimal" step="any" min="0" value="' + (r.qty || '') +
-        '" oninput="fatTfSet(' + i + ',\'qty\',this.value)" style="width:96px' +
-        (bad ? ';border-color:var(--danger);color:var(--danger)' : '') + '">' +
-        '<button type="button" class="iconbtn del" onclick="fatTfDelRow(' + i + ')">×</button>' +
-        '</div>' +
-        (r.pid ? '<div style="font-size:11px;margin:-4px 0 8px 0;color:' +
-          (bad ? 'var(--danger)' : 'var(--muted)') + '">' +
-          L('متاح في الفرع ده', 'Available in this branch') + ': <b>' + (snsCartonBoxes(findProduct(r.pid))?snsBoxEquivalent(avail,snsCartonBoxes(findProduct(r.pid))):fmt(avail)) + '</b>' +
-          (bad ? ' — ' + L('الكمية أكبر من المتاح', 'exceeds available') : '') + '</div>' : '');
+  function warehouseTransferLines(rows){
+    const merged=new Map();
+    for(const {pid,qty} of rows){
+      const product=findProduct(pid);
+      if(!product||!fatShowsInStock(product)||!Number.isFinite(qty)||qty<=0||
+        upholsteryQty(product,qty)!==qty||((snsCartonBoxes(product)||upholsteryKind(product)==='foamPiece')&&!Number.isSafeInteger(qty)))return null;
+      merged.set(product,upholsteryQty(product,(merged.get(product)||0)+qty));
+    }
+    return [...merged].map(([product,qty])=>({product,qty}));
+  }
+  function transferQtyLabel(product,qty){
+    return snsCartonBoxes(product)?snsBoxEquivalent(qty,snsCartonBoxes(product)):snsStockQuantityLabel(product,qty);
+  }
+  function transferSourceAvailable(product,branch){
+    return Math.max(0,upholsteryQty(product,fatBQOf({...product},branch)-snsStockHeld(product.id,branch)));
+  }
+  window.fatTfPreview=function(){
+    const preview=document.getElementById('snsTransferPreview');
+    if(!preview)return;
+    const from=document.getElementById('tf_from').value,to=document.getElementById('tf_to').value;
+    const selected=(window._tfRows||[]).filter(row=>row.pid);
+    const items=warehouseTransferLines(selected);
+    const button=document.getElementById('snsTransferConfirm');
+    const errors=!items?L('راجع الكمية ووحدة كل صنف.','Check the quantity and unit for each item.'):
+      from===to?L('اختار مخزنين مختلفين.','Choose two different warehouses.'):'';
+    const over=items?.some(({product,qty})=>qty>transferSourceAvailable(product,from));
+    button.disabled=!!errors||!items?.length||over;
+    if(errors){preview.textContent=errors;return;}
+    preview.innerHTML=items.map(({product,qty})=>{
+      const source=fatBQOf({...product},from),destination=fatBQOf({...product},to),available=transferSourceAvailable(product,from);
+      const label=n=>esc(transferQtyLabel(product,n));
+      return `<div class="hint" style="margin:8px 0"><b>${esc(snsCartonItemName(product))}</b>
+        <div>${esc(branchName(from))} · ${L('قبل','Before')} ${label(source)}
+          · ${L('المحجوز','Reserved')} ${label(snsStockHeld(product.id,from))}
+          · ${L('المتاح للنقل','Available to move')} ${label(available)}
+          ${qty<=available?' · '+L('بعد','After')+' '+label(source-qty):` · <b style="color:var(--danger)">${L('الكمية أكبر من المتاح','Quantity exceeds availability')}</b>`}</div>
+        <div>${esc(branchName(to))} · ${L('قبل','Before')} ${label(destination)}
+          ${qty<=available?' · '+L('بعد','After')+' '+label(destination+qty):''}</div></div>`;
     }).join('');
   };
+  function snsMayReverseWarehouseTransfer(record){
+    return !!(record&&record.id&&record.items?.length&&!record.reversalOf&&!db.transfers.some(row=>row.reversalOf===record.id)&&
+      db.branches.some(row=>row.id===record.from)&&db.branches.some(row=>row.id===record.to)&&
+      record.items.every(item=>{
+        const product=findProduct(item.pid);
+        return product&&fatShowsInStock(product)&&!product.trackBatch&&!product.trackSerial;
+      }));
+  }
 
   window.fatTfConfirm = function () {
     var from = (document.getElementById('tf_from') || {}).value || '';
     var to = (document.getElementById('tf_to') || {}).value || '';
     var note = ((document.getElementById('tf_note') || {}).value || '').trim();
-    if(!snsCanPost(today()))return;
+    const body=document.getElementById('snsTransferBody');
+    if(!body?.closest('#modalBg.open')||!snsCanDirectWarehouseTransfer()||!snsCanPost(today()))return;
+    const reversalId=body.dataset.reversal;
+    const reversal=reversalId&&db.transfers.find(row=>row.id===reversalId);
+    if(reversalId&&(!snsMayReverseWarehouseTransfer(reversal)||from!==reversal.to||to!==reversal.from||!note))
+      return toast(L('راجع التحويل الأصلي واكتب سبب التصحيح','Check the original transfer and enter a correction reason'),'err');
     if(!db.branches.some(branch=>branch.id===from)||!db.branches.some(branch=>branch.id===to)){
       return toast(L('اختار فرعين متاحين للتحويل','Choose two available branches'),'err');
     }
     if (from === to) return toast(L('اختار فرعين مختلفين', 'Pick two different branches'), 'err');
 
-    var rows = (window._tfRows || []).filter(function (r) { return r.pid && (+r.qty || 0) > 0; });
-    if (!rows.length) return toast(L('ضيف صنف واحد على الأقل بكمية', 'Add at least one item with a quantity'), 'err');
-
-    // دمج التكرار + التحقق من الأرصدة قبل تنفيذ أي حاجة
-    var merged = {};
-    rows.forEach(function (r) { merged[r.pid] = upholsteryQty(findProduct(r.pid),(merged[r.pid] || 0) + (+r.qty || 0)); });
-    var items = [], bad = [];
-    for (var pid in merged) {
-      if (!Object.prototype.hasOwnProperty.call(merged, pid)) continue;
-      var p = findProduct(pid);
-      if (!p) continue;
-      if(snsCartonBoxes(p)&&rows.some(row=>row.pid===pid&&!Number.isSafeInteger(+row.qty)))
-        return toast(L('تحويل الكراتين يكون بعدد علب صحيح','Transfer cartons as a whole number of boxes'),'err');
-      var have = window.fatBQOf(p, from)-snsStockHeld(p.id,from);
-      if (merged[pid] > have + 1e-9) bad.push(p.name + ' (' + L('متاح', 'have') + ' ' + fmt(have) + ')');
-      items.push({ pid: pid, name: snsCartonItemName(p), qty: merged[pid] });
+    const rows=warehouseTransferLines(reversal?reversal.items:(window._tfRows||[]).filter(row=>row.pid));
+    if(!rows?.length)return toast(L('اختار صنفًا وراجع الكمية ووحدة المخزون','Select an item and check the stock unit and quantity'),'err');
+    const bad=rows.filter(({product,qty})=>qty>transferSourceAvailable(product,from));
+    if(bad.length)return toast(L('كمية أكبر من المتاح','Exceeds available')+': '+bad.map(({product})=>product.name).join('، '),'err');
+    const batchRows=rows.filter(({product})=>fatBatchOn(product));
+    for(const {product,qty} of batchRows){
+      const snapshot=structuredClone(product);
+      fatBatchEnsure(snapshot);
+      if(fatBatchQty(snapshot,from)<qty||Math.round(qty*1000)/1000!==qty)
+        return toast(L('راجع كميات التشغيلات في مخزن الإرسال','Review the lot quantities in the source warehouse')+' · '+product.name,'err');
     }
-    if (bad.length) return toast(L('كمية أكبر من المتاح', 'Exceeds available') + ': ' + bad.join('، '), 'err');
-    if (!items.length) return;
+    const items=rows.map(({product,qty})=>({pid:product.id,name:snsCartonItemName(product),qty,unitQuantity:transferQtyLabel(product,qty)}));
 
     var ref = 'TRF-' + String(uid()).slice(-6).toUpperCase();
     var fromN = branchName(from), toN = branchName(to);
@@ -26618,37 +26700,52 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     items.forEach(function (it) {
       var p = findProduct(it.pid);
       window.fatBQEnsure(p);
+      if(fatBatchOn(p)){
+        fatBatchEnsure(p);
+        const details=new Map(p.batches.map(batch=>[batch.id,{cost:batch.cost,received:batch.received}]));
+        it.batches=fatBatchConsume(p,it.qty,from);
+        it.batches.forEach(lot=>fatBatchAdd(p,lot.qty,to,{...lot,...details.get(lot.id)}));
+      }
       p.bq[from] = upholsteryQty(p,(+p.bq[from] || 0) - it.qty);
       p.bq[to] = upholsteryQty(p,(+p.bq[to] || 0) + it.qty);
       // إجمالي p.qty مبيتغيّرش — البضاعة لسه عندك، بس مكانها اتغيّر
       db.stockMoves.push({
         id: uid(), date: today(), pid: it.pid, name: it.name, delta: -it.qty, kind: 'transfer',
-        balance: R3(p.qty), branch: from, ref: ref,
+        balance: p.qty, branchBalance:p.bq[from], branch: from, ref: ref,
         note: L('تحويل إلى', 'Transfer to') + ' ' + toN + (note ? ' — ' + note : '')
       });
       db.stockMoves.push({
         id: uid(), date: today(), pid: it.pid, name: it.name, delta: it.qty, kind: 'transfer',
-        balance: R3(p.qty), branch: to, ref: ref,
+        balance: p.qty, branchBalance:p.bq[to], branch: to, ref: ref,
         note: L('تحويل من', 'Transfer from') + ' ' + fromN + (note ? ' — ' + note : '')
       });
     });
 
     db.transfers = db.transfers || [];
-    db.transfers.push({
-      id: uid(), ref: ref, date: today(), ts: new Date().toISOString(),
-      from: from, to: to, note: note, items: items,
-      user: (typeof currentUserName === 'function' ? currentUserName() : '')
-    });
-
-    try {
-      logAudit(L('تحويل مخزون', 'Stock transfer'),
-        ref + ' — ' + fromN + ' → ' + toN + ' · ' + items.length + ' ' + L('صنف', 'items'));
-    } catch (e) {}
-    save();
+    const transfer={
+      id:uid(),ref,date:today(),ts:new Date().toISOString(),from,to,note,items,
+      user:currentUserName(),actorId:CURRENT_UID||null,
+      ...(reversal?{reversalOf:reversal.id,reversalRef:reversal.ref}:{})
+    };
+    db.transfers.push(transfer);
+    logAudit(reversal?L('عكس تحويل مخزون','Reverse stock transfer'):L('تحويل مخزون','Stock transfer'),
+      ref+' · '+fromN+' → '+toN+(reversal?' · '+reversal.ref:'')+(note?' · '+note:''));
     closeModal();
-    toast('✅ ' + L('تم التحويل', 'Transferred') + ' — ' + ref);
-    try { if (current === 'branchStock') views.branchStock(); } catch (e) {}
+    return snsFinishWarehouseTransfer(transfer);
   };
+
+  function warehouseTransferSynced(transfer){
+    return !CURRENT_ORG||fatGetMode()==='offline'||V2_SNAP.transfers?.[transfer.id]===snapStr(transfer);
+  }
+  async function snsFinishWarehouseTransfer(transfer){
+    const org=CURRENT_ORG,user=CURRENT_UID;
+    await save();
+    if(CURRENT_ORG!==org||CURRENT_UID!==user)return;
+    toast((warehouseTransferSynced(transfer)?L('تم التحويل','Transferred'):
+      L('التحويل محفوظ على الجهاز وبانتظار تأكيد المزامنة','Transfer saved on this device and awaiting sync'))+' — '+transfer.ref);
+    if(current==='branchStock')views.branchStock();
+    if(current==='products')views.products();
+  }
 
   // توحيد المداخل القديمة على نفس النافذة
   window.stockTransferForm = window.fatTransferModal;
@@ -26658,7 +26755,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
 
   window.fatBQDistribute = function (pid) {
     var p = findProduct(pid);
-    if (!p) return;
+    if(!p||!isManager()||window._fatMyBranch)return;
     window.fatBQEnsure(p);
     var brs = window.fatBranchList();
     openModal('<div class="modal-h"><h3>📍 ' + L('توزيع', 'Distribute') + ' — ' + esc(p.name) +
@@ -26699,19 +26796,24 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
 
   window.fatBQDistSave = function (pid) {
     var p = findProduct(pid);
-    if (!p) return;
-    var bq = {}, t = 0;
-    window.fatBranchList().forEach(function (b) {
-      var i = document.getElementById('bqd_' + b.id);
-      var v = i ? upholsteryQty(p,i.value) : 0;
-      bq[b.id] = v; t += v;
-    });
+    if(!p||!isManager()||window._fatMyBranch||!snsCanPost(today()))return;
+    const bq={};
+    let t=0;
+    for(const branch of fatBranchList()){
+      const input=document.getElementById('bqd_'+branch.id);
+      const qty=input?.valueAsNumber;
+      if(!Number.isFinite(qty)||qty<0||qty<snsStockHeld(p.id,branch.id)||upholsteryQty(p,qty)!==qty||
+         ((snsCartonBoxes(p)||upholsteryKind(p)==='foamPiece')&&!Number.isSafeInteger(qty)))
+        return toast(L('راجع الرصيد والمحجوز في المخزن','Review the balance and reservations in the warehouse')+' · '+branch.name,'err');
+      bq[branch.id]=qty;t+=qty;
+    }
     if (Math.abs(upholsteryQty(p,t-p.qty)) > 1e-9) {
       return toast(L('مجموع الفروع لازم يساوي الكمية الكلية', 'Branch total must equal total quantity') +
         ' (' + fmt(p.qty) + ')', 'err');
     }
+    const before=fatBranchList().map(branch=>branch.name+' '+fatBQOf(p,branch.id)+' → '+bq[branch.id]).join(' · ');
     p.bq = bq;
-    try { logAudit(L('توزيع مخزون على الفروع', 'Branch distribution'), p.name); } catch (e) {}
+    logAudit(L('توزيع مخزون على الفروع', 'Branch distribution'),p.name+' · '+before);
     save(); closeModal();
     toast('✅ ' + L('تم التوزيع', 'Distributed'));
     try { if (current === 'branchStock') views.branchStock(); } catch (e) {}
@@ -26766,29 +26868,30 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
   window.fatBQSearch = function (q) { window._bqQ = q; views.branchStock(); };
 
   window.fatBranchStockCSV = function () {
-    var brs = window.fatBranchList();
+    var brs = snsVisibleStockWarehouses();
     var head = [L('الصنف', 'Item'), L('الكود', 'SKU')]
       .concat(brs.map(function (b) { return b.name; }))
-      .concat([L('الإجمالي', 'Total'), L('فرق', 'Drift')]);
+      .concat(window._fatMyBranch?[]:[L('الإجمالي', 'Total'), L('فرق', 'Drift')]);
     var out = [head];
     (db.products || []).forEach(function (p) {
       window.fatBQEnsure(p);
       out.push([p.name, p.sku || '']
         .concat(brs.map(function (b) { return window.fatBQOf(p, b.id); }))
-        .concat([R3(p.qty), window.fatBQDrift(p)]));
+        .concat(window._fatMyBranch?[]:[p.qty, window.fatBQDrift(p)]));
     });
     downloadCSV('branch-stock-' + today() + '.csv', out);
   };
 
   views.branchStock = function () {
-    var allBranches=window.fatBranchList();
-    var brs=upholsteryActive()&&window._fatMyBranch?allBranches.filter(branch=>branch.id===window._fatMyBranch):allBranches;
+    var brs=snsVisibleStockWarehouses();
+    const canTransfer=snsCanDirectWarehouseTransfer()&&brs.length>1;
+    const scope=window._fatMyBranch;
     var tab = window._bqTab || 'matrix';
     var flt = window._bqFilter || 'all';
     var q = (window._bqQ || '').trim().toLowerCase();
 
     document.getElementById('topActions').innerHTML =
-      '<button class="btn btn-primary btn-sm" onclick="fatTransferModal()">🔄 ' + L('تحويل', 'Transfer') + '</button> ' + snsWarehouseRequestButton() +
+      (canTransfer?'<button class="btn btn-primary btn-sm" onclick="fatTransferModal()">🔄 '+L('تحويل','Transfer')+'</button> ':'')+snsWarehouseRequestButton()+
       '<button class="btn btn-ghost btn-sm no-print" onclick="fatBranchStockCSV()">📊 CSV</button> ' +
       '<button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️ ' + L('طباعة', 'Print') + '</button>';
 
@@ -26813,20 +26916,24 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
 
     /* ── تبويب سجل التحويلات ── */
     if (tab === 'log') {
-      var tr = (db.transfers || []).slice().reverse().slice(0, 200);
+      var tr=(db.transfers||[]).filter(row=>!scope||row.from===scope||row.to===scope).slice().reverse().slice(0,200);
       document.getElementById('content').innerHTML = tabs +
         '<div class="panel"><div class="panel-h"><h3>🔄 ' + L('سجل التحويلات', 'Transfer log') + '</h3></div><div class="panel-b">' +
         (tr.length
           ? '<table><thead><tr><th>' + L('المرجع', 'Ref') + '</th><th>' + L('التاريخ', 'Date') + '</th><th>' +
           L('من', 'From') + '</th><th>' + L('إلى', 'To') + '</th><th>' + L('الأصناف', 'Items') + '</th><th>' +
-          L('بواسطة', 'By') + '</th></tr></thead><tbody>' +
+          L('بواسطة', 'By') + '</th><th>'+L('الحالة','Status')+'</th></tr></thead><tbody>' +
           tr.map(function (t) {
             return '<tr><td><b>' + esc(t.ref) + '</b></td><td>' + esc(t.date) + '</td>' +
               '<td>' + esc(branchName(t.from)) + '</td><td>' + esc(branchName(t.to)) + '</td>' +
               '<td><div style="font-size:12px">' +
-              (t.items || []).map(function (i) { return esc(i.name) + ' ×' + fmt(i.qty); }).join('، ') +
+              (t.items || []).map(i=>esc(i.name)+' · '+esc(i.unitQuantity||fmt(i.qty))).join('، ') +
               (t.note ? '<div style="color:var(--muted);font-size:11px">' + esc(t.note) + '</div>' : '') +
-              '</div></td><td style="font-size:11.5px">' + esc(t.user || '—') + '</td></tr>';
+              '</div></td><td style="font-size:11.5px">' + esc(t.user || '—') + '</td><td>'+
+              (warehouseTransferSynced(t)?L('مسجّل','Recorded'):L('بانتظار المزامنة','Awaiting sync'))+
+              (t.reversalRef?'<div class="hint">'+L('عكس التحويل','Reversal of')+' '+esc(t.reversalRef)+'</div>':'')+
+              (canTransfer&&warehouseTransferSynced(t)&&snsMayReverseWarehouseTransfer(t)?
+                '<button class="btn btn-ghost btn-sm" data-id="'+esc(t.id)+'" onclick="fatTransferModal(null,this.dataset.id)">'+L('عكس التحويل','Reverse transfer')+'</button>':'')+'</td></tr>';
           }).join('') + '</tbody></table>'
           : '<div class="empty"><span class="big">🔄</span>' +
           L('مفيش تحويلات لسه — اضغط «تحويل» فوق', 'No transfers yet — press Transfer above') + '</div>') +
@@ -26913,11 +27020,11 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
             var v = window.fatBQOf(p, b.id);
             var col = v < -1e-6 ? 'var(--danger)' : (v > 0 ? 'var(--ink)' : 'var(--muted)');
             return '<td class="t-num" style="text-align:center;color:' + col +
-              (v < -1e-6 ? ';font-weight:800' : '') + '">' + fmt(v) + '</td>';
+              (v < -1e-6 ? ';font-weight:800' : '') + '">' + esc(snsStockQuantityLabel(p,v)) + '</td>';
           }).join('') +
-          '<td class="t-num"><b>' + fmt(p.qty) + '</b></td>' +
-          '<td class="no-print"><button class="iconbtn" title="' + L('توزيع على الفروع', 'Distribute') +
-          '" onclick="fatBQDistribute(\'' + p.id + '\')">📍</button></td></tr>';
+          '<td class="t-num"><b>' + esc(snsStockQuantityLabel(p,scope?fatBQOf(p,scope):p.qty)) + '</b></td>' +
+          '<td class="no-print">'+(isManager()&&!scope?'<button class="iconbtn" title="'+L('توزيع على الفروع','Distribute')+
+            '" data-id="'+esc(p.id)+'" onclick="fatBQDistribute(this.dataset.id)">📍</button>':'')+'</td></tr>';
       }).join('') + '</tbody></table>' +
       (list.length > CAP
         ? '<div class="hint" style="margin:12px">' + L('عرض أول', 'Showing first') + ' ' + CAP + ' ' +
@@ -28750,36 +28857,6 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
               mv2.batches = [{ code: hint.code || '', expiry: hint.expiry || '', qty: R3(d) }];
             }
           }
-        }
-      } catch (e) {}
-      return r;
-    };
-  })();
-
-  // التحويل بين الفروع: انقل التشغيلات كمان (بنفس FEFO)
-  (function () {
-    var _tc = window.fatTfConfirm;
-    if (typeof _tc !== 'function') return;
-    window.fatTfConfirm = function () {
-      var from = (document.getElementById('tf_from') || {}).value || '';
-      var to = (document.getElementById('tf_to') || {}).value || '';
-      var rows = (window._tfRows || []).filter(function (x) { return x.pid && (+x.qty || 0) > 0; });
-      var beforeLen = (db.transfers || []).length;
-      var r = _tc.apply(this, arguments);
-      try {
-        if ((db.transfers || []).length > beforeLen && from && to && from !== to) {
-          var merged = {};
-          rows.forEach(function (x) { merged[x.pid] = R3((merged[x.pid] || 0) + (+x.qty || 0)); });
-          for (var pid in merged) {
-            if (!Object.prototype.hasOwnProperty.call(merged, pid)) continue;
-            var p = findProduct(pid);
-            if (!p || !window.fatBatchOn(p)) continue;
-            var used = window.fatBatchConsume(p, merged[pid], from);
-            used.forEach(function (u) {
-              window.fatBatchAdd(p, u.qty, to, { code: u.code, expiry: u.expiry });
-            });
-          }
-          save();
         }
       } catch (e) {}
       return r;
