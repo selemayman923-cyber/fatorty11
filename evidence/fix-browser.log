@@ -1,0 +1,69 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+Running 12 tests using 1 worker
+
+(node:52) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1/12] tests/acceptance-r75.spec.js:5:1 › waste cannot consume stock from another warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /wholesale.js HTTP/1.1" 200 -
+
+[2/12] tests/acceptance-r75.spec.js:6:1 › waste respects reserved quantity in the selected warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /wholesale.js HTTP/1.1" 200 -
+
+[3/12] tests/acceptance-r75.spec.js:7:1 › waste rejects fractional piece counts
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:20] "GET /wholesale.js HTTP/1.1" 200 -
+
+[4/12] tests/acceptance-r75.spec.js:8:1 › repeated waste confirmation cannot post twice
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /wholesale.js HTTP/1.1" 200 -
+
+[5/12] tests/acceptance-r75.spec.js:9:1 › undo restores the original warehouse even when another one is active
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /wholesale.js HTTP/1.1" 200 -
+
+[6/12] tests/acceptance-r75.spec.js:10:1 › undo waste rechecks record after two simultaneous confirmations
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:21] "GET /wholesale.js HTTP/1.1" 200 -
+
+[7/12] tests/acceptance-r75.spec.js:11:1 › closed accounting periods reject waste before modifying local stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:22] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:22] "GET /wholesale.js HTTP/1.1" 200 -
+
+[8/12] tests/acceptance-r75.spec.js:12:1 › cashier cannot dispose stock even through a direct action call
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:22] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:22] "GET /wholesale.js HTTP/1.1" 200 -
+
+[9/12] tests/acceptance-r75.spec.js:13:1 › warehouse deletion rechecks authorization after confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /wholesale.js HTTP/1.1" 200 -
+
+[10/12] tests/acceptance-r75.spec.js:14:1 › warehouse deletion rechecks new stock received during confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /wholesale.js HTTP/1.1" 200 -
+
+[11/12] tests/acceptance-r75.spec.js:15:1 › selected lot write-off never consumes another earlier-expiring lot and has a reversible expense
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:23] "GET /wholesale.js HTTP/1.1" 200 -
+
+[12/12] tests/acceptance-r75.spec.js:19:1 › legacy waste contributes exactly once to its original period and current reversal offsets it
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:24] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:14:24] "GET /wholesale.js HTTP/1.1" 200 -
+
+  12 passed (5.3s)

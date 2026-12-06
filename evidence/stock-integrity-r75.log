@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:stock-integrity
+> node tools/test-stock-integrity-r75.js && node tools/test-r75-lifecycle.js
+
+PASS purchase100, waste2 at10: inventory80, expense20, supplier100, main3/home5, balanced
+PASS old closed-period waste remains original; current reversal restores20 at weighted cost, total inventory140, two records, repeat no-op
+PASS public RPC selected-lot waste/reversal restores the same lot; earlier lot unchanged
+PASS public checked sync freight20: stock20 at11, bank480, one cash posting, balanced
+PASS read-only preflight matches grants/guards; rollback refuses new financial documents
+PASS stockkeeper posts an authorized waste; cashier/accountant API reject it; stockkeeper cannot reverse
+PASS separate PostgreSQL data-directory restore: v2_records, v2_settings, sns_sync_batches, sns_r72_migration_state
+PASS negative/unknown/mismatched stock, orphan waste, historic rewrite and linked-warehouse delete rejected; r28/r72 retained; separate restore matched
+PASS missing prerequisites abort atomically; clean rollback removes r75 only; r28 public balance wrapper and internal base definitions unchanged

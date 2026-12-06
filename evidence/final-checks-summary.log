@@ -1,0 +1,77 @@
+[
+  {
+    "group": "check:syntax",
+    "exitCode": 0,
+    "seconds": 0.3
+  },
+  {
+    "group": "check:core",
+    "exitCode": 0,
+    "seconds": 0.19
+  },
+  {
+    "group": "test:core",
+    "exitCode": 0,
+    "seconds": 0.17
+  },
+  {
+    "group": "test:boot",
+    "exitCode": 0,
+    "seconds": 3.81
+  },
+  {
+    "group": "test:fixes",
+    "exitCode": 0,
+    "seconds": 4.43
+  },
+  {
+    "group": "test:upholstery",
+    "exitCode": 0,
+    "seconds": 2.63
+  },
+  {
+    "group": "test:reliability",
+    "exitCode": 0,
+    "seconds": 1.18
+  },
+  {
+    "group": "test:accounting",
+    "exitCode": 0,
+    "seconds": 10.01
+  },
+  {
+    "group": "test:staging",
+    "exitCode": 0,
+    "seconds": 0.56
+  },
+  {
+    "group": "test:billing",
+    "exitCode": 0,
+    "seconds": 2.43
+  },
+  {
+    "group": "test:release",
+    "exitCode": 0,
+    "seconds": 2.61
+  },
+  {
+    "group": "test:pwa",
+    "exitCode": 0,
+    "seconds": 0.19
+  },
+  {
+    "group": "test:staff",
+    "exitCode": 0,
+    "seconds": 4.43
+  },
+  {
+    "group": "test:warehouses",
+    "exitCode": 0,
+    "seconds": 2.81
+  },
+  {
+    "group": "test:purchase-warehouses",
+    "exitCode": 0,
+    "seconds": 5.33
+  }
+]

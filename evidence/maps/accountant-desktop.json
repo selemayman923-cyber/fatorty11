@@ -1,0 +1,1679 @@
+{
+  "inventory": [
+    {
+      "view": "wholesale",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "admin",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "dashboard",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dashboard",
+      "buttons": [
+        {
+          "label": "🏢 مقارنة الفروع",
+          "disabled": false
+        },
+        {
+          "label": "📊 لوحة المالك",
+          "disabled": false
+        },
+        {
+          "label": "فاتورة بيع",
+          "disabled": false
+        },
+        {
+          "label": "التقارير",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيلة اليوم",
+          "disabled": false
+        },
+        {
+          "label": "الأرباح والمخزون والتحصيل",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة نهاية اليوم",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "كل الفواتير",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "pos",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "products",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "sales",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "sales",
+      "buttons": [
+        {
+          "label": "📊 Excel",
+          "disabled": false
+        },
+        {
+          "label": "🔁 متكررة",
+          "disabled": false
+        },
+        {
+          "label": "+ فاتورة بيع",
+          "disabled": false
+        },
+        {
+          "label": "مسح البحث والتصفية",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "purchases",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "purchases",
+      "buttons": [
+        {
+          "label": "مسح البحث والتصفية",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "returns",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "returns",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "quotes",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "quotes",
+      "buttons": [
+        {
+          "label": "+ عرض سعر",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "members",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "customers",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "customers",
+      "buttons": [
+        {
+          "label": "⏳ أعمار الديون",
+          "disabled": false
+        },
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "+ عميل جديد",
+          "disabled": false
+        },
+        {
+          "label": "ذمم العملاء",
+          "disabled": false
+        },
+        {
+          "label": "استيراد العملاء",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة الأرصدة",
+          "disabled": false
+        },
+        {
+          "label": "أدوات العملاء",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "قطاعي",
+          "disabled": false
+        },
+        {
+          "label": "زبون",
+          "disabled": false
+        },
+        {
+          "label": "نص جملة",
+          "disabled": false
+        },
+        {
+          "label": "جملة",
+          "disabled": false
+        },
+        {
+          "label": "+ عميل جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "suppliers",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "suppliers",
+      "buttons": [
+        {
+          "label": "⏳ أعمار الديون",
+          "disabled": false
+        },
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "+ مورد",
+          "disabled": false
+        },
+        {
+          "label": "📥 استيراد الموردين CSV",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة الأرصدة",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "treasury",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "treasury",
+      "buttons": [
+        {
+          "label": "+ إيداع",
+          "disabled": false
+        },
+        {
+          "label": "صرف",
+          "disabled": false
+        },
+        {
+          "label": "إضافة حساب",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيلة اليوم",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "expenses",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "expenses",
+      "buttons": [
+        {
+          "label": "مراجعة المصروفات المستحقة",
+          "disabled": false
+        },
+        {
+          "label": "📊 Excel",
+          "disabled": false
+        },
+        {
+          "label": "🔄 مصروف دوري",
+          "disabled": false
+        },
+        {
+          "label": "+ مصروف",
+          "disabled": false
+        },
+        {
+          "label": "+ إضافة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reports",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "reports",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "تطبيق",
+          "disabled": false
+        },
+        {
+          "label": "الشهر الحالي",
+          "disabled": false
+        },
+        {
+          "label": "السنة الحالية",
+          "disabled": false
+        },
+        {
+          "label": "📊 تصدير المبيعات",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تصدير الأصناف المباعة",
+          "disabled": false
+        },
+        {
+          "label": "📈 ملخص مالي",
+          "disabled": false
+        },
+        {
+          "label": "📄 تصدير PDF",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "🏷️ تحليل الخصومات",
+          "disabled": false
+        },
+        {
+          "label": "📋 ذمم العملاء",
+          "disabled": false
+        },
+        {
+          "label": "📋 ذمم الموردين",
+          "disabled": false
+        },
+        {
+          "label": "📈 فتح توقع الأسبوع القادم →",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "shifts",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shifts",
+      "buttons": [
+        {
+          "label": "🧾 تقفيل جديد",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "settings",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "settings",
+      "buttons": [
+        {
+          "label": "🔒 قفل الشاشة",
+          "disabled": false
+        },
+        {
+          "label": "🔑 الدخول كمدير (يحتاج كلمة السر)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "employees",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "targets",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "purchaseOrders",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "insights",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "insights",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "audit",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cutJobs",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cutJobs",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "متأخرة\n0",
+          "disabled": false
+        },
+        {
+          "label": "مواعيد النهارده\n0",
+          "disabled": false
+        },
+        {
+          "label": "جاهز للتسليم\n0",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "services",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "waste",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "waste",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "dailystock",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dailystock",
+      "buttons": [
+        {
+          "label": "🔄 تحويل بين الفروع",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "attendance",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "attendance",
+      "buttons": [
+        {
+          "label": "✓ تحضير الكل اليوم",
+          "disabled": false
+        },
+        {
+          "label": "🕐 سجل الدخول/الخروج",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "advances",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "advances",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "subdelivery",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reservations",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "promoters",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "shiftSessions",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shiftSessions",
+      "buttons": [
+        {
+          "label": "⏱️ فتح شيفت",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "recipes",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "stocktake",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "stocktake",
+      "buttons": [
+        {
+          "label": "✅ اعتماد التسويات",
+          "disabled": false
+        },
+        {
+          "label": "🔄 إعادة ضبط",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "schedule",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "schedule",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "◀",
+          "disabled": false
+        },
+        {
+          "label": "▶",
+          "disabled": false
+        },
+        {
+          "label": "اليوم",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "forecast",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "forecast",
+      "buttons": [
+        {
+          "label": "🔄 تحديث",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "catalog",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "catalog",
+      "buttons": [
+        {
+          "label": "🌐 فتح الكتالوج",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "🌐 فتح في نافذة جديدة (للطباعة أو المشاركة)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "datasafety",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "datasafety",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "💾 تنزيل نسخة كاملة (JSON)",
+          "disabled": false
+        },
+        {
+          "label": "☁️ استعادة من السحابة",
+          "disabled": false
+        },
+        {
+          "label": "🗄️ تصدير SQL (PostgreSQL)",
+          "disabled": false
+        },
+        {
+          "label": "📊 تصدير Excel",
+          "disabled": false
+        },
+        {
+          "label": "📋 شروط الخدمة",
+          "disabled": false
+        },
+        {
+          "label": "🔒 الخصوصية",
+          "disabled": false
+        },
+        {
+          "label": "💳 الاسترداد",
+          "disabled": false
+        },
+        {
+          "label": "⚠️ إخلاء المسؤولية",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "ledger",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "ledger",
+      "buttons": [
+        {
+          "label": "🧾 حزمة المحاسب",
+          "disabled": false
+        },
+        {
+          "label": "⬇️ تصدير CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "✍️ + قيد يدوي",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📘 ميزان المراجعة",
+          "disabled": false
+        },
+        {
+          "label": "📝 القيود اليومية",
+          "disabled": false
+        },
+        {
+          "label": "📖 دفتر الأستاذ",
+          "disabled": false
+        },
+        {
+          "label": "📈 قائمة الدخل",
+          "disabled": false
+        },
+        {
+          "label": "🏛️ المركز المالي",
+          "disabled": false
+        },
+        {
+          "label": "💧 التدفقات النقدية",
+          "disabled": false
+        },
+        {
+          "label": "🌳 شجرة الحسابات",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "taxReport",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "trash",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "zreport",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "zreport",
+      "buttons": [
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "invIntel",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "invIntel",
+      "buttons": [
+        {
+          "label": "🖸️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "💤 مخزون راكد",
+          "disabled": false
+        },
+        {
+          "label": "🔔 إعادة الطلب",
+          "disabled": false
+        },
+        {
+          "label": "📋 فروقات الجرد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "giftCards",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "giftCards",
+      "buttons": [
+        {
+          "label": "🎁 + إصدار بطاقة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "floorPlan",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "devDocs",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "devDocs",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reprintLog",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "healthCheck",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "aging",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "aging",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "👤 آجل لك (عملاء)",
+          "disabled": false
+        },
+        {
+          "label": "🚚 آجل عليك (موردين)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "branchStock",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "branchStock",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📍 التوزيع",
+          "disabled": false
+        },
+        {
+          "label": "🔄 سجل التحويلات",
+          "disabled": false
+        },
+        {
+          "label": "الكل (1)",
+          "disabled": false
+        },
+        {
+          "label": "⚠️ رصيد سالب (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔧 فيه فرق (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "renew",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "etaPrep",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "kds",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "batches",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "batches",
+      "buttons": [
+        {
+          "label": "📥 استلام تشغيلة",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "promos",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "syncHealth",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "syncHealth",
+      "buttons": [
+        {
+          "label": "🔄 إعادة فحص",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📦 اتساق المخزون (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔀 التعارضات (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "installments",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "installments",
+      "buttons": [
+        {
+          "label": "+ خطة تقسيط",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "كل المستحق (0)",
+          "disabled": false
+        },
+        {
+          "label": "⏰ متأخر (0)",
+          "disabled": false
+        },
+        {
+          "label": "📆 قادم (0)",
+          "disabled": false
+        },
+        {
+          "label": "📋 الخطط (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "commissions",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "commissions",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "loyalty",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "drivers",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "drivers",
+      "buttons": [
+        {
+          "label": "+ طيار",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "+ طيار جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "production",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "fixedAssets",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "fixedAssets",
+      "buttons": [
+        {
+          "label": "+ أصل جديد",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "+ أول أصل",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "costCenters",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "costCenters",
+      "buttons": [
+        {
+          "label": "+ مركز تكلفة",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "+ أول مركز",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "budget",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "budget",
+      "buttons": [
+        {
+          "label": "◀",
+          "disabled": false
+        },
+        {
+          "label": "▶",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "إيجار",
+          "disabled": false
+        },
+        {
+          "label": "رواتب",
+          "disabled": false
+        },
+        {
+          "label": "كهرباء ومياه",
+          "disabled": false
+        },
+        {
+          "label": "نقل وشحن",
+          "disabled": false
+        },
+        {
+          "label": "تسويق وإعلان",
+          "disabled": false
+        },
+        {
+          "label": "صيانة",
+          "disabled": false
+        },
+        {
+          "label": "مشتريات نثرية",
+          "disabled": false
+        },
+        {
+          "label": "أخرى",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "bankRecon",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "bankRecon",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "🏦 الخزينة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "patients",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "appointments",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "recall",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinic",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinicreports",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reminders",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "leaves",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "supcompare",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "supcompare",
+      "buttons": [],
+      "inputs": 1
+    },
+    {
+      "view": "currency",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "currency",
+      "buttons": [
+        {
+          "label": "+ عملة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "permbuilder",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "apptcal",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "queue",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "cyclecount",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "rfm",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "rfm",
+      "buttons": [
+        {
+          "label": "📢 حملة استعادة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "عملاء مميّزون",
+          "disabled": false
+        },
+        {
+          "label": "عملاء أوفياء",
+          "disabled": false
+        },
+        {
+          "label": "نشطون/جدد",
+          "disabled": false
+        },
+        {
+          "label": "معرّضون للفقد",
+          "disabled": false
+        },
+        {
+          "label": "متوقّفون",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "tasks",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "tasks",
+      "buttons": [
+        {
+          "label": "+ مهمة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "abc",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "periodcompare",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "periodcompare",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "شهر مقابل شهر",
+          "disabled": false
+        },
+        {
+          "label": "سنة مقابل سنة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "labels",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "satisfaction",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "satisfaction",
+      "buttons": [
+        {
+          "label": "+ تقييم",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "warranties",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cashcount",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cashcount",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "حفظ الجرد",
+          "disabled": false
+        }
+      ],
+      "inputs": 13
+    },
+    {
+      "view": "cashierperf",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cashierperf",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "هذا الشهر",
+          "disabled": false
+        },
+        {
+          "label": "كل الفترة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "accounting",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "accounting",
+      "buttons": [
+        {
+          "label": "بسيط\nمبيعات ومصروفات ونقدية",
+          "disabled": false
+        },
+        {
+          "label": "متوسط\n+ تكاليف وموازنة وضرائب",
+          "disabled": false
+        },
+        {
+          "label": "احترافي\n+ قيود وقوائم مالية وأصول",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "📘\nالقيود والقوائم المالية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🎯\nمراكز التكلفة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🏛️\nالأصول الثابتة والإهلاك\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nالموازنة التقديرية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💵\nالخزينة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🏦\nالتسوية البنكية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧮\nجرد الكاش\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📆\nتقفيل اليوم\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧑‍💼\nأداء الكاشير\n‹",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "basket",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "basket",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reportshub",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "reportshub",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📈\nتقارير المبيعات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nمقارنة الفترات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧑‍💼\nأداء الكاشير\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📆\nتقفيل اليوم\n‹",
+          "disabled": false
+        },
+        {
+          "label": "👥\nشرائح العملاء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧺\nسلة الشراء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "⭐\nرضا العملاء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🔮\nالتوقّعات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "⚖️\nمقارنة الموردين\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💡\nمؤشرات الأداء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💼\nمركز المحاسبة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nالموازنة\n‹",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "academy",
+      "role": "accountant",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "academy",
+      "buttons": [
+        {
+          "label": "+ مجموعة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    }
+  ],
+  "pageErrors": []
+}

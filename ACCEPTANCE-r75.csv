@@ -1,0 +1,26 @@
+﻿case_id,role,inputs,expected,actual,environment,evidence,test
+WAREHOUSE-01,مالك,10قطع5/5؛ نقل2,3/7 وإجمالي10؛ قيمة200,مطابق؛ يشمل2بالطريق قبل الاستلام,local PostgreSQL,final-test-warehouses.log,test:warehouses
+WAREHOUSE-02,مالك/كاشير,إضافة مخزن أو اسم مكرر,المالك يضيف رصيد0؛ الكاشير ممنوع؛ المكرر لا ينشأ,نجح في المتصفح؛ API ضمن اختبارات الصلاحيات المنفصلة,local browser,final-browser.log,release-r74.spec.js
+WAREHOUSE-03,مالك,رصد صلاحية أو رصيد جديد أثناء تأكيد حذف,يبقى المخزن,بقي في الحالتين,local browser + PostgreSQL,final-browser.log; stock-integrity-r75.log,acceptance-r75.spec.js
+WASTE-01,مالك/مخزون,توزيع1/9؛ هالك2 منالأول,لا مستند ولا خصم,qty10/bq1/9/moves0,local browser,final-browser.log,acceptance-r75.spec.js
+WASTE-02,مالك/مخزون,المتاح1 محجوز1؛ طلب هالك1,رفض بعد المحجوز,لم تتغير الكمية,local browser,final-browser.log,acceptance-r75.spec.js
+WASTE-03,مالك/مخزون,0.5قطعة؛ إقفال اليوم؛ ضغطتان,رفض الكسر/القفل؛ مرة واحدة عندالكمية الصحيحة,مطابق,local browser,final-browser.log,acceptance-r75.spec.js
+WASTE-04,مالك,شراء100 وهالك20,مخزون80؛ مصروف20؛ مورد100؛ ميزان متوازن,مطابق,local PostgreSQL RPC,stock-integrity-r75.log,test:stock-integrity
+WASTE-05,مالك,عكس أصل20 بعد متوسطجديد12,قيمة140؛12قطعة؛ متوسط140/12؛ أصلقديم وعكسحالي,مطابق؛ إعادة العكس بلا أثر,local PostgreSQL RPC + restore,stock-integrity-r75.log,test:stock-integrity
+WASTE-06,مالك,EARLY3/CHOSEN7؛ شطبالمختارة ثم عكسها,3/0 ثم3/7؛ نفسالمخزن,مطابق فيالمتصفح والخادم المحلي,local browser + PostgreSQL RPC,stock-integrity-r75.log,test:stock-integrity
+WASTE-07,مخزون/محاسب/كاشير,API تسجيل وعكس الهالك,المخزون يسجل؛ الإدارة تعكس؛ المحاسب والكاشير لايسجلان,مطابق للصلاحيات المعتمدة,local PostgreSQL RPC,stock-integrity-r75.log,test:stock-integrity
+FREIGHT-01,مالك,20قطعة×10؛ شحن20 منبنك500,كمية20؛ متوسط11؛ قيمة220؛ بنك480؛ نقدية0؛ قيدواحد,مطابق,local browser + PostgreSQL RPC,stock-integrity-r75.log,acceptance-financial-r75.spec.js
+FREIGHT-02,مالك,حركةبيع بعد فتح نافذة الشحن؛ ضغطتان,البيع يمنع الرسملة؛ التكرار لاصرفثان,مطابق,local browser,final-browser.log,acceptance-financial-r75.spec.js
+PNL-01,مالك/محاسب,بيع110 يشملإكرامية10؛ تكلفة40؛ مرتجع20/تكلفة8,إيراد80؛ تكلفة32؛ ربح48,مطابق,local browser ledger,final-browser.log,acceptance-financial-r75.spec.js
+PNL-02,مالك/محاسب,إيرادآخر7 ومصروف5 منالخزنة,اليومية واليوم والفترة2,مطابق,local browser ledger,final-browser.log,acceptance-financial-r75.spec.js
+DAY-01,عدةأدوار,سيناريو شهر وتحصيل وتسويات ومرتجع,نقد470؛ بنك140؛ عملاء40؛ مورد130؛ مخزون140؛ دخل60,طابق الأرصدةوالدفتر؛ حفظ وإعادةتحميل,local PostgreSQL,final-test-accounting.log,test:accounting
+PURCHASE-01,مالك/كاشير/مخزون,توزيع شراء وتصحيح وأمر شراء,شراء للمالك؛ مساراستلام للمخزون؛ بيع للكاشير فقط,نجحت السيناريوهات المرفقة؛ الفترات والمستنداتالمرتبطة تقيدالمسار,local browser + PostgreSQL,final-test-purchase-warehouses.log; final-test-release.log,test:purchase-warehouses
+UPHOLSTERY-01,مالك/كاشير,قماش/مقاساتإسفنج/عبوات/كسور/خصومات,تطابق السيناريوهات الرقمية الموجودة فياختباراتالنشاط,نجحت؛ لايعتمد معادلةمخدةغامضة,local browser + calculations,final-test-upholstery.log; final-browser.log,test:upholstery; upholstery-r29.spec.js
+STAFF-01,مالك/محاسب/كاشير,رواتب وسلف ومنع التكرار؛ نهايةالشهر,الصلاحيات r72 والتقريب وجدولةنهايةالشهر حسبالاعتماد,نجحت الاختبارات المحلية,local PostgreSQL + browser,final-test-staff.log; final-browser.log,test:staff
+FAILURE-01,جهازان تمثيليان,تعارضبيع وضياعرد وقبولعملية مكررة,لاتكرار للمستند أو الأرصدة؛ تعارضواضح,نجح فيمحاكاة PostgreSQL؛ شبكةالمحل معلقة,local PostgreSQL simulated clients,final-test-accounting.log,test:accounting
+AUTH-01,عميلجديد,تسجيل/تأكيد/استعادة/دعوة,رسائل واضحة؛ منع التكرار؛ origincurrent,نجح بالمحاكاة؛ إرسالالبريدالحقيقي معلق,local browser mocked auth,final-browser.log,auth-release.spec.js
+RESTORE-01,مراجع,نسخ بياناتالاختبار واسترجاعها لقاعدةأخرى,تطابق records/settings/sync/r72,مطابق؛ ليس استرجاعإنتاج,local PostgreSQL separate database,stock-integrity-r75.log,test:stock-integrity
+SQL-01,مراجع,تركيب مرتين ورجوعبلا معاملات/مع معاملات,يحفظ r28/r72؛ رجوع آمن أو رفضصريح,مطابق؛ prerequisiteالمفقود يوقفالتركيب,local PostgreSQL,stock-integrity-r75.log,test-r75-lifecycle.js
+PRINT-01,كاشير/مالك,HTML A4/58mm وQR,بناء وعرض برمجي صحيح؛ لا نكتب نجاحورقي,البرمجي نجح؛ ورقالمحل معلق,local browser; physical pending,final-browser.log,release-r71.spec.js; upholstery-r29.spec.js
+CLOUD-01,كلالأدوار,نفساليوم على Supabaseمعزول,حفظ وإعادةدخول وعزل/API/PostgREST,تعذر؛ الإنتاج وحدهمتاح,not executed,,يلزم Previewمعزول
+PWA-DEVICE,صاحبالمحل,تحديث مععملياتمعلقة علىالجهاز,r75 بلا فقدالمسودات,المحاكاة محلية نجحت؛ جهازالمحل معلق,physical pending,final-test-pwa.log,test:pwa

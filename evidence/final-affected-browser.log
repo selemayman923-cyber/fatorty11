@@ -1,0 +1,103 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+Running 18 tests using 2 workers
+
+(node:60) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:61) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1/18] tests/acceptance-financial-r75.spec.js:4:1 › profit report subtracts returns and excludes tips from revenue
+[2/18] tests/acceptance-r75.spec.js:5:1 › waste cannot consume stock from another warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[3/18] tests/acceptance-financial-r75.spec.js:7:1 › landed freight uses weighted current stock value and selected bank
+[4/18] tests/acceptance-r75.spec.js:6:1 › waste respects reserved quantity in the selected warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[5/18] tests/acceptance-financial-r75.spec.js:10:1 › freight allocation rechecks stock movements before changing cost or cash
+[6/18] tests/acceptance-r75.spec.js:7:1 › waste rejects fractional piece counts
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[7/18] tests/acceptance-r75.spec.js:8:1 › repeated waste confirmation cannot post twice
+[8/18] tests/acceptance-financial-r75.spec.js:13:1 › repeated freight save pays and capitalizes exactly once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[9/18] tests/acceptance-financial-r75.spec.js:16:1 › cash-only income and expense reconcile P&L and day close to the ledger
+[10/18] tests/acceptance-r75.spec.js:9:1 › undo restores the original warehouse even when another one is active
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+[11/18] tests/acceptance-financial-r75.spec.js:19:1 › freight action rejects cashier and closed dates without changing inventory
+[12/18] tests/acceptance-r75.spec.js:10:1 › undo waste rechecks record after two simultaneous confirmations
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /wholesale.js HTTP/1.1" 200 -
+
+[13/18] tests/acceptance-r75.spec.js:11:1 › closed accounting periods reject waste before modifying local stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:16] "GET /wholesale.js HTTP/1.1" 200 -
+
+[14/18] tests/acceptance-r75.spec.js:12:1 › cashier cannot dispose stock even through a direct action call
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /wholesale.js HTTP/1.1" 200 -
+
+[15/18] tests/acceptance-r75.spec.js:13:1 › warehouse deletion rechecks authorization after confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /wholesale.js HTTP/1.1" 200 -
+
+[16/18] tests/acceptance-r75.spec.js:14:1 › warehouse deletion rechecks new stock received during confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:17] "GET /wholesale.js HTTP/1.1" 200 -
+
+[17/18] tests/acceptance-r75.spec.js:15:1 › selected lot write-off never consumes another earlier-expiring lot and has a reversible expense
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:18] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:18] "GET /wholesale.js HTTP/1.1" 200 -
+
+[18/18] tests/acceptance-r75.spec.js:19:1 › legacy waste contributes exactly once to its original period and current reversal offsets it
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:18] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:27:18] "GET /wholesale.js HTTP/1.1" 200 -
+
+  18 passed (5.2s)

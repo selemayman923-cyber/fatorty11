@@ -1,0 +1,10 @@
+{
+  "freshArchiveExtraction": true,
+  "npmCiExit": 0,
+  "coreCheckExit": 0,
+  "releaseTestExit": 0,
+  "stockIntegrityTestExit": 0,
+  "runtimeAndMigrationMatch": true,
+  "deploymentPerformed": false,
+  "productionWrites": false
+}

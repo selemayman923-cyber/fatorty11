@@ -1,0 +1,2521 @@
+{
+  "inventory": [
+    {
+      "view": "wholesale",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "admin",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "admin",
+      "buttons": [
+        {
+          "label": "تحديث",
+          "disabled": false
+        },
+        {
+          "label": "مسوّق جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "dashboard",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dashboard",
+      "buttons": [
+        {
+          "label": "🏢 مقارنة الفروع",
+          "disabled": false
+        },
+        {
+          "label": "📊 لوحة المالك",
+          "disabled": false
+        },
+        {
+          "label": "فتح نقطة البيع",
+          "disabled": false
+        },
+        {
+          "label": "فاتورة بيع",
+          "disabled": false
+        },
+        {
+          "label": "التقارير",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيلة اليوم",
+          "disabled": false
+        },
+        {
+          "label": "✓ راجع نشاط المحل",
+          "disabled": false
+        },
+        {
+          "label": "راجع المخزن والفروع",
+          "disabled": false
+        },
+        {
+          "label": "اضبط حسابات الفريق عند الحاجة",
+          "disabled": false
+        },
+        {
+          "label": "✓ أضف أصنافك أو استورد ملف Excel",
+          "disabled": false
+        },
+        {
+          "label": "راجع الأرصدة الافتتاحية لو بتنقل من نظام سابق",
+          "disabled": false
+        },
+        {
+          "label": "سجّل أول فاتورة بيع",
+          "disabled": false
+        },
+        {
+          "label": "اقفل أول وردية",
+          "disabled": false
+        },
+        {
+          "label": "نقل بيانات المحل",
+          "disabled": false
+        },
+        {
+          "label": "الأرباح والمخزون والتحصيل",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة نهاية اليوم",
+          "disabled": false
+        },
+        {
+          "label": "طلبات تعديل البيع",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "أضف توب قماش\nالكود واللون والطول بالمتر",
+          "disabled": false
+        },
+        {
+          "label": "أضف صنف إسفنج\nالرصيد بالمتر المكعب والبيع بالمقاس أو الوزن",
+          "disabled": false
+        },
+        {
+          "label": "افتح الكاشير",
+          "disabled": false
+        },
+        {
+          "label": "كل الفواتير",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "pos",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "pos",
+      "buttons": [
+        {
+          "label": "⏸️ فواتير مفتوحة (0)",
+          "disabled": false
+        },
+        {
+          "label": "استعلام المخزون",
+          "disabled": false
+        },
+        {
+          "label": "حجوزات المخزون",
+          "disabled": false
+        },
+        {
+          "label": "وردية الكاشير",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيل اليوم",
+          "disabled": false
+        },
+        {
+          "label": "اختار أنسب توب",
+          "disabled": false
+        },
+        {
+          "label": "بواقي الإسفنج",
+          "disabled": false
+        },
+        {
+          "label": "⚙️ شكل الكاشير",
+          "disabled": false
+        },
+        {
+          "label": "▼ ملخص سريع",
+          "disabled": false
+        },
+        {
+          "label": "TEST-71\nقماش اختبار\n40.00 ج.م\nالمتاح في المخزن 5.00 قطعة\nالرصيد الحالي · الأساسي 5 قطعة · البيت 5 قط",
+          "disabled": false
+        },
+        {
+          "label": "⏱️ فتح شيفت جديد",
+          "disabled": false
+        },
+        {
+          "label": "تفريغ",
+          "disabled": false
+        },
+        {
+          "label": "+ جديد",
+          "disabled": false
+        },
+        {
+          "label": "🏪 قطاعي",
+          "disabled": false
+        },
+        {
+          "label": "💻 أونلاين (نص جملة)",
+          "disabled": false
+        },
+        {
+          "label": "📦 جملة (كميات)",
+          "disabled": false
+        },
+        {
+          "label": "🏪 بالمحل",
+          "disabled": false
+        },
+        {
+          "label": "🛍️ استلام",
+          "disabled": false
+        },
+        {
+          "label": "🚚 توصيل",
+          "disabled": false
+        },
+        {
+          "label": "مراجعة الفاتورة · 0.00 ج.م",
+          "disabled": false
+        }
+      ],
+      "inputs": 5
+    },
+    {
+      "view": "products",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "products",
+      "buttons": [
+        {
+          "label": "🧠 ذكاء المخزون",
+          "disabled": false
+        },
+        {
+          "label": "رصيد المخازن",
+          "disabled": false
+        },
+        {
+          "label": "تسجيل ناتج القص",
+          "disabled": false
+        },
+        {
+          "label": "سجل ناتج القص",
+          "disabled": false
+        },
+        {
+          "label": "مراجعة جاهزية الأصناف",
+          "disabled": false
+        },
+        {
+          "label": "كراتين الألوان",
+          "disabled": false
+        },
+        {
+          "label": "📁 التصنيفات",
+          "disabled": false
+        },
+        {
+          "label": "تحويل بين الفروع",
+          "disabled": false
+        },
+        {
+          "label": "🎁 تجميعات",
+          "disabled": false
+        },
+        {
+          "label": "استيراد الأصناف",
+          "disabled": false
+        },
+        {
+          "label": "تصدير Excel",
+          "disabled": false
+        },
+        {
+          "label": "جرد المخزون",
+          "disabled": false
+        },
+        {
+          "label": "+ صنف جديد",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "القائمة",
+          "disabled": false
+        },
+        {
+          "label": "الربحية",
+          "disabled": false
+        },
+        {
+          "label": "المخزون المنخفض",
+          "disabled": false
+        },
+        {
+          "label": "حركة المخزون",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "أقمشة",
+          "disabled": false
+        },
+        {
+          "label": "إسفنج",
+          "disabled": false
+        },
+        {
+          "label": "إكسسوارات",
+          "disabled": false
+        },
+        {
+          "label": "فيبر",
+          "disabled": false
+        },
+        {
+          "label": "مخدات",
+          "disabled": false
+        },
+        {
+          "label": "مراتب",
+          "disabled": false
+        },
+        {
+          "label": "مستلزمات تنجيد",
+          "disabled": false
+        },
+        {
+          "label": "إدارة رصيد الصنف",
+          "disabled": false
+        },
+        {
+          "label": "تعديل",
+          "disabled": false
+        },
+        {
+          "label": "المزيد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "sales",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "sales",
+      "buttons": [
+        {
+          "label": "📊 Excel",
+          "disabled": false
+        },
+        {
+          "label": "🔁 متكررة",
+          "disabled": false
+        },
+        {
+          "label": "+ فاتورة بيع",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "مسح البحث والتصفية",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "purchases",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "purchases",
+      "buttons": [
+        {
+          "label": "تحويل أصناف بين المخازن",
+          "disabled": false
+        },
+        {
+          "label": "+ فاتورة شراء",
+          "disabled": false
+        },
+        {
+          "label": "مسح البحث والتصفية",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "returns",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "returns",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "quotes",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "quotes",
+      "buttons": [
+        {
+          "label": "+ عرض سعر",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "members",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "customers",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "customers",
+      "buttons": [
+        {
+          "label": "⏳ أعمار الديون",
+          "disabled": false
+        },
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "+ عميل جديد",
+          "disabled": false
+        },
+        {
+          "label": "ذمم العملاء",
+          "disabled": false
+        },
+        {
+          "label": "استيراد العملاء",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة الأرصدة",
+          "disabled": false
+        },
+        {
+          "label": "أدوات العملاء",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "قطاعي",
+          "disabled": false
+        },
+        {
+          "label": "زبون",
+          "disabled": false
+        },
+        {
+          "label": "نص جملة",
+          "disabled": false
+        },
+        {
+          "label": "جملة",
+          "disabled": false
+        },
+        {
+          "label": "+ عميل جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "suppliers",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "suppliers",
+      "buttons": [
+        {
+          "label": "⏳ أعمار الديون",
+          "disabled": false
+        },
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "+ مورد",
+          "disabled": false
+        },
+        {
+          "label": "📥 استيراد الموردين CSV",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة الأرصدة",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "treasury",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "treasury",
+      "buttons": [
+        {
+          "label": "+ إيداع",
+          "disabled": false
+        },
+        {
+          "label": "صرف",
+          "disabled": false
+        },
+        {
+          "label": "إضافة حساب",
+          "disabled": false
+        },
+        {
+          "label": "صرف الإكراميات",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيلة اليوم",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "expenses",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "expenses",
+      "buttons": [
+        {
+          "label": "مراجعة المصروفات المستحقة",
+          "disabled": false
+        },
+        {
+          "label": "📊 Excel",
+          "disabled": false
+        },
+        {
+          "label": "🔄 مصروف دوري",
+          "disabled": false
+        },
+        {
+          "label": "+ مصروف",
+          "disabled": false
+        },
+        {
+          "label": "+ إضافة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reports",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "reports",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "تطبيق",
+          "disabled": false
+        },
+        {
+          "label": "الشهر الحالي",
+          "disabled": false
+        },
+        {
+          "label": "السنة الحالية",
+          "disabled": false
+        },
+        {
+          "label": "📊 تصدير المبيعات",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تصدير الأصناف المباعة",
+          "disabled": false
+        },
+        {
+          "label": "📈 ملخص مالي",
+          "disabled": false
+        },
+        {
+          "label": "📄 تصدير PDF",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "🏷️ تحليل الخصومات",
+          "disabled": false
+        },
+        {
+          "label": "📋 ذمم العملاء",
+          "disabled": false
+        },
+        {
+          "label": "📋 ذمم الموردين",
+          "disabled": false
+        },
+        {
+          "label": "📈 فتح توقع الأسبوع القادم →",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "shifts",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shifts",
+      "buttons": [
+        {
+          "label": "🧾 تقفيل جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "settings",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "settings",
+      "buttons": [
+        {
+          "label": "🔒 قفل الشاشة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "بيانات المشروع",
+          "disabled": false
+        },
+        {
+          "label": "الفواتير والطباعة",
+          "disabled": false
+        },
+        {
+          "label": "الفروع والفريق",
+          "disabled": false
+        },
+        {
+          "label": "البيع والعملاء",
+          "disabled": false
+        },
+        {
+          "label": "النسخ والأمان",
+          "disabled": false
+        },
+        {
+          "label": "إعدادات إضافية",
+          "disabled": false
+        },
+        {
+          "label": "بيانات المحل",
+          "disabled": false
+        },
+        {
+          "label": "الفواتير والطباعة",
+          "disabled": false
+        },
+        {
+          "label": "الفروع والمخازن",
+          "disabled": false
+        },
+        {
+          "label": "المستخدمون والصلاحيات",
+          "disabled": false
+        },
+        {
+          "label": "النسخ والأمان",
+          "disabled": false
+        },
+        {
+          "label": "💵\nكاشير\n1 / 11 مفعّلة",
+          "disabled": false
+        },
+        {
+          "label": "📦\nأمين مخزن\n2 / 11 مفعّلة",
+          "disabled": false
+        },
+        {
+          "label": "🧮\nمحاسب\n6 / 11 مفعّلة",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "",
+          "disabled": false
+        },
+        {
+          "label": "📷\nباركود ومسح ضوئي\n✅",
+          "disabled": false
+        },
+        {
+          "label": "📦\nمخزون وجرد\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🚚\nموردين\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🧾\nفواتير شراء\n✅",
+          "disabled": false
+        },
+        {
+          "label": "↩️\nمرتجعات\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🔔\nتنبيهات نقص المخزون\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🎨\nمقاسات وألوان (متغيرات)\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "👨‍🍳\nمطبخ ووصفات (مكونات)\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "🍽️\nطاولات\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "🛠️\nخدمات (مش منتجات بس)\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "⚽\nالأكاديمية الرياضية\n✅",
+          "disabled": false
+        },
+        {
+          "label": "📊\nالتحليلات المتقدّمة\n✅",
+          "disabled": false
+        },
+        {
+          "label": "👥\nإدارة الموظفين\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🔁\nالاشتراكات الدورية\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "🚀\nالتسويق والولاء\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "📅\nالحجوزات والمواعيد\n⬜",
+          "disabled": false
+        },
+        {
+          "label": "🧾\nأدوات بيع إضافية\n✅",
+          "disabled": false
+        },
+        {
+          "label": "🔑 تغيير كلمة السر",
+          "disabled": false
+        },
+        {
+          "label": "🚪 تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "label": "🔄 إعادة الإعداد",
+          "disabled": false
+        },
+        {
+          "label": "ℹ️ عن SNS",
+          "disabled": false
+        },
+        {
+          "label": "👁️ معاينة شكل الإيصال",
+          "disabled": false
+        },
+        {
+          "label": "مصر 🇪🇬",
+          "disabled": false
+        },
+        {
+          "label": "السعودية 🇸🇦",
+          "disabled": false
+        },
+        {
+          "label": "الإمارات 🇦🇪",
+          "disabled": false
+        },
+        {
+          "label": "الكويت 🇰🇼",
+          "disabled": false
+        },
+        {
+          "label": "قطر 🇶🇦",
+          "disabled": false
+        },
+        {
+          "label": "البحرين 🇧🇭",
+          "disabled": false
+        },
+        {
+          "label": "عمان 🇴🇲",
+          "disabled": false
+        },
+        {
+          "label": "حفظ",
+          "disabled": false
+        },
+        {
+          "label": "تطبيق",
+          "disabled": false
+        },
+        {
+          "label": "+ إضافة مخزن",
+          "disabled": false
+        },
+        {
+          "label": "✏️",
+          "disabled": false
+        },
+        {
+          "label": "🗑️",
+          "disabled": false
+        },
+        {
+          "label": "✏️",
+          "disabled": false
+        },
+        {
+          "label": "🗑️",
+          "disabled": false
+        },
+        {
+          "label": "تطبيق الدور",
+          "disabled": false
+        },
+        {
+          "label": "حفظ كلمة سر المدير",
+          "disabled": false
+        },
+        {
+          "label": "+ إضافة مستخدم",
+          "disabled": false
+        },
+        {
+          "label": "💾 تنزيل نسخة احتياطية JSON",
+          "disabled": false
+        },
+        {
+          "label": "حفظ",
+          "disabled": false
+        },
+        {
+          "label": "حفظ",
+          "disabled": false
+        },
+        {
+          "label": "💾 حفظ إعدادات التشغيل",
+          "disabled": false
+        },
+        {
+          "label": "🔌 USB",
+          "disabled": false
+        },
+        {
+          "label": "📶 Bluetooth",
+          "disabled": true
+        },
+        {
+          "label": "حفظ إعدادات الإحالة",
+          "disabled": false
+        },
+        {
+          "label": "حفظ",
+          "disabled": false
+        },
+        {
+          "label": "+ مسوّق جديد",
+          "disabled": false
+        },
+        {
+          "label": "حفظ كلمة السر",
+          "disabled": false
+        },
+        {
+          "label": "🎯 جهّز نشاطي تلقائياً (قوالب جاهزة)",
+          "disabled": false
+        },
+        {
+          "label": "+ احفظ نسخة الآن",
+          "disabled": false
+        },
+        {
+          "label": "📦 أرشفة سنة مالية قديمة",
+          "disabled": false
+        },
+        {
+          "label": "🛠️ أبلغ عن مشكلة (تشخيص + واتساب للدعم)",
+          "disabled": false
+        },
+        {
+          "label": "⬇️ تصدير نسخة",
+          "disabled": false
+        },
+        {
+          "label": "⬆️ استرجاع نسخة",
+          "disabled": false
+        },
+        {
+          "label": "🗑️ حذف كل البيانات",
+          "disabled": false
+        },
+        {
+          "label": "فتح التقرير الكامل",
+          "disabled": false
+        },
+        {
+          "label": "🔄 تغيير نظام التشغيل",
+          "disabled": false
+        }
+      ],
+      "inputs": 99
+    },
+    {
+      "view": "employees",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "employees",
+      "buttons": [
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "📊 Excel",
+          "disabled": false
+        },
+        {
+          "label": "📊 تقرير الرواتب",
+          "disabled": false
+        },
+        {
+          "label": "+ موظف جديد",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "targets",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "targets",
+      "buttons": [
+        {
+          "label": "+ هدف جديد",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "تحديد هدف",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "purchaseOrders",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "purchaseOrders",
+      "buttons": [
+        {
+          "label": "🤖 اقتراح تلقائي",
+          "disabled": false
+        },
+        {
+          "label": "+ أمر شراء جديد",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "insights",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "insights",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "audit",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "audit",
+      "buttons": [
+        {
+          "label": "📊 تصدير",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "cutJobs",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cutJobs",
+      "buttons": [
+        {
+          "label": "نقطة البيع",
+          "disabled": false
+        },
+        {
+          "label": "متأخرة\n0",
+          "disabled": false
+        },
+        {
+          "label": "مواعيد النهارده\n0",
+          "disabled": false
+        },
+        {
+          "label": "جاهز للتسليم\n0",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "services",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "waste",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "waste",
+      "buttons": [
+        {
+          "label": "+ تسجيل هالك",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "dailystock",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dailystock",
+      "buttons": [
+        {
+          "label": "🔄 تحويل بين الفروع",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "attendance",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "attendance",
+      "buttons": [
+        {
+          "label": "✓ تحضير الكل اليوم",
+          "disabled": false
+        },
+        {
+          "label": "🕐 سجل الدخول/الخروج",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "advances",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "advances",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "subdelivery",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reservations",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "promoters",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "shiftSessions",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shiftSessions",
+      "buttons": [
+        {
+          "label": "⏱️ فتح شيفت",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "recipes",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "stocktake",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "stocktake",
+      "buttons": [
+        {
+          "label": "✅ اعتماد التسويات",
+          "disabled": false
+        },
+        {
+          "label": "🔄 إعادة ضبط",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "schedule",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "schedule",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "◀",
+          "disabled": false
+        },
+        {
+          "label": "▶",
+          "disabled": false
+        },
+        {
+          "label": "اليوم",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "forecast",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "forecast",
+      "buttons": [
+        {
+          "label": "🔄 تحديث",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "catalog",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "catalog",
+      "buttons": [
+        {
+          "label": "🌐 فتح الكتالوج",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "🌐 فتح في نافذة جديدة (للطباعة أو المشاركة)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "datasafety",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "datasafety",
+      "buttons": [
+        {
+          "label": "💾 تنزيل نسخة كاملة (JSON)",
+          "disabled": false
+        },
+        {
+          "label": "☁️ استعادة من السحابة",
+          "disabled": false
+        },
+        {
+          "label": "🗄️ تصدير SQL (PostgreSQL)",
+          "disabled": false
+        },
+        {
+          "label": "📊 تصدير Excel",
+          "disabled": false
+        },
+        {
+          "label": "📋 شروط الخدمة",
+          "disabled": false
+        },
+        {
+          "label": "🔒 الخصوصية",
+          "disabled": false
+        },
+        {
+          "label": "💳 الاسترداد",
+          "disabled": false
+        },
+        {
+          "label": "⚠️ إخلاء المسؤولية",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "ledger",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "ledger",
+      "buttons": [
+        {
+          "label": "🧾 حزمة المحاسب",
+          "disabled": false
+        },
+        {
+          "label": "⬇️ تصدير CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "✍️ + قيد يدوي",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📘 ميزان المراجعة",
+          "disabled": false
+        },
+        {
+          "label": "📝 القيود اليومية",
+          "disabled": false
+        },
+        {
+          "label": "📖 دفتر الأستاذ",
+          "disabled": false
+        },
+        {
+          "label": "📈 قائمة الدخل",
+          "disabled": false
+        },
+        {
+          "label": "🏛️ المركز المالي",
+          "disabled": false
+        },
+        {
+          "label": "💧 التدفقات النقدية",
+          "disabled": false
+        },
+        {
+          "label": "🌳 شجرة الحسابات",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "taxReport",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "taxReport",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "trash",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "trash",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "zreport",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "zreport",
+      "buttons": [
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "invIntel",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "invIntel",
+      "buttons": [
+        {
+          "label": "🖸️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "💤 مخزون راكد",
+          "disabled": false
+        },
+        {
+          "label": "🔔 إعادة الطلب",
+          "disabled": false
+        },
+        {
+          "label": "📋 فروقات الجرد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "giftCards",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "giftCards",
+      "buttons": [
+        {
+          "label": "🎁 + إصدار بطاقة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "floorPlan",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "devDocs",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "devDocs",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "reprintLog",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "reprintLog",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "healthCheck",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "healthCheck",
+      "buttons": [
+        {
+          "label": "🔄 إعادة الفحص",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "aging",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "aging",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "👤 آجل لك (عملاء)",
+          "disabled": false
+        },
+        {
+          "label": "🚚 آجل عليك (موردين)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "branchStock",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "branchStock",
+      "buttons": [
+        {
+          "label": "+ إضافة مخزن",
+          "disabled": false
+        },
+        {
+          "label": "إعدادات المخازن",
+          "disabled": false
+        },
+        {
+          "label": "🔄 تحويل",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📍 التوزيع",
+          "disabled": false
+        },
+        {
+          "label": "🔄 سجل التحويلات",
+          "disabled": false
+        },
+        {
+          "label": "الكل (1)",
+          "disabled": false
+        },
+        {
+          "label": "⚠️ رصيد سالب (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔧 فيه فرق (0)",
+          "disabled": false
+        },
+        {
+          "label": "إدارة رصيد الصنف",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "renew",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "etaPrep",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "kds",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "batches",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "batches",
+      "buttons": [
+        {
+          "label": "📥 استلام تشغيلة",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "فتح الأصناف",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "promos",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "syncHealth",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "syncHealth",
+      "buttons": [
+        {
+          "label": "🔄 إعادة فحص",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📦 اتساق المخزون (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔀 التعارضات (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "installments",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "installments",
+      "buttons": [
+        {
+          "label": "+ خطة تقسيط",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "كل المستحق (0)",
+          "disabled": false
+        },
+        {
+          "label": "⏰ متأخر (0)",
+          "disabled": false
+        },
+        {
+          "label": "📆 قادم (0)",
+          "disabled": false
+        },
+        {
+          "label": "📋 الخطط (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "commissions",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "commissions",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️",
+          "disabled": false
+        },
+        {
+          "label": "فتح الموظفين",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "loyalty",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "drivers",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "drivers",
+      "buttons": [
+        {
+          "label": "+ طيار",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "+ طيار جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "production",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "fixedAssets",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "fixedAssets",
+      "buttons": [
+        {
+          "label": "+ أصل جديد",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "+ أول أصل",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "costCenters",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "costCenters",
+      "buttons": [
+        {
+          "label": "+ مركز تكلفة",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "+ أول مركز",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "budget",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "budget",
+      "buttons": [
+        {
+          "label": "◀",
+          "disabled": false
+        },
+        {
+          "label": "▶",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "إيجار",
+          "disabled": false
+        },
+        {
+          "label": "رواتب",
+          "disabled": false
+        },
+        {
+          "label": "كهرباء ومياه",
+          "disabled": false
+        },
+        {
+          "label": "نقل وشحن",
+          "disabled": false
+        },
+        {
+          "label": "تسويق وإعلان",
+          "disabled": false
+        },
+        {
+          "label": "صيانة",
+          "disabled": false
+        },
+        {
+          "label": "مشتريات نثرية",
+          "disabled": false
+        },
+        {
+          "label": "أخرى",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "bankRecon",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "bankRecon",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "🏦 الخزينة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "patients",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "appointments",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "recall",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinic",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinicreports",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reminders",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "leaves",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "leaves",
+      "buttons": [
+        {
+          "label": "+ طلب إجازة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "supcompare",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "supcompare",
+      "buttons": [],
+      "inputs": 1
+    },
+    {
+      "view": "currency",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "currency",
+      "buttons": [
+        {
+          "label": "+ عملة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "permbuilder",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "permbuilder",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "↩️ افتراضي",
+          "disabled": false
+        },
+        {
+          "label": "↩️ افتراضي",
+          "disabled": false
+        },
+        {
+          "label": "↩️ افتراضي",
+          "disabled": false
+        },
+        {
+          "label": "↩️ افتراضي",
+          "disabled": false
+        },
+        {
+          "label": "↩️ افتراضي",
+          "disabled": false
+        }
+      ],
+      "inputs": 115
+    },
+    {
+      "view": "apptcal",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "queue",
+      "role": "admin",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "cyclecount",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cyclecount",
+      "buttons": [
+        {
+          "label": "✅ تطبيق",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "rfm",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "rfm",
+      "buttons": [
+        {
+          "label": "📢 حملة استعادة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "عملاء مميّزون",
+          "disabled": false
+        },
+        {
+          "label": "عملاء أوفياء",
+          "disabled": false
+        },
+        {
+          "label": "نشطون/جدد",
+          "disabled": false
+        },
+        {
+          "label": "معرّضون للفقد",
+          "disabled": false
+        },
+        {
+          "label": "متوقّفون",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "tasks",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "tasks",
+      "buttons": [
+        {
+          "label": "+ مهمة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "abc",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "abc",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "periodcompare",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "periodcompare",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "شهر مقابل شهر",
+          "disabled": false
+        },
+        {
+          "label": "سنة مقابل سنة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "labels",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "labels",
+      "buttons": [
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "satisfaction",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "satisfaction",
+      "buttons": [
+        {
+          "label": "+ تقييم",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "warranties",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "warranties",
+      "buttons": [
+        {
+          "label": "+ ضمان",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "cashcount",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cashcount",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "حفظ الجرد",
+          "disabled": false
+        }
+      ],
+      "inputs": 13
+    },
+    {
+      "view": "cashierperf",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cashierperf",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "هذا الشهر",
+          "disabled": false
+        },
+        {
+          "label": "كل الفترة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "accounting",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "accounting",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "بسيط\nمبيعات ومصروفات ونقدية",
+          "disabled": false
+        },
+        {
+          "label": "متوسط\n+ تكاليف وموازنة وضرائب",
+          "disabled": false
+        },
+        {
+          "label": "احترافي\n+ قيود وقوائم مالية وأصول",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "📘\nالقيود والقوائم المالية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📋\nالتقرير الضريبي\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🎯\nمراكز التكلفة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🏛️\nالأصول الثابتة والإهلاك\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nالموازنة التقديرية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💵\nالخزينة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🏦\nالتسوية البنكية\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧮\nجرد الكاش\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📆\nتقفيل اليوم\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧑‍💼\nأداء الكاشير\n‹",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "basket",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "basket",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reportshub",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "reportshub",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📈\nتقارير المبيعات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nمقارنة الفترات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧑‍💼\nأداء الكاشير\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📆\nتقفيل اليوم\n‹",
+          "disabled": false
+        },
+        {
+          "label": "👥\nشرائح العملاء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🧺\nسلة الشراء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "⭐\nرضا العملاء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🔤\nتحليل ABC\n‹",
+          "disabled": false
+        },
+        {
+          "label": "🔮\nالتوقّعات\n‹",
+          "disabled": false
+        },
+        {
+          "label": "⚖️\nمقارنة الموردين\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💡\nمؤشرات الأداء\n‹",
+          "disabled": false
+        },
+        {
+          "label": "💼\nمركز المحاسبة\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📋\nالتقرير الضريبي\n‹",
+          "disabled": false
+        },
+        {
+          "label": "📊\nالموازنة\n‹",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "academy",
+      "role": "admin",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "academy",
+      "buttons": [
+        {
+          "label": "+ مجموعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    }
+  ],
+  "pageErrors": []
+}

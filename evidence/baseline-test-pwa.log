@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:pwa
+> node tools/test-service-worker.js
+
+PASS isolated worker lifecycle, offline shell, network/cache recovery and no private-API interception; installed-device update still pending

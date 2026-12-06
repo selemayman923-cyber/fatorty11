@@ -1,0 +1,126 @@
+[
+  {
+    "file": "404.html",
+    "match": true,
+    "sha256": "fc8934ca8d836e2b54fd896be176476ffd9b2ab9b2961584a6d4731b544d3100"
+  },
+  {
+    "file": "assets/icon-192.png",
+    "match": true,
+    "sha256": "54f4e26167fd9f85c1d80d745fa35e3f732563be953f2b6468852ad3e2f03e13"
+  },
+  {
+    "file": "assets/icon-512.png",
+    "match": true,
+    "sha256": "64650ed2226160020f8e572c54c3a7a8d4ffb555f38d4ffd149e77d5c3629761"
+  },
+  {
+    "file": "assets/public.css",
+    "match": true,
+    "sha256": "798988a1a1f1fb1a605f1521568998aa1b393954a7d44514067c7a5ed7fdf780"
+  },
+  {
+    "file": "assets/public.js",
+    "match": true,
+    "sha256": "ccdc9a69722b249355ce9bd1d9c30fa965f5bcf80005df34acec82a77289e095"
+  },
+  {
+    "file": "assets/sns-narrow.png",
+    "match": true,
+    "sha256": "9baea27488e8a3f1eebb4f6eaa228b2254b558d906fb196d4a37909a15dfa48c"
+  },
+  {
+    "file": "assets/sns-share.png",
+    "match": true,
+    "sha256": "d615a1b87a12b2cf854e5c1fbe7f5ba27c598a27bddca82f8e20a58a8bdfddce"
+  },
+  {
+    "file": "assets/sns-wide.png",
+    "match": true,
+    "sha256": "fe06a1458ebf0e45cc0d7d38559b4615d48565189f0423083af674b57c0e53ff"
+  },
+  {
+    "file": "disclaimer.html",
+    "match": true,
+    "sha256": "978095ce53e35f414ccfa98eeadd36f733cbf39e7831b555855747dbed10a51d"
+  },
+  {
+    "file": "index.html",
+    "match": true,
+    "sha256": "45b4ad9076b562ebc865345787ee0a857a49eb983ff939513115382c5d8a6e3e"
+  },
+  {
+    "file": "landing.html",
+    "match": true,
+    "sha256": "547808d720c8d1a8956cf4476380a37c13d1a9be2375551c02765615a6fdd978"
+  },
+  {
+    "file": "manifest.json",
+    "match": true,
+    "sha256": "c621b29d7df491fc561aafc48ef561e404a49ede29405c72c9ed1463d5623aa2"
+  },
+  {
+    "file": "offline-license-public.json",
+    "match": true,
+    "sha256": "a8f81a9416150e456555cd7d53ebae38fb5b7f82585ff5595a29f553caec3ab5"
+  },
+  {
+    "file": "privacy.html",
+    "match": true,
+    "sha256": "c8c1b1fbec8ec57ca7d6ca63a0c6486cb03e52d2a6162538a2407fa4a2e8211d"
+  },
+  {
+    "file": "refund.html",
+    "match": true,
+    "sha256": "86b9da631f9842418fd8acedfda36b6054850595e4a212185ebf4c9e1cdb3af8"
+  },
+  {
+    "file": "robots.txt",
+    "match": true,
+    "sha256": "6ef2d52a17e09f9ff03cb7e7933e7377969b9143de179f4ba17b59f65de0ffae"
+  },
+  {
+    "file": "sitemap.xml",
+    "match": true,
+    "sha256": "b6741470bd64ffb3ad6a1d20555356f28fdf3b82820249008bb4efa08413443d"
+  },
+  {
+    "file": "sw.js",
+    "match": true,
+    "sha256": "732bd9214d224c0cc7e56fc03b41a66e8d2580d57016b256d83f59a02872f84a"
+  },
+  {
+    "file": "terms.html",
+    "match": true,
+    "sha256": "a21e8bfb9bb4fe779ceb67909ef1aa8a1922a7d377d4510f1ffeb3846b4fb9c5"
+  },
+  {
+    "file": "vendor/jsbarcode.min.js",
+    "match": true,
+    "sha256": "e11355f2e9f644d1486d5778d27f96d2bbac41a68e31c966596db3a0ba722b1d"
+  },
+  {
+    "file": "vendor/qrcode.min.js",
+    "match": true,
+    "sha256": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36"
+  },
+  {
+    "file": "vendor/supabase.min.js",
+    "match": true,
+    "sha256": "2697f51bb3efa5f10b5b0bca2a39b3772b1b8f810e6885e3bb8d69c3242d5e07"
+  },
+  {
+    "file": "vercel.json",
+    "status": "configuration not fetched as public content"
+  },
+  {
+    "file": "wholesale.js",
+    "match": true,
+    "sha256": "d1b6e4cf8f109cb49e11fde1ed49e096d426f14e3c5f0e5d3b644af4967fdbbd"
+  },
+  {
+    "file": "release.json",
+    "match": true,
+    "sha256": "b87dfe53e768adda105a0be8e7f309de28e6da7afaab2c13d677c5126d942fbb"
+  }
+]

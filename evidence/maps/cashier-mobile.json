@@ -1,0 +1,775 @@
+{
+  "inventory": [
+    {
+      "view": "wholesale",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "admin",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "dashboard",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "pos",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "pos",
+      "buttons": [
+        {
+          "label": "⏸️ فواتير مفتوحة (0)",
+          "disabled": false
+        },
+        {
+          "label": "استعلام المخزون",
+          "disabled": false
+        },
+        {
+          "label": "حجوزات المخزون",
+          "disabled": false
+        },
+        {
+          "label": "فواتيري اليوم",
+          "disabled": false
+        },
+        {
+          "label": "وردية الكاشير",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيل اليوم",
+          "disabled": false
+        },
+        {
+          "label": "اختار أنسب توب",
+          "disabled": false
+        },
+        {
+          "label": "بواقي الإسفنج",
+          "disabled": false
+        },
+        {
+          "label": "⚙️ شكل الكاشير",
+          "disabled": false
+        },
+        {
+          "label": "▼ ملخص سريع",
+          "disabled": false
+        },
+        {
+          "label": "TEST-71\nقماش اختبار\n40.00 ج.م\nالمتاح في المخزن 5.00 قطعة",
+          "disabled": false
+        },
+        {
+          "label": "⏱️ فتح شيفت جديد",
+          "disabled": false
+        },
+        {
+          "label": "تفريغ",
+          "disabled": false
+        },
+        {
+          "label": "+ جديد",
+          "disabled": false
+        },
+        {
+          "label": "🏪 قطاعي",
+          "disabled": false
+        },
+        {
+          "label": "💻 أونلاين (نص جملة)",
+          "disabled": false
+        },
+        {
+          "label": "📦 جملة (كميات)",
+          "disabled": false
+        },
+        {
+          "label": "🏪 بالمحل",
+          "disabled": false
+        },
+        {
+          "label": "🛍️ استلام",
+          "disabled": false
+        },
+        {
+          "label": "🚚 توصيل",
+          "disabled": false
+        },
+        {
+          "label": "مراجعة الفاتورة · 0.00 ج.م",
+          "disabled": false
+        }
+      ],
+      "inputs": 5
+    },
+    {
+      "view": "products",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "sales",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "purchases",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "returns",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "quotes",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "members",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "customers",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "suppliers",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "treasury",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "expenses",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "reports",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "shifts",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shifts",
+      "buttons": [
+        {
+          "label": "🧾 تقفيل جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "settings",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "settings",
+      "buttons": [
+        {
+          "label": "🔒 قفل الشاشة",
+          "disabled": false
+        },
+        {
+          "label": "🔑 الدخول كمدير (يحتاج كلمة السر)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "employees",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "targets",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "purchaseOrders",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "insights",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "audit",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cutJobs",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cutJobs",
+      "buttons": [
+        {
+          "label": "نقطة البيع",
+          "disabled": false
+        },
+        {
+          "label": "متأخرة\n0",
+          "disabled": false
+        },
+        {
+          "label": "مواعيد النهارده\n0",
+          "disabled": false
+        },
+        {
+          "label": "جاهز للتسليم\n0",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "services",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "waste",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "dailystock",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "attendance",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "advances",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "subdelivery",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reservations",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "promoters",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "shiftSessions",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "recipes",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "stocktake",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "schedule",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "forecast",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "catalog",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "datasafety",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "ledger",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "taxReport",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "trash",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "zreport",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "invIntel",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "giftCards",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "floorPlan",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "devDocs",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "devDocs",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "reprintLog",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "healthCheck",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "aging",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "branchStock",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "renew",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "etaPrep",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "kds",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "batches",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "promos",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "syncHealth",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "installments",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "commissions",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "loyalty",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "drivers",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "production",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "fixedAssets",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "costCenters",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "budget",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "bankRecon",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "patients",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "appointments",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "recall",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinic",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinicreports",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reminders",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "leaves",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "supcompare",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "currency",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "currency",
+      "buttons": [
+        {
+          "label": "+ عملة",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "permbuilder",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "apptcal",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "queue",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "cyclecount",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "rfm",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "tasks",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "abc",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "periodcompare",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "labels",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "satisfaction",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "warranties",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cashcount",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cashierperf",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "accounting",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "basket",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "reportshub",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "academy",
+      "role": "cashier",
+      "device": "mobile",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,795 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+Running 131 tests using 4 workers
+
+(node:47) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1/131] tests/navigation.spec.js:39:1 › desktop navigation opens a section once and filters unavailable accounting shortcuts
+(node:46) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:49) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:45) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[2/131] tests/industry.spec.js:122:1 › mobile Arabic owner: navigate sectors, search, return, select and persist an existing activity
+[3/131] tests/admin-r30.spec.js:71:1 › platform admin sees current owner email, missing email and independently refreshes after an endpoint error
+[4/131] tests/auth-release.spec.js:41:1 › account creation keeps the confirmation visible and the reset uses the current origin
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:26] "GET /wholesale.js HTTP/1.1" 200 -
+
+[5/131] tests/admin-r30.spec.js:89:1 › billing reviewers retain controls without email, and ordinary accounts receive neither
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /wholesale.js HTTP/1.1" 200 -
+
+[6/131] tests/auth-release.spec.js:70:1 › password recovery opens before the device mode and explains an expired link
+[7/131] tests/navigation.spec.js:69:1 › mobile cashier can find sections and items, open and dismiss sign-out
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /wholesale.js HTTP/1.1" 200 -
+
+[8/131] tests/admin-r30.spec.js:102:1 › suspend and cancel target the right shop and require confirmation
+[9/131] tests/release-r71.spec.js:18:31 › invoice statuses and financial summaries agree at 390px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:27] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[10/131] tests/industry.spec.js:184:1 › desktop English owner: all fields are unique and searchable, new fields use existing presets
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /wholesale.js HTTP/1.1" 200 -
+
+[11/131] tests/release-r71.spec.js:18:31 › invoice statuses and financial summaries agree at 1366px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:28] "GET /wholesale.js HTTP/1.1" 200 -
+
+[12/131] tests/admin-r30.spec.js:124:1 › add, edit and delete affiliate support real labels including quotes and check the commission range
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /wholesale.js HTTP/1.1" 200 -
+
+[13/131] tests/navigation.spec.js:114:1 › inventory toolbar imports product rows into stock and keeps row actions usable
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /wholesale.js HTTP/1.1" 200 -
+
+[14/131] tests/industry.spec.js:210:1 › first setup is mandatory and does not seed products or invoices
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:29] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[15/131] tests/industry.spec.js:221:1 › previously configured shop keeps its activity, products and invoices
+[16/131] tests/release-r71.spec.js:35:1 › warehouse 5+5 transfer 2 is 3+7, keeps value, and repeated confirmation has one transfer
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /wholesale.js HTTP/1.1" 200 -
+
+[17/131] tests/industry.spec.js:235:3 › invited cashier cannot open owner industry setup
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /wholesale.js HTTP/1.1" 200 -
+
+[18/131] tests/release-r71.spec.js:43:1 › cancellation rechecks authorization after confirmation and preserves all balances
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /wholesale.js HTTP/1.1" 200 -
+
+[19/131] tests/industry.spec.js:235:3 › invited manager cannot open owner industry setup
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:30] "GET /wholesale.js HTTP/1.1" 200 -
+
+[20/131] tests/release-r71.spec.js:52:1 › void reason renders untrusted markup as text without script execution
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /wholesale.js HTTP/1.1" 200 -
+
+[21/131] tests/admin-r30.spec.js:155:1 › incorrect amount gets a clear message and reject sends one decision
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /wholesale.js HTTP/1.1" 200 -
+
+[22/131] tests/navigation.spec.js:180:1 › invoice rows open the correct invoice and actions with confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /wholesale.js HTTP/1.1" 200 -
+
+[23/131] tests/industry.spec.js:246:1 › paid trial, owner settings, sale, return and shift close round trip through local PostgreSQL
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[24/131] tests/release-r71.spec.js:57:1 › new passwords require eight characters while existing sign-in is unchanged
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /wholesale.js HTTP/1.1" 200 -
+
+[25/131] tests/release-r71.spec.js:63:1 › public English plan links retain language and show monthly and period prices
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /landing.html?lang=en HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /assets/icon-192.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /assets/sns-share.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /assets/public.css HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:31] "GET /assets/public.js HTTP/1.1" 200 -
+
+[26/131] tests/admin-r30.spec.js:173:1 › admin previews subtracting arbitrary days and saves the previewed change with a reason
+[27/131] tests/release-r71.spec.js:69:1 › update button cannot reload over a sale cart, an open form or an active sync
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /wholesale.js HTTP/1.1" 200 -
+
+[28/131] tests/release-r71.spec.js:77:98 › screen inventory manager 390px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:32] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[29/131] tests/release-r72.spec.js:3:1 › cancelling an advance account picker leaves no debt or cash movement
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[30/131] tests/release-r71.spec.js:77:98 › screen inventory manager 1366px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[31/131] tests/release-r72.spec.js:9:1 › cancelling repayment account selection keeps the advance outstanding
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[32/131] tests/release-r71.spec.js:77:98 › screen inventory cashier 390px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[33/131] tests/release-r72.spec.js:15:1 › English advance cash payment posts employee receivable instead of owner equity
+[34/131] tests/navigation.spec.js:219:1 › customers can be searched, filtered and opened from the action menu
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[35/131] tests/release-r71.spec.js:77:98 › screen inventory cashier 1366px
+[36/131] tests/release-r72.spec.js:21:1 › quick advance selects the bank in the same form and repeated submit records once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:34] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[37/131] tests/release-r71.spec.js:77:98 › screen inventory stockkeeper 390px
+[38/131] tests/release-r72.spec.js:28:1 › role or employee balance changing during account selection prevents stale writes
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[39/131] tests/release-r71.spec.js:77:98 › screen inventory stockkeeper 1366px
+[40/131] tests/navigation.spec.js:248:1 › treasury filters by account and shows the new balances after a transfer
+[41/131] tests/release-r72.spec.js:34:1 › accountant missing server migration cannot create a local financial movement
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[42/131] tests/release-r73.spec.js:10:1 › purchase receives five pieces as 3 and 2, then transfers one without changing value or supplier debt
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[43/131] tests/release-r72.spec.js:41:1 › a monthly rent on the 31st posts once at February end and keeps its calendar anchor
+[44/131] tests/release-r71.spec.js:77:98 › screen inventory accountant 390px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[45/131] tests/release-r73.spec.js:18:1 › incomplete and excess allocation cannot save a financial document
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[46/131] tests/release-r72.spec.js:48:1 › cheque notice appears five days before due, tracking updates do not post money
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /index.html HTTP/1.1" 200 -
+
+[47/131] tests/release-r71.spec.js:77:98 › screen inventory accountant 1366px
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[48/131] tests/navigation.spec.js:276:1 › mobile settings switch panels, clear search and localize tab labels
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /wholesale.js HTTP/1.1" 200 -
+
+[49/131] tests/release-r73.spec.js:24:1 › reset allocation visibly restores receipt to selected invoice warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /wholesale.js HTTP/1.1" 200 -
+
+[50/131] tests/release-r72.spec.js:56:1 › manual advances do not auto-fill salary deductions and automatic deductions cannot exceed the remaining debt
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /wholesale.js HTTP/1.1" 200 -
+
+[51/131] tests/release-r71.spec.js:93:1 › offline verification accepts a test signature and rejects forgery, another device and expired payloads
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /wholesale.js HTTP/1.1" 200 -
+
+[52/131] tests/release-r72.spec.js:64:1 › due-expense review shows its account and cycle, then posts the displayed expense once
+[53/131] tests/navigation.spec.js:301:1 › dashboard invoice total follows the selected branch and each recent invoice opens
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[54/131] tests/release-r71.spec.js:108:1 › salary month validation and bank payout reconcile the advance and prevent a repeated salary
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[55/131] tests/release-r73.spec.js:29:1 › quantity edits invalidate the previous distribution instead of silently changing stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[56/131] tests/release-r71.spec.js:122:1 › tip payout reduces the liability once and rejects a payout larger than the remaining tips
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[57/131] tests/navigation.spec.js:322:1 › mobile product cards are keyboard accessible and invoice review does not post a sale
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[58/131] tests/release-r72.spec.js:74:1 › advance instalment preview preserves cents and shows the smaller final instalment
+[59/131] tests/release-r73.spec.js:34:1 › purchase unit factor is explicit and distribution uses base stock units
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /wholesale.js HTTP/1.1" 200 -
+
+[60/131] tests/release-r74.spec.js:2:1 › owner opens warehouse management globally and adds an empty warehouse without changing item stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /wholesale.js HTTP/1.1" 200 -
+
+[61/131] tests/release-r72.spec.js:80:1 › audit history retains the first event after exceeding twenty thousand records
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /index.html HTTP/1.1" 200 -
+
+[62/131] tests/navigation.spec.js:339:1 › POS only adds an unambiguous exact code and lets the cashier choose partial matches
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /index.html HTTP/1.1" 200 -
+
+[63/131] tests/release-r73.spec.js:39:1 › a 400-day-old purchase permits price correction in an open period and preserves its original warehouse receipt
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:39] "GET /wholesale.js HTTP/1.1" 200 -
+
+[64/131] tests/smoke.spec.js:8:1 › index.html boots to either the landing page or the sign-in screen, no JS errors
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[65/131] tests/release-r74.spec.js:7:1 › duplicate warehouse names and repeated submit do not create duplicate warehouses
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /vendor/supabase.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[66/131] tests/release-r73.spec.js:47:1 › cashier cannot create or edit purchases and cannot use the owner transfer shortcut
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /sw.js HTTP/1.1" 200 -
+
+[67/131] tests/navigation.spec.js:377:1 › a legacy partial return reduces the remaining quantity and refunds once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET / HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/public.css HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/public.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/icon-192.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/icon-512.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/sns-share.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/sns-wide.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /assets/sns-narrow.png HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /offline-license-public.json HTTP/1.1" 200 -
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /manifest.json HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /vendor/jsbarcode.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /vendor/supabase.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[68/131] tests/upholstery-r29.spec.js:28:1 › existing accessories can be moved once while keeping quantities, parties and accounting history
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[69/131] tests/release-r74.spec.js:11:1 › item summaries show every warehouse and total across products, purchase and POS
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:40] "GET /wholesale.js HTTP/1.1" 200 -
+
+[70/131] tests/release-r73.spec.js:51:1 › mobile purchase allocation remains visible with warehouse names and reset action
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /wholesale.js HTTP/1.1" 200 -
+
+[71/131] tests/release-r74.spec.js:17:1 › cashier cannot open warehouse creation or save warehouse settings
+[72/131] tests/navigation.spec.js:411:1 › an old purchase return is allocated once across duplicate lines and rechecked before save
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /wholesale.js HTTP/1.1" 200 -
+
+[73/131] tests/release-r73.spec.js:56:1 › same-day owner correction changes quantities and warehouse allocation with one active payable
+[74/131] tests/upholstery-r29.spec.js:60:1 › mobile saves five color cartons with distinct inventory, then transfers and sells boxes by carton
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:41] "GET /wholesale.js HTTP/1.1" 200 -
+
+[75/131] tests/release-r74.spec.js:20:1 › warehouse with stock or purchase allocation history cannot be deleted
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[76/131] tests/navigation.spec.js:438:1 › a long POS invoice scrolls on mobile and keeps both print buttons reachable
+[77/131] tests/release-r73.spec.js:62:1 › duplicate product lines allocate and cost once per receipt without dropping either warehouse
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /index.html HTTP/1.1" 200 -
+
+[78/131] tests/release-r74.spec.js:24:1 › mobile owner reaches management and stock lookup without horizontal overflow
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:42] "GET /wholesale.js HTTP/1.1" 200 -
+
+[79/131] tests/release-r73.spec.js:66:1 › stock movement after receiving routes owner correction to review without mutating accounts
+[80/131] tests/warehouse-r33.spec.js:37:1 › mobile cashier requests an item from the other warehouse and keeps the sale cart
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[81/131] tests/warehouse-r33.spec.js:59:1 › owner report nets recorded discounts and returns and opens their documents
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /index.html HTTP/1.1" 200 -
+
+[82/131] tests/navigation.spec.js:492:1 › cash checkout can be retried immediately after correcting the payment
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:43] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[83/131] tests/navigation.spec.js:522:1 › supplier CSV discloses excluded opening balances before importing details
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /wholesale.js HTTP/1.1" 200 -
+
+[84/131] tests/warehouse-r33.spec.js:77:1 › migration starts with the existing non-writing stock and balance preview tools
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:44] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:45] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[85/131] tests/navigation.spec.js:543:1 › the open invoice preview follows cloud acknowledgement and offers conflict review
+[86/131] tests/upholstery-r29.spec.js:126:1 › legacy foam can be enabled from POS and the sales invoice posts dimensions, discount and piece cost
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:45] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:45] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:45] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:45] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:46] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[87/131] tests/navigation.spec.js:581:1 › stock staff can still open inventory but not the finance reports inherited from settings
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:46] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:46] "GET /wholesale.js HTTP/1.1" 200 -
+
+[88/131] tests/navigation.spec.js:600:1 › a cashier shift follows its drawer movements and requires an actual count
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:46] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:46] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:47] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[89/131] tests/upholstery-r29.spec.js:158:1 › existing carton stock splits into colors without increasing quantity, inventory value or the journal
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:47] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:47] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:47] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[90/131] tests/navigation.spec.js:651:1 › 58mm receipt renders its QR, and a blocked popup leaves the invoice untouched
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:48] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:48] "GET /wholesale.js HTTP/1.1" 200 -
+
+[91/131] tests/upholstery-r29.spec.js:189:1 › foam scale pricing records the actual weight while deducting whole pieces
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:48] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:48] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:48] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:49] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[92/131] tests/navigation.spec.js:689:1 › day closing reconciles cash movements independently of the sale method
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:49] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:49] "GET /wholesale.js HTTP/1.1" 200 -
+
+[93/131] tests/upholstery-r29.spec.js:225:1 › fixed piece and fabric discount previews use the sale unit and reject fractional pieces
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:49] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:49] "GET /wholesale.js HTTP/1.1" 200 -
+
+[94/131] tests/navigation.spec.js:707:1 › four customer categories and an optional fifth survive saving and keep price levels
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:50] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:50] "GET /wholesale.js HTTP/1.1" 200 -
+
+[95/131] tests/upholstery-r29.spec.js:250:1 › fabric sells in centimetres, equal cuts and the full branch roll with stock checks
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:50] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:50] "GET /wholesale.js HTTP/1.1" 200 -
+
+[96/131] tests/navigation.spec.js:730:1 › a cashier can find an item and the owner can search and open large invoice histories on mobile
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:51] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:51] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:51] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+tests/navigation.spec.js:730:1 › a cashier can find an item and the owner can search and open large invoice histories on mobile
+SNS timing ms on synthetic data {"searchMs":41,"openMs":3.7999999999883585,"posMs":10.600000000034925}
+
+[97/131] tests/navigation.spec.js:781:1 › branch transfer preserves total stock and is blocked in a locked period
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[98/131] tests/upholstery-r29.spec.js:284:1 › foam geometric sales use actual piece volume for pricing and count for stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /wholesale.js HTTP/1.1" 200 -
+
+[99/131] tests/navigation.spec.js:803:1 › cloud restore leaves an existing cash-only shop intact
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:52] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[100/131] tests/navigation.spec.js:817:1 › supplier search and both statements expose the balance direction and next action
+[101/131] tests/upholstery-r29.spec.js:318:1 › pillows can sell at a configured fixed piece rate without dimensions
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[102/131] tests/upholstery-r29.spec.js:335:1 › cut increments warn at the counter and a returned cut stays separate from the roll
+[103/131] tests/navigation.spec.js:846:1 › manual invoice rejects duplicate quantities against the active branch and saves the valid sale once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:53] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[104/131] tests/navigation.spec.js:872:1 › mobile renewal can open above the subscription lock and an unsent draft creates no payment
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[105/131] tests/upholstery-r29.spec.js:369:1 › fabric finder requires one continuous roll and prefills the selected cuts
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:54] "GET /wholesale.js HTTP/1.1" 200 -
+
+[106/131] tests/upholstery-r29.spec.js:397:1 › a saved measurement reuses dimensions and calculates at the current product price
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:55] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:55] "GET /wholesale.js HTTP/1.1" 200 -
+
+[107/131] tests/upholstery-r29.spec.js:416:1 › foam board preview separates straight-cut kerf and remainders without changing stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:56] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:56] "GET /wholesale.js HTTP/1.1" 200 -
+
+[108/131] tests/upholstery-r29.spec.js:451:1 › offcut label uses the same scannable fallback code and shows storage and dimensions
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:57] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:57] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /vendor/jsbarcode.min.js HTTP/1.1" 200 -
+
+[109/131] tests/upholstery-r29.spec.js:468:1 › board formats follow the selected raw foam and restore dimensions without posting stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /wholesale.js HTTP/1.1" 200 -
+
+[110/131] tests/navigation.spec.js:925:1 › a purchase order receives partial quantities only at its originating branch
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /wholesale.js HTTP/1.1" 200 -
+
+[111/131] tests/navigation.spec.js:964:1 › billing reviewer records a verified transfer and the shop owner can read its confirmation
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:58] "GET /wholesale.js HTTP/1.1" 200 -
+
+[112/131] tests/upholstery-r29.spec.js:497:1 › cut queue filters overdue and ready work and copies a customer message without sending
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:59] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:55:59] "GET /wholesale.js HTTP/1.1" 200 -
+
+[113/131] tests/navigation.spec.js:1007:1 › warehouse rent and cheque reminders follow dates without posting cash or ledgers
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:00] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:00] "GET /wholesale.js HTTP/1.1" 200 -
+
+[114/131] tests/upholstery-r29.spec.js:527:1 › POS finds usable offcuts without changing the cart and deducts the selected pieces and no raw foam
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:00] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:00] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:01] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[115/131] tests/upholstery-r29.spec.js:584:1 › recutting transfers one piece cost to finished stock and offcut and posts waste once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:01] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:01] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[116/131] tests/upholstery-r29.spec.js:638:1 › fabric shortage distinguishes split roll length from low warehouse stock
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /wholesale.js HTTP/1.1" 200 -
+
+[117/131] tests/navigation.spec.js:1061:1 › cutting jobs copy dimensions from an invoice and track delivery without financial side effects
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:03] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[118/131] tests/upholstery-r29.spec.js:656:1 › supplier invoice creates a sized foam item inline and receipts post stock exactly once
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:04] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:04] "GET /wholesale.js HTTP/1.1" 200 -
+
+[119/131] tests/navigation.spec.js:1125:1 › upholstery shows one filter per category and opens the cashier carton and box picker
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:04] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:04] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:05] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[120/131] tests/upholstery-r29.spec.js:701:1 › carton variant picker keeps custom price final and modal controls stacked
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:05] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:05] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:06] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[121/131] tests/upholstery-r29.spec.js:731:1 › supplier free-text line remains non-stock and unresolved lookup is blocked
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:06] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:06] "GET /wholesale.js HTTP/1.1" 200 -
+
+[122/131] tests/upholstery-r29.spec.js:751:1 › bulk foam retains a single per-volume price and purchase comparison leaves the draft open
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:07] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:07] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:08] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[123/131] tests/upholstery-r29.spec.js:782:1 › legacy cloth recorded in metres sells a fraction and preserves the stock unit
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:08] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:08] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:09] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[124/131] tests/upholstery-r29.spec.js:802:1 › piece quantities are not silently rounded and a fixed discount stays fixed when the cart quantity changes
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:09] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:09] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:10] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[125/131] tests/upholstery-r29.spec.js:828:1 › catalog review identifies setup gaps and copies name dimensions only on explicit request
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:10] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:10] "GET /wholesale.js HTTP/1.1" 200 -
+
+[126/131] tests/upholstery-r29.spec.js:851:1 › on mobile a matching alternative preserves the cut unit and discount
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:11] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:11] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:11] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[127/131] tests/upholstery-r29.spec.js:879:1 › a regular centimetre sale returns as its own cut with the discounted refund
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:11] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:11] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:12] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[128/131] tests/upholstery-r29.spec.js:902:1 › equal cuts can be picked from two rolls while keeping each cut continuous
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:12] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:12] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[129/131] tests/upholstery-r29.spec.js:923:1 › editing a quoted fabric measurement keeps the agreed rate and item discount
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /vendor/qrcode.min.js HTTP/1.1" 200 -
+
+[130/131] tests/upholstery-r29.spec.js:940:1 › mixed sale return labels each field with its item and stock unit on mobile
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:14] "GET /wholesale.js HTTP/1.1" 200 -
+
+[131/131] tests/upholstery-r29.spec.js:964:1 › opening CSV keeps barcode and notes and guards repeat imports and code collisions
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:15] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 07:56:15] "GET /wholesale.js HTTP/1.1" 200 -
+
+  131 passed (51.2s)

@@ -1,0 +1,7 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:warehouses
+> node tools/test-warehouse-acceptance.js
+
+PASS separate PostgreSQL data-directory restore: v2_records, sns_warehouse_requests, sns_warehouse_shipments, sns_shipment_operations
+PASS transit 5+5 -> 3+5+2 in transit -> 3+7; value 200; duplicate ship/receive accepted once; excess receive, in-flight cancellation and forbidden roles rejected; 3 transfers and 6 balanced movements

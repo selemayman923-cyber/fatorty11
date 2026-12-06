@@ -1,0 +1,7 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:purchase-warehouses
+> node tools/test-purchase-warehouses.js
+
+PASS separate PostgreSQL data-directory restore: v2_records, v2_settings
+PASS PostgreSQL: purchase 5 split 3/2; stock/payable 500; correction after 400 days 600 without new receipt; second session reload preserved balances; transfer 1 gives 2/3, total 5, value/payable 600; one transfer; trial balance balanced; new empty warehouse persisted once without stock change; separate database restore matched.

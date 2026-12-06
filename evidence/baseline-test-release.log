@@ -1,0 +1,9 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:release
+> node tools/test-release-r71.js
+
+PASS SQL installs twice; owner purchase allowed; stockkeeper/accountant free purchase denied; other shop reads zero rows; direct update and anonymous balance permission denied
+PASS canonical finance core matches the embedded runtime
+{"release":"2026.12.06-r74","sourceCommit":"dc06c9b94f50a63dca606b9564e8a23cb4865949","source":"User-supplied archive; local r74 changes, not a new Git commit","parentRelease":"r73","parentArchiveSha256":"3c445b45eaf06643e2be5ae6515cee604436adbd327d16114ccde18b634f141e","files":24}
+PASS authoritative runtime copies, all SHA256 hashes, r74 identifier, headers and private-key pattern scan

@@ -1,0 +1,64 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+Running 11 tests using 1 worker
+
+(node:34) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1/11] tests/acceptance-map-r75.spec.js:3:117 › manager desktop screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:31] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:31] "GET /wholesale.js HTTP/1.1" 200 -
+
+[2/11] tests/acceptance-map-r75.spec.js:3:117 › manager mobile screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:32] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:32] "GET /wholesale.js HTTP/1.1" 200 -
+
+[3/11] tests/acceptance-map-r75.spec.js:3:117 › cashier desktop screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:33] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[4/11] tests/acceptance-map-r75.spec.js:3:117 › cashier mobile screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:33] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:33] "GET /wholesale.js HTTP/1.1" 200 -
+
+[5/11] tests/acceptance-map-r75.spec.js:3:117 › stockkeeper desktop screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[6/11] tests/acceptance-map-r75.spec.js:3:117 › stockkeeper mobile screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:34] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:34] "GET /wholesale.js HTTP/1.1" 200 -
+
+[7/11] tests/acceptance-map-r75.spec.js:3:117 › accountant desktop screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[8/11] tests/acceptance-map-r75.spec.js:3:117 › accountant mobile screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:35] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:35] "GET /wholesale.js HTTP/1.1" 200 -
+
+[9/11] tests/acceptance-map-r75.spec.js:3:117 › admin desktop screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:36] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:36] "GET /wholesale.js HTTP/1.1" 200 -
+
+[10/11] tests/acceptance-map-r75.spec.js:3:117 › admin mobile screen and button inventory
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:37] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:37] "GET /wholesale.js HTTP/1.1" 200 -
+
+[11/11] tests/acceptance-map-r75.spec.js:18:1 › real browser measures catalog and invoice tasks on synthetic scale
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:38] "GET /index.html HTTP/1.1" 200 -
+
+[WebServer] 127.0.0.1 - - [06/Dec/2026 08:11:38] "GET /wholesale.js HTTP/1.1" 200 -
+
+  11 passed (9.2s)

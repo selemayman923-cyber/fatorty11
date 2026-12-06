@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test:core
+> node tools/test-finance-core.js
+
+PASS 5883 amount round trips, Arabic input, malformed and non-finite amounts, payroll months, calendar recurrence, leap years and missed-cycle policy

@@ -1,0 +1,52 @@
+
+▶ الإقلاع نضيف
+  ✅ اشتغل من غير أخطاء
+
+▶ الدوال/الشاشات موجودة
+  ✅ fatLeavesAll()
+  ✅ fatLeaveSave()
+  ✅ fatLeaveStatus()
+  ✅ fatSupplierStats()
+  ✅ fatProductSupplierPrices()
+  ✅ fatCurrencies()
+  ✅ fatConvert()
+  ✅ fatRateOf()
+  ✅ fatRoleOverrides()
+  ✅ fatPermToggle()
+  ✅ views.leaves
+  ✅ views.supcompare
+  ✅ views.currency
+  ✅ views.permbuilder
+
+▶ الإجازات (v10.17)
+  ✅ fatLeavesAll بيجمّع الطلبات
+  ✅ fatLeaveStatus بيغيّر الحالة لمقبولة
+  ✅ views.leaves بترسم
+
+▶ مقارنة الموردين (v10.18)
+  ✅ fatSupplierStats بيحسب لكل مورد
+  ✅ مورد أ عنده أمرين
+  ✅ مقارنة أسعار الصنف بترتّب الأرخص أول
+  ✅ views.supcompare بترسم
+
+▶ تعدد العملات (v10.19)
+  ✅ fatRateOf للأساسية = 1
+  ✅ fatConvert: 100 USD = 5000 أساسي
+  ✅ fatConvert: 5000 أساسي = 100 USD
+  ✅ fatConvert بين عملتين (100 USD → EUR)
+  ✅ views.currency بترسم
+  ✅ الفواتير مااتغيّرتش (money لسه بالأساسي)
+
+▶ بناء الصلاحيات (v10.20)
+  ✅ views.permbuilder بترسم
+  ✅ override بيمنع الكاشير من sales
+  ✅ لكن settings دايمًا متاحة
+  ✅ pos مسموح للكاشير في الـoverride
+  ✅ بعد الـReset الكاشير يرجع طبيعي
+  ✅ المدير مايتأثرش بالـoverrides
+
+▶ بنية الملف سليمة
+  ✅ عدد بلوكات السكربت = ٢
+
+──────────────────────────────────────────────────
+النتيجة: 35 نجحت · 0 فشلت

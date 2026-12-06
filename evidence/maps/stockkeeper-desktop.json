@@ -1,0 +1,1045 @@
+{
+  "inventory": [
+    {
+      "view": "wholesale",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "admin",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "dashboard",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dashboard",
+      "buttons": [
+        {
+          "label": "🏢 مقارنة الفروع",
+          "disabled": false
+        },
+        {
+          "label": "📊 لوحة المالك",
+          "disabled": false
+        },
+        {
+          "label": "الأصناف والمخزون",
+          "disabled": false
+        },
+        {
+          "label": "🧾 تقفيلة اليوم",
+          "disabled": false
+        },
+        {
+          "label": "أضف توب قماش\nالكود واللون والطول بالمتر",
+          "disabled": false
+        },
+        {
+          "label": "أضف صنف إسفنج\nالرصيد بالمتر المكعب والبيع بالمقاس أو الوزن",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "pos",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "products",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "products",
+      "buttons": [
+        {
+          "label": "🧠 ذكاء المخزون",
+          "disabled": false
+        },
+        {
+          "label": "رصيد المخازن",
+          "disabled": false
+        },
+        {
+          "label": "كراتين الألوان",
+          "disabled": false
+        },
+        {
+          "label": "🗂️ التصنيفات",
+          "disabled": false
+        },
+        {
+          "label": "🎁 تجميعات",
+          "disabled": false
+        },
+        {
+          "label": "استيراد الأصناف",
+          "disabled": false
+        },
+        {
+          "label": "تصدير Excel",
+          "disabled": false
+        },
+        {
+          "label": "جرد المخزون",
+          "disabled": false
+        },
+        {
+          "label": "+ صنف جديد",
+          "disabled": false
+        },
+        {
+          "label": "القائمة",
+          "disabled": false
+        },
+        {
+          "label": "الربحية",
+          "disabled": false
+        },
+        {
+          "label": "المخزون المنخفض",
+          "disabled": false
+        },
+        {
+          "label": "حركة المخزون",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        },
+        {
+          "label": "أقمشة",
+          "disabled": false
+        },
+        {
+          "label": "إسفنج",
+          "disabled": false
+        },
+        {
+          "label": "إكسسوارات",
+          "disabled": false
+        },
+        {
+          "label": "فيبر",
+          "disabled": false
+        },
+        {
+          "label": "مخدات",
+          "disabled": false
+        },
+        {
+          "label": "مراتب",
+          "disabled": false
+        },
+        {
+          "label": "مستلزمات تنجيد",
+          "disabled": false
+        },
+        {
+          "label": "رصيد المخازن",
+          "disabled": false
+        },
+        {
+          "label": "تعديل",
+          "disabled": false
+        },
+        {
+          "label": "المزيد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "sales",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "purchases",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "purchases",
+      "buttons": [
+        {
+          "label": "مسح البحث والتصفية",
+          "disabled": false
+        }
+      ],
+      "inputs": 4
+    },
+    {
+      "view": "returns",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "returns",
+      "buttons": [],
+      "inputs": 0
+    },
+    {
+      "view": "quotes",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "members",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "customers",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "suppliers",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "suppliers",
+      "buttons": [
+        {
+          "label": "⏳ أعمار الديون",
+          "disabled": false
+        },
+        {
+          "label": "🧹 دمج المكرر",
+          "disabled": false
+        },
+        {
+          "label": "+ مورد",
+          "disabled": false
+        },
+        {
+          "label": "📥 استيراد الموردين CSV",
+          "disabled": false
+        },
+        {
+          "label": "مطابقة الأرصدة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "treasury",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "expenses",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "reports",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "shifts",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "shifts",
+      "buttons": [
+        {
+          "label": "🧾 تقفيل جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "settings",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "settings",
+      "buttons": [
+        {
+          "label": "🔒 قفل الشاشة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "🔑 الدخول كمدير (يحتاج كلمة السر)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "employees",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "targets",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "purchaseOrders",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "purchaseOrders",
+      "buttons": [
+        {
+          "label": "🤖 اقتراح تلقائي",
+          "disabled": false
+        },
+        {
+          "label": "+ أمر شراء جديد",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "insights",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "audit",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cutJobs",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "services",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "waste",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "waste",
+      "buttons": [
+        {
+          "label": "+ تسجيل هالك",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "dailystock",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "dailystock",
+      "buttons": [
+        {
+          "label": "🔄 تحويل بين الفروع",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 2
+    },
+    {
+      "view": "attendance",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "advances",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "subdelivery",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reservations",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "promoters",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "shiftSessions",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "recipes",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "stocktake",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "stocktake",
+      "buttons": [
+        {
+          "label": "✅ اعتماد التسويات",
+          "disabled": false
+        },
+        {
+          "label": "🔄 إعادة ضبط",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "schedule",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "forecast",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "catalog",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "datasafety",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "ledger",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "taxReport",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "trash",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "zreport",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "zreport",
+      "buttons": [
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "invIntel",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "invIntel",
+      "buttons": [
+        {
+          "label": "🖸️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "💤 مخزون راكد",
+          "disabled": false
+        },
+        {
+          "label": "🔔 إعادة الطلب",
+          "disabled": false
+        },
+        {
+          "label": "📋 فروقات الجرد",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "giftCards",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "floorPlan",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "devDocs",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "devDocs",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "reprintLog",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "healthCheck",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "aging",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "branchStock",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "branchStock",
+      "buttons": [
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📍 التوزيع",
+          "disabled": false
+        },
+        {
+          "label": "🔄 سجل التحويلات",
+          "disabled": false
+        },
+        {
+          "label": "الكل (1)",
+          "disabled": false
+        },
+        {
+          "label": "⚠️ رصيد سالب (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔧 فيه فرق (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "renew",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "etaPrep",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "kds",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "batches",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "batches",
+      "buttons": [
+        {
+          "label": "📥 استلام تشغيلة",
+          "disabled": false
+        },
+        {
+          "label": "📊 CSV",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "فتح الأصناف",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "promos",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "syncHealth",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "syncHealth",
+      "buttons": [
+        {
+          "label": "🔄 إعادة فحص",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "📦 اتساق المخزون (0)",
+          "disabled": false
+        },
+        {
+          "label": "🔀 التعارضات (0)",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "installments",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "commissions",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "loyalty",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "drivers",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "production",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "fixedAssets",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "costCenters",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "budget",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "bankRecon",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "patients",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "appointments",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "recall",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinic",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "clinicreports",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "reminders",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "leaves",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "supcompare",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "supcompare",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "currency",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "currency",
+      "buttons": [
+        {
+          "label": "+ عملة",
+          "disabled": false
+        }
+      ],
+      "inputs": 3
+    },
+    {
+      "view": "permbuilder",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "apptcal",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "queue",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "hidden"
+    },
+    {
+      "view": "cyclecount",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "cyclecount",
+      "buttons": [
+        {
+          "label": "✅ تطبيق",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        }
+      ],
+      "inputs": 1
+    },
+    {
+      "view": "rfm",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "tasks",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "tasks",
+      "buttons": [
+        {
+          "label": "+ مهمة",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "abc",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "abc",
+      "buttons": [
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "periodcompare",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "labels",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "labels",
+      "buttons": [
+        {
+          "label": "🖨️ طباعة",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        },
+        {
+          "label": "الكل",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "satisfaction",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "warranties",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "screen-rendered-action-not-executed",
+      "landed": "warranties",
+      "buttons": [
+        {
+          "label": "+ ضمان",
+          "disabled": false
+        },
+        {
+          "label": "📍",
+          "disabled": false
+        }
+      ],
+      "inputs": 0
+    },
+    {
+      "view": "cashcount",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "cashierperf",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "accounting",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "basket",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "reportshub",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    },
+    {
+      "view": "academy",
+      "role": "stockkeeper",
+      "device": "desktop",
+      "status": "blocked-by-activity-role-or-plan",
+      "access": "denied"
+    }
+  ],
+  "pageErrors": []
+}
