@@ -11,7 +11,15 @@
     "test:accounting": "node tools/test-accounting-month.js",
     "build:staging": "node tools/build-staging.js",
     "test:staging": "node tools/test-staging-build.js",
-    "test:billing": "node tools/test-manual-billing.js"
+    "test:billing": "node tools/test-manual-billing.js",
+    "build:release": "node tools/prepare-release.js",
+    "test:release": "node tools/test-release-r71.js",
+    "test:pwa": "node tools/test-service-worker.js",
+    "check:core": "node tools/sync-finance-core.js --check",
+    "test:core": "node tools/test-finance-core.js",
+    "test:staff": "node tools/test-staff-finance.js",
+    "test:warehouses": "node tools/test-warehouse-acceptance.js",
+    "test:purchase-warehouses": "node tools/test-purchase-warehouses.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

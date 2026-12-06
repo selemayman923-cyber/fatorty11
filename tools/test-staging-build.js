@@ -9,7 +9,7 @@ async function main() {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'sns-staging-test-'));
   try {
     await fs.mkdir(path.join(tmp, 'tools'));
-    for (const entry of ['index.html', 'wholesale.js', 'sw.js', 'manifest.json', 'vendor', 'tools/build-staging.js']) {
+    for (const entry of ['index.html', 'wholesale.js', 'sw.js', 'manifest.json', 'vendor','assets','landing.html','terms.html','privacy.html','refund.html','disclaimer.html','404.html','offline-license-public.json','vercel.json', 'tools/build-staging.js']) {
       await fs.cp(path.join(root, entry), path.join(tmp, entry), { recursive: true });
     }
     const source = await fs.readFile(path.join(tmp, 'index.html'), 'utf8');

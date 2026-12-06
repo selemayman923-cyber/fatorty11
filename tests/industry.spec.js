@@ -106,6 +106,8 @@ async function loadShop(page, { activity, role = 'manager', owner = true, create
         data = args.p_upserts.map(entry => ({
           out_kind: entry.kind, out_local_id: entry.local_id, out_id: 'row-' + entry.local_id,
         }));
+      } else if(path==='rpc/sns_ensure_owner_shop'){
+        members=[{org_id:org,role:'manager'}];data=[{org_id:org,role:'manager',owned:true}];
       } else data = null;
       await route.fulfill({ json: { data, error: null } });
     });

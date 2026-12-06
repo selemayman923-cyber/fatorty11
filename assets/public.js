@@ -16,6 +16,7 @@
   function destination(mode,plan=''){
     const url=new URL('/index.html',location.origin);
     url.searchParams.set('snsAuth',mode);
+    url.searchParams.set('lang',language);
     if(plan){url.searchParams.set('snsPlan',plan);url.searchParams.set('snsMonths',String(months));}
     const offer=query.get('snsPlanOffer');
     if(offer)url.searchParams.set('snsPlanOffer',offer);
@@ -42,11 +43,13 @@
       card.className='card';
       const name=document.createElement('h3'),cost=document.createElement('p'),details=document.createElement('p'),link=document.createElement('a');
       name.textContent=tr(ar,en);
-      cost.className='price';cost.textContent=money(price*months*fee)+' / '+months+' '+tr('شهر','mo');
+      cost.className='price';cost.textContent=money(price*fee)+' / '+tr('شهر','month');
+      const total=document.createElement('p');
+      total.className='billing-total';total.textContent=tr('إجمالي الفترة: ','Period total: ')+money(price*months*fee)+' / '+months+' '+tr('شهر','months');
       details.textContent=tr(arDetails,enDetails);
       link.className='btn';link.href=destination('signup',id);
       link.textContent=tr('اختار الباقة','Choose plan');
-      card.append(name,cost,details,link);
+      card.append(name,cost,total,details,link);
       return card;
     }));
   }

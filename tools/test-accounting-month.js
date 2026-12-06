@@ -1,160 +1,15 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, webcrypto } = require('node:crypto');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { JSDOM, VirtualConsole } = require('jsdom');
+const { PGlite } = require('@electric-sql/pglite');
 const { ids, createAccountingDatabase, asActor, applyBatch } = require('./accounting-postgres-fixture');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-function createShopApp(pg, actor, role) {
-  const errors = [];
-  const virtualConsole = new VirtualConsole();
-  virtualConsole.on('jsdomError', error => errors.push(error.message));
-  let businessDay = '2026-10-01';
-  let lostReply = false;
-  let cloudReadError = null;
-  let lastBatch;
-  const sentBatches = [];
-  const client = {
-    auth: {
-      getSession: async () => ({ data: { session: null } }),
-      onAuthStateChange: () => {},
-    },
-    from(table) {
-      let filter;
-      const select = {
-        select: () => select,
-        eq(column, value) { assert.equal(column, table === 'plan_limits' ? 'plan' : 'org_id'); filter = value; return select; },
-        order() { return select; },
-        async range(first, last) {
-          assert.equal(table, 'v2_records');
-          if (cloudReadError) return { error: cloudReadError };
-          return asActor(pg, actor, async tx => ({ data: (await tx.query(
-            'select id,kind,local_id,data from public.v2_records where org_id=$1 order by id limit $2 offset $3',
-            [filter, last - first + 1, first],
-          )).rows }));
-        },
-        async maybeSingle() {
-          const query = {
-            v2_settings: 'select data from public.v2_settings where org_id=$1',
-            subscriptions: 'select plan,status,expires_at from public.subscriptions where org_id=$1',
-            plan_limits: 'select max_users,max_products,max_branches from public.plan_limits where plan=$1',
-          }[table];
-          assert.ok(query, 'Unexpected table: ' + table);
-          return asActor(pg, actor, async tx => ({ data: (await tx.query(query, [filter])).rows[0] }));
-        },
-      };
-      return select;
-    },
-    async rpc(name, request) {
-      assert.equal(name, 'sns_apply_changes_checked');
-      try {
-        lastBatch = JSON.parse(JSON.stringify(request));
-        sentBatches.push(lastBatch.p_batch);
-        const data = await applyBatch(pg, actor, request.p_org, request);
-        if(lostReply){
-          lostReply=false;
-          return { error: Object.assign(new Error('reply lost after commit'), { code: 'PGRST000' }) };
-        }
-        return { data };
-      } catch (error) {
-        return { error };
-      }
-    },
-  };
-  const dom = new JSDOM(html, {
-    url: 'https://accounting.sns.test',
-    runScripts: 'dangerously',
-    pretendToBeVisual: true,
-    virtualConsole,
-    beforeParse(window) {
-      window.localStorage.setItem('fat_mode', 'online');
-      window.supabase = { createClient: () => client };
-      window.scrollTo = () => {};
-      Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
-      window.Date = class FixedDate extends Date {
-        constructor(...args) {
-          super(...(args.length ? args : [businessDay + 'T12:00:00']));
-        }
-        static now() { return new FixedDate().getTime(); }
-      };
-    },
-  });
-  const { window } = dom;
-  const evalJs = code => window.eval(code);
-  const call = (fn, arg) => evalJs('(' + fn.toString() + ')(' + JSON.stringify(arg) + ')');
-  call(({ actor, role, org }) => {
-    CURRENT_UID = actor;
-    CURRENT_ORG = org;
-    CURRENT_ROLE = role;
-    V2_READY = true;
-    db.settings.role = role;
-    db.settings.company = 'SNS close test';
-    db.settings.vat = 0;
-    db.settings.cashierMustShift = false;
-    db.settings.autoPrintReceipt = false;
-    db.settings.waAutoReceipt = false;
-    db.branches = [{ id: 'main', name: 'الرئيسي' }];
-    db.settings.activeBranch = 'main';
-    confirmBox = async () => true;
-    fatAskAccount = async () => 'cash';
-  }, { actor, role, org: ids.mainShop });
-
-  async function sync() {
-    await evalJs('syncV2()');
-    assert.equal(evalJs('snsReadOutbox()'), null, 'sync left unsent changes');
-  }
-
-  async function hydrateFromDatabase() {
-    const rows = await asActor(pg, actor, async tx => (
-      await tx.query('select kind,local_id,id,data from public.v2_records where org_id=$1', [ids.mainShop])
-    ).rows);
-    const settings = await asActor(pg, actor, async tx => (
-      await tx.query('select data from public.v2_settings where org_id=$1', [ids.mainShop])
-    ).rows[0]?.data);
-    call(({ rows, settings }) => {
-      V2_SNAP = {};
-      V2_IDMAP = {};
-      for (const kind of V2_KINDS) db[kind] = [];
-      for (const record of rows) {
-        if (!V2_KINDS.includes(record.kind)) continue;
-        db[record.kind].push(record.data);
-        (V2_SNAP[record.kind] ||= {})[record.local_id] = snapStr(record.data);
-        (V2_IDMAP[record.kind] ||= {})[record.local_id] = record.id;
-      }
-      for (const key of V2_SETTINGS_KEYS) if (settings?.[key] !== undefined) db[key] = settings[key];
-      if (settings) V2_SNAP.__settings = snapStr(settings);
-      db.settings.role = CURRENT_ROLE;
-      migrate();
-      _rebuildProdIdx();
-      _rebuildCustIdx();
-    }, { rows, settings });
-  }
-
-  function setInput(id, value) {
-    const input = window.document.getElementById(id);
-    assert.ok(input, id);
-    input.value = String(value);
-    input.dispatchEvent(new window.Event('input', { bubbles: true }));
-    input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  }
-
-  return {
-    window, evalJs, call, sync, hydrateFromDatabase, setInput, errors, sentBatches,
-    batch() { return lastBatch; },
-    loseReply() { lostReply = true; },
-    cloudFailure(error) { cloudReadError = error; },
-    online(value) { Object.defineProperty(window.navigator, 'onLine', { value }); },
-    day(value) { businessDay = value; },
-    async pay(action, arg, amount, account = 'cash') {
-      call(({ amount, account }) => { promptBox = async () => amount; fatAskAccount = async () => account; }, { amount, account });
-      await call(action, arg);
-    },
-    close() { window.close(); },
-  };
-}
+const {createShopApp}=require('./shop-app-fixture');
 
 async function assertMonthEnd(app, cutoff, expected) {
   const actual = app.call(({ cutoff }) => {
@@ -407,12 +262,13 @@ async function verifyPurchaseCostAndOpenings(pg) {
 
     await app.call(async () => {
       await csvDoImport('product', [['صنف افتتاحي', 'OPENING-SKU', '10', '7', '4']], { name: 0, sku: 1, price: 2, cost: 3, qty: 4 });
-      await csvDoImport('customer', [['عميل برصيد افتتاحي', '19']], { name: 0, balance: 1 });
+      csvPreview('customers', 'name,balance\nعميل برصيد افتتاحي,19');
+      await csvDoImport();
       partyForm('supplier');
     });
     app.setInput('p_name', 'مورد برصيد افتتاحي');
     app.setInput('p_bal', 13);
-    app.evalJs("saveParty('supplier','')");
+    await app.evalJs("saveParty('supplier','')");
     await app.sync();
     assertDelta([0, 19, 28, 0, -13, -34, 0, 0]);
     const openedItem = app.evalJs("db.products.find(item=>item.sku==='OPENING-SKU')");
@@ -560,18 +416,12 @@ async function verifyStockkeeperPurchase(pg) {
       invoiceForm('purchase',null,'supplier');
       invLines=[{pid:'cloth',qty:2,price:11}];
     });
-    stockkeeper.setInput('inv_pm','cash');
-    stockkeeper.evalJs('saveInvoice()');
-    assert.match(stockkeeper.window.document.getElementById('toast').textContent,/سداد المورد من حساب الإدارة أو المحاسبة/);
+    assert.equal(stockkeeper.window.document.getElementById('inv_pm'),null,'Stockkeeper cannot create a free purchase invoice');
+    assert.match(stockkeeper.window.document.getElementById('toast').textContent,/للمالك|owner/i);
     assert.equal(stockkeeper.evalJs('db.purchases.length'),before.purchases);
-    stockkeeper.setInput('inv_pm','credit');
-    stockkeeper.evalJs('saveInvoice()');
-    assert.equal(stockkeeper.evalJs('db.purchases.length'),before.purchases+1);
     assert.equal(stockkeeper.evalJs('db.cash.length'),before.cash);
-    await stockkeeper.sync();
-    const invoice=stockkeeper.evalJs('db.purchases.at(-1)');
-    assert.equal((await databaseRecord(pg,ids.mainShop,'purchases',invoice.id)).data.dueAmount,22);
-    assert.equal((await databaseRecord(pg,ids.mainShop,'products','cloth')).data.qty,before.qty+2);
+    assert.equal(stockkeeper.evalJs("findProduct('cloth').qty"),before.qty);
+
   } finally {
     stockkeeper.close();
   }
@@ -743,12 +593,22 @@ async function main() {
   try {
     const { balances } = await monthEnd(pg);
     await verifyTwoRegisters(pg);
+    await pg.exec(fs.readFileSync(path.join(__dirname,'../supabase/org-party-balances.sql'),'utf8'));
     await verifyPurchaseCostAndOpenings(pg);
     await verifyStockkeeperPurchase(pg);
     await verifyCommitmentSync(pg);
     await verifyCutJobSync(pg);
     await verifySubscriptionWriteGate(pg);
-    process.stdout.write('PASS month close, invoice and return reload, cross-period settlements, backup restore, shop isolation, concurrent sale retry, print audit, opening balances, stockkeeper purchase and purchase costing using PostgreSQL\n');
+    process.stdout.write('PASS month close, invoice and return reload, cross-period settlements, backup restore, shop isolation, concurrent sale retry, print audit, opening balances, stockkeeper purchase rejection and purchase costing using PostgreSQL\n');
+    const beforeRestore=(await pg.query('select kind,local_id,data from public.v2_records order by kind,local_id')).rows;
+    const restoredDb=new PGlite({loadDataDir:await pg.dumpDataDir()});
+    try{
+      assert.deepEqual((await restoredDb.query('select kind,local_id,data from public.v2_records order by kind,local_id')).rows,beforeRestore);
+      assert.deepEqual((await restoredDb.query('select data from public.v2_settings order by org_id')).rows,(await pg.query('select data from public.v2_settings order by org_id')).rows);
+      const backups=await restoredDb.query('select count(*)::int as count from public.sns_org_backups');
+      assert.ok(backups.rows[0].count>0);
+      process.stdout.write('PASS local PostgreSQL data-directory backup restored into a separate database with exact records, settings and backup history; '+beforeRestore.length+' records\n');
+    }finally{await restoredDb.close();}
     process.stdout.write(JSON.stringify(balances) + '\n');
   } finally {
     await pg.close();

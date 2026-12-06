@@ -1,7 +1,24 @@
 {
   "routes": [
     {
-      "src": "^/(github|tools|supabase|acceptance-evidence|verification)(/.*)?$",
+      "src": "/.*",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(self), microphone=(), geolocation=()"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(sw\\.js|index\\.html|release\\.json)$",
+      "headers": {
+        "Cache-Control": "no-cache"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(github|tools|src|docs|supabase|tests|review-evidence|acceptance-evidence|verification|test-results|playwright-report)(/.*)?$",
       "status": 404,
       "dest": "/404.html"
     },

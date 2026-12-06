@@ -297,7 +297,7 @@ assert.match(el('up_pick_info').textContent,/الرئيسي/);
 assert.match(el('up_pick_info').textContent,/الناقص 0.296 م³/);
 assert.match(el('up_pick_info').textContent,/الشرق 1 م³/);
 ev(()=>{window._fatMyBranch='main';upholsteryPreview();});
-assert.doesNotMatch(el('up_pick_info').textContent,/الشرق/);
+assert.match(el('up_pick_info').textContent,/الشرق 1 م³/); // Availability visibility is allowed; this grants no transfer permission.
 ev(()=>{window._fatMyBranch=null;});
 input('up_pick_count','1.5');
 assert.equal(el('up_pick_add').disabled,true);
@@ -349,8 +349,8 @@ ev(piece=>{
 assert.equal(el('snsInvoiceStock').hidden,false);
 assert.match(el('snsInvoiceStock').textContent,/المطلوب 5/);
 assert.match(el('snsInvoiceStock').textContent,/المتاح 3/);
-assert.match(el('snsInvoiceStock').textContent,/الناقص 2/);
-assert.match(el('snsInvoiceStock').textContent,/الشرق 7/);
+assert.match(el('snsInvoiceStock').textContent,/الكمية الناقصة · 2/);
+assert.match(el('snsInvoiceStock').textContent,/الشرق · متاح للبيع 7/);
 const saleCount=ev(()=>db.sales.length);
 ev(()=>saveInvoice());
 assert.equal(ev(()=>db.sales.length),saleCount);
@@ -362,7 +362,7 @@ ev(piece=>{
   cart=[{lid:'shortage',pid:piece,qty:5}];
   renderCart();
 },piece);
-assert.match(el('snsPosStock').textContent,/الشرق 7/);
+assert.match(el('snsPosStock').textContent,/الشرق · متاح للبيع 7/);
 await ev(()=>posCheckout());
 assert.equal(ev(()=>db.sales.length),saleCount);
 ev(()=>{cart=[];renderCart();});
@@ -510,6 +510,8 @@ ev(()=>{
 assert.equal(ev(()=>getAllCats().filter(c=>c==='إسفنج').length),1);
 assert.equal(ev(()=>getAllCats().filter(c=>c.includes('فيبر')).length),1);
 await ev(()=>snsUpholsteryCategoryCleanup());
+assert.ok(el('snsCategoryApply'));
+el('snsCategoryApply').click();
 assert.deepEqual(json(()=>['old-roll','old-loose','old-boxes','old-sheet'].map(id=>[findProduct(id).cat,findProduct(id).qty])),
  [['فيبر',10],['فيبر',7],['مستلزمات تنجيد',60],['إسفنج',3]]);
 assert.equal(ev(()=>db.products.some(p=>p.cat==='إكسسوارات')),false);

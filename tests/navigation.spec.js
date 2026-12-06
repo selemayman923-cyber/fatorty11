@@ -137,7 +137,7 @@ test('inventory toolbar imports product rows into stock and keeps row actions us
   await expect(importItems).toHaveCount(1);
   await importItems.click();
   const modal = page.locator('#modal');
-  await modal.getByRole('button', { name: 'قراءة أعمدة CSV تلقائيًا' }).click();
+  await modal.getByRole('button', { name: 'استيراد Excel أو CSV' }).click();
   await page.locator('#csvFile').setInputFiles({
     name: 'items.csv',
     mimeType: 'text/csv',
@@ -193,6 +193,8 @@ test('invoice rows open the correct invoice and actions with confirmation', asyn
   await page.locator('#salesTbl').getByRole('button', { name: 'المزيد' }).click();
   await expect(modal.getByRole('button', { name: 'تحصيل', exact: true })).toBeVisible();
   await modal.getByRole('button', { name: 'إلغاء الفاتورة' }).click();
+  await page.locator('#dlgInput').fill('اختبار الإلغاء');
+  await page.locator('#dlgYes').click();
   await expect(page.locator('#dlg')).toContainText('سيتم إلغاء الفاتورة');
   await page.locator('#dlgNo').click();
   expect(await page.evaluate(() => db.sales[0].voided)).toBeUndefined();

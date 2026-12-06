@@ -44,7 +44,7 @@ body.dark{
 }
 body.dark{background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.03) 1px,transparent 0)}
 body.dark .topbar{background:rgba(22,35,30,.85)}
-#snsOwnerStockLookup[hidden]{display:none}
+#snsOwnerStockLookup[hidden],#snsWarehouseManager[hidden]{display:none}
 .sns-stock-inline{display:flex;align-items:flex-start;justify-content:flex-start;flex-wrap:wrap;gap:4px 7px;margin-block:4px}
 .sns-stock-inline [data-sns-stock-summary]{font-size:.76rem;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .sns-stock-inline button{margin:0;min-height:28px;padding:3px 7px}
@@ -1603,6 +1603,7 @@ body:has(#landing[style*="block"]) :is(.app,#fatCmdFab,#fatDispFab){visibility:h
         <button type="button" class="iconbtn" id="snsHelpBtn" onclick="fatShowHelp()" aria-label="المساعدة" title="المساعدة"><span class="sns-tool-icon sns-tool-help" aria-hidden="true">?</span></button>
         <button type="button" class="iconbtn" id="snsGlobalSearch" onclick="globalSearch()" aria-label="بحث شامل" title="بحث شامل"><span class="sns-tool-icon sns-tool-search" aria-hidden="true"></span></button>
         <button type="button" id="snsOwnerStockLookup" class="btn btn-ghost btn-sm" onclick="snsStockLookup(true)" hidden>رصيد المخازن</button>
+        <button type="button" id="snsWarehouseManager" class="btn btn-ghost btn-sm" onclick="go('branchStock')" hidden>إدارة المخازن</button>
         <select id="branchSel" onchange="switchBranch(this.value)" title="الفرع النشط" style="padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font-size:12.5px;font-weight:600"></select>
         <button type="button" class="iconbtn" id="langBtn" onclick="toggleLang()" title="English / عربي">EN</button>
         <button type="button" class="iconbtn" id="themeBtn" onclick="toggleTheme()" title="الوضع الليلي">☾</button>
@@ -2255,8 +2256,8 @@ async function authSignOut(){
 }
 async function changePassword(){
   if(!sb)return;
-  const np=await promptBox(L('كلمة السر الجديدة (6 حروف على الأقل):','New password (min 6 characters):'),{type:'password'});
-  if(np===null)return;if(np.length<6)return toast(L('كلمة السر قصيرة','Password too short'),'err');
+  const np=await promptBox(L('كلمة السر الجديدة (8 حروف على الأقل):','New password (min 8 characters):'),{type:'password'});
+  if(np===null)return;if(np.length<8)return toast(L('كلمة السر قصيرة','Password too short'),'err');
   try{const {error}=await sb.auth.updateUser({password:np});if(error)throw error;toast(L('تم تغيير كلمة السر','Password changed'));}
   catch(e){toast((e&&e.message)||L('تعذّر التغيير','Could not change'),'err');}
 }
@@ -3088,7 +3089,7 @@ function canView(view){
   return planAllows(view);                       // gate by plan (trial = full)
 }
 const currentUserName=()=>db.settings.currentUser||db.settings.cloudEmail||roleName(db.settings.role||'manager');
-function logAudit(action,detail){db.audit=db.audit||[];db.audit.push({id:uid(),at:new Date().toISOString(),user:currentUserName(),role:db.settings.role||'manager',action,detail:detail||'',branch:activeBranch()});if(db.audit.length>20000)db.audit=db.audit.slice(-20000);}
+function logAudit(action,detail){db.audit=db.audit||[];db.audit.push({id:uid(),at:new Date().toISOString(),user:currentUserName(),role:db.settings.role||'manager',action,detail:detail||'',branch:activeBranch()});}
 function seedDemo(){
   // New shops start completely empty (clean slate for real customers).
   db.products=[]; db.customers=[]; db.suppliers=[];
@@ -7830,11 +7831,14 @@ function snsRefreshOwnerStockButton(){
   if(!button)return;
   button.hidden=!snsCanLookupWarehouses();
   button.textContent=L('رصيد المخازن','Warehouse stock');
+  const manager=document.getElementById('snsWarehouseManager');
+  if(manager){manager.hidden=!snsOwnsStock()||snsViewAccess('branchStock')!=='open';manager.textContent=L('إدارة المخازن','Manage warehouses');}
 }
 function snsOwnerStockText(product){
   const warehouses=snsVisibleStockWarehouses();
-  const shown=warehouses.slice(0,3).map(row=>row.name+' '+snsStockQuantityLabel(product,fatBQOf({...product},row.id)));
-  if(warehouses.length>3)shown.push(L('مخازن إضافية','More warehouses')+' '+(warehouses.length-3));
+  const shown=warehouses.map(row=>row.name+' '+snsStockQuantityLabel(product,fatBQOf({...product},row.id)));
+  shown.unshift(L('الرصيد الحالي','Current stock'));
+  if(!window._fatMyBranch)shown.push(L('الإجمالي','Total')+' '+snsStockQuantityLabel(product,product.qty));
   return shown.join(' · ');
 }
 function snsOwnerStockBadge(product,inline=true){
@@ -10315,7 +10319,7 @@ function showMore(k){
   const refresh={products:()=>renderProductsTab(_rowQ.products||''),customers:()=>views.customers(),suppliers:()=>renderSuppliers(_rowQ.suppliers||'')};
   refresh[k]?.();
 }
-const snsInvoiceFilters={sales:{query:'',from:'',to:''},purchases:{query:'',from:'',to:''}};
+const snsInvoiceFilters={sales:{query:'',from:'',to:'',status:'all'},purchases:{query:'',from:'',to:'',status:'all'}};
 function snsDigits(value){
   return String(value??'').replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)%16));
 }
@@ -10332,7 +10336,7 @@ function snsInvoiceSearchText(invoice,name,format){
   return entry.text;
 }
 function snsInvoiceListRecords(collection){
-  const {query,from,to}=snsInvoiceFilters[collection];
+  const {query,from,to,status}=snsInvoiceFilters[collection];
   const terms=norm(snsDigits(query)).trim().split(/\s+/).filter(Boolean);
   const branch=activeBranch(),sale=collection==='sales';
   const {invNumOn,invPrefix,invPad,invYear}=db.settings;
@@ -10342,6 +10346,7 @@ function snsInvoiceListRecords(collection){
   for(let index=source.length-1;index>=0;index--){
     const invoice=source[index];
     if((db.branches.length>1&&branch!=='__ALL__'&&invoice.branch&&invoice.branch!==branch)||!inRange(invoice.date,from,to))continue;
+    if(!snsInvoiceMatchesStatus(invoice,status))continue;
     if(terms.length){
       const name=sale?invoice.customerName:invoice.supplierName;
       const searchable=snsInvoiceSearchText(invoice,name,format);
@@ -10350,6 +10355,36 @@ function snsInvoiceListRecords(collection){
     records.push(invoice);
   }
   return records;
+}
+function snsInvoiceMatchesStatus(invoice,status){
+  if(!status||status==='all')return true;
+  if(status==='voided')return !!invoice.voided;
+  if(status==='replaced')return !!invoice.voided&&!!(invoice.replacementSaleId||invoice.replacementPurchaseId);
+  if(invoice.voided)return false;
+  if(status==='active')return true;
+  if(status==='partial')return Number(invoice.paidAmount)>0&&Number(invoice.dueAmount)>0;
+  if(status==='due')return Number(invoice.dueAmount)>0;
+  if(status==='paid')return Number(invoice.dueAmount||0)<=0;
+  return false;
+}
+function snsResetInvoiceFilters(collection){
+  if(!['sales','purchases'].includes(collection))return;
+  Object.assign(snsInvoiceFilters[collection],{query:'',from:'',to:'',status:'all'});
+  _rowLim[collection]=300;snsInvoiceListView(collection);
+}
+function snsInvoiceVoidDetails(invoice){
+  const record=invoice.voided;
+  if(!record)return '';
+  return `<section class="hint" data-void-details><b>${L('فاتورة ملغاة — الأثر المالي معكوس','Voided invoice — financial effect reversed')}</b>
+    <p>${L('التاريخ','Date')}: ${esc(record.date||record.at||'—')} · ${L('بواسطة','By')}: ${esc(record.by||L('غير مسجل في النسخة القديمة','Not recorded in the older version'))}</p>
+    <p>${L('السبب','Reason')}: ${esc(record.reason||L('غير مسجل في النسخة القديمة','Not recorded in the older version'))}</p></section>`;
+}
+async function snsVoidSaleReview(id){
+  if(!isManager())return toast(L('الإلغاء للمدير فقط','Manager only'),'err');
+  const reason=await promptBox(L('سبب إلغاء الفاتورة (مطلوب لسجل التدقيق)','Cancellation reason (required for the audit trail)'),{value:''});
+  if(reason===null)return;
+  if(!reason.trim()||reason.trim().length>250)return toast(L('اكتب سببًا من 1 إلى 250 حرفًا','Enter a reason of 1 to 250 characters'),'err');
+  return delSale(id,reason.trim());
 }
 function snsSetInvoiceFilter(input){
   const collection=input.closest('[data-collection]').dataset.collection;
@@ -10364,12 +10399,17 @@ function snsInvoiceListView(collection){
     ?`<button type="button" class="btn btn-ghost" onclick="exportSalesExcel()">📊 ${L('Excel','Excel')}</button>
       <button type="button" class="btn btn-ghost" onclick="recurringPanel()">🔁 ${L('متكررة','Recurring')}${db.recurring.length?` (${db.recurring.length})`:''}</button>
       <button type="button" class="btn btn-primary" onclick="invoiceForm('sale')">+ ${L('فاتورة بيع','Sale Invoice')}</button>`
-    :snsCanEditPurchase()?`<button type="button" class="btn btn-accent" onclick="invoiceForm('purchase')">+ ${L('فاتورة شراء','Purchase Invoice')}</button>`:'';
+    :snsCanEditPurchase()?`${snsCanDirectWarehouseTransfer()&&fatBranchList().length>1?`<button type="button" class="btn btn-ghost" onclick="fatTransferModal()">${L('تحويل أصناف بين المخازن','Transfer items between warehouses')}</button>`:''}<button type="button" class="btn btn-accent" onclick="invoiceForm('purchase')">+ ${L('فاتورة شراء','Purchase Invoice')}</button>`:'';
   document.getElementById('content').innerHTML=`
+    ${!sale?snsPurchaseEditingPolicy():''}
     <div class="cards" id="snsInvoiceListTotals"></div>
     <div class="panel" data-collection="${collection}"><div class="panel-h sns-list-tools sns-invoice-filters">
       <div class="search"><input type="search" id="${collection}Search" data-filter="query" aria-label="${sale?L('بحث فواتير البيع','Search sales invoices'):L('بحث فواتير الشراء','Search purchase invoices')}" value="${esc(filters.query)}"
         placeholder="${L('رقم الفاتورة أو الاسم','Invoice number or name')}" oninput="snsSetInvoiceFilter(this)"></div>
+      <label>${L('حالة الفاتورة','Invoice status')} <select id="${collection}Status" data-filter="status" onchange="snsSetInvoiceFilter(this)">
+        ${[['all',L('كل الحالات','All statuses')],['active',L('السارية','Active')],['voided',L('الملغاة','Voided')],['replaced',L('صدر لها بديل','Replaced')],['paid',L('مسددة','Paid')],['partial',L('مسددة جزئيًا','Partially paid')],['due',L('عليها آجل','Outstanding')]].map(([value,label])=>`<option value="${value}" ${filters.status===value?'selected':''}>${label}</option>`).join('')}
+      </select></label>
+      <button type="button" class="btn btn-ghost" onclick="snsResetInvoiceFilters('${collection}')">${L('مسح البحث والتصفية','Clear search and filters')}</button>
       <label>${L('من','From')} <input type="date" id="${collection}From" data-filter="from" value="${esc(filters.from)}" onchange="snsSetInvoiceFilter(this)"></label>
       <label>${L('إلى','To')} <input type="date" id="${collection}To" data-filter="to" value="${esc(filters.to)}" onchange="snsSetInvoiceFilter(this)"></label>
     </div><div class="panel-b" id="${collection}Tbl"></div></div>`;
@@ -10395,7 +10435,8 @@ function snsRenderInvoiceList(collection){
   const metrics=[
     [sale?L('إجمالي المبيعات','Total sales'):L('إجمالي المشتريات','Total purchases'),money(totals.total)],
     [sale?L('آجل (غير محصّل)','Outstanding'):L('مستحق عليك','Payables'),money(totals.due)],
-    [L('عدد الفواتير','Invoices'),list.length],
+    [L('الفواتير السارية','Active invoices'),list.filter(invoice=>!invoice.voided).length],
+    [L('الفواتير الملغاة','Voided invoices'),list.filter(invoice=>invoice.voided).length],
   ];
   if(sale)metrics.splice(1,0,[L('إجمالي الأرباح','Total profit'),money(totals.profit)]);
   summary.innerHTML=metrics.map(([label,value])=>`<div class="card"><div class="lbl">${label}</div><div class="val">${value}</div></div>`).join('');
@@ -10405,7 +10446,7 @@ function snsRenderInvoiceList(collection){
     <tbody>${list.slice(0,_cap(collection)).map(invoice=>`<tr>
       <td><b>${invNo(invoice)}</b>${sale?subTag(invoice):''} ${snsInvoiceSyncBadge(invoice,collection)}</td>
       <td>${dsp(invoice.date)}</td><td>${esc(sale?invoice.customerName:invoice.supplierName)||(sale?L('نقدي','Cash'):'—')}</td>
-      <td class="t-num">${money(invoice.total)}</td>${sale?`<td class="t-num">${money(invoice.profit)}</td>`:''}
+      <td class="t-num">${money(invoice.total)}</td>${sale?`<td class="t-num">${invoice.voided?'—':money(invoice.profit)}</td>`:''}
       <td>${payBadge(invoice)}</td><td>${snsInvoiceRowButtons(kind,invoice.id)}</td></tr>`).join('')}</tbody></table></div>${_moreBtn(collection,list.length)}`:
     `<div class="empty">${L('مفيش فواتير مطابقة للبحث والفترة والفرع','No invoices match the search, dates and branch')}</div>`;
 }
@@ -10432,7 +10473,7 @@ function snsInvoiceActions(trigger){
       actions.push({label:snsPurchaseCorrectionLabel(invoice),run:()=>snsEditPurchase(id)});
     if(invoice.dueAmount>0&&(sale||snsSupplierPaymentsAllowed()))actions.push({label:sale?L('تحصيل','Collect'):L('سداد','Pay'),run:()=>collectInvoice(kind,id)});
     if(fatCan('refund'))actions.push({label:L('إنشاء مرتجع','Create return'),run:()=>returnForm(kind,id)});
-    if(sale&&isManager())actions.push({label:L('إلغاء الفاتورة','Void invoice'),run:()=>delSale(id),danger:true});
+    if(sale&&isManager())actions.push({label:L('إلغاء الفاتورة','Void invoice'),run:()=>snsVoidSaleReview(id),danger:true});
     if(!sale&&snsCanEditPurchase())actions.push({label:L('حذف الفاتورة','Delete invoice'),run:()=>delPurchase(id),danger:true});
   }
   snsRecordActions(trigger,invNo(invoice),actions);
@@ -10504,10 +10545,12 @@ function snsRenderPurchaseDistribution(){
     box.dataset.signature=key;
     box.innerHTML=entries.map(({line,i,product})=>`<fieldset class="panel" style="padding:10px;margin:8px 0">
       <legend>${esc(snsCartonItemName(product))}</legend>
+      <p class="hint">${L('التوزيع بوحدة المخزون','Allocate in stock units')}: ${esc(prodUnit(product))}${fatUnitFactor(product)!==1?' · '+L('كل وحدة شراء = ','Each purchase unit = ')+fatUnitFactor(product)+' '+esc(prodUnit(product)):''}</p>
       <div class="grid2">${warehouses.map(warehouse=>`<label class="field">${esc(warehouse.name)}
         <input type="number" min="0" step="any" inputmode="decimal" data-receipt-line="${i}" data-receipt-warehouse="${esc(warehouse.id)}"
-          value="${esc(line.receiptAllocation?.pid===product.id?line.receiptAllocation.quantities[warehouse.id]:'')}" placeholder="0"></label>`).join('')}</div>
-      <p class="hint" data-receipt-status="${i}" aria-live="polite"></p></fieldset>`).join('')||
+          value="${esc(line.receiptAllocation?.pid===product.id?(line.receiptAllocation.quantities[warehouse.id]??''):'')}" placeholder="0"></label>`).join('')}</div>
+      <p class="hint" data-receipt-status="${i}" aria-live="polite"></p>
+      <button type="button" class="btn btn-ghost btn-sm" data-reset-receipt="${i}" onclick="snsResetPurchaseDistribution(this)">${L('استلام الكل في مخزن الفاتورة','Receive all in invoice warehouse')}</button></fieldset>`).join('')||
       `<p class="hint">${L('اربط بندًا بصنف مخزون أولًا. الأصناف بتشغيلة أو رقم مسلسل تستلم من مسارها الحالي.','Link a stock item first. Use the existing receipt workflow for tracked lots and serials.')}</p>`;
   }
   for(const {line,i,product} of entries){
@@ -10517,9 +10560,17 @@ function snsRenderPurchaseDistribution(){
     const total=upholsteryQty(product,quantities.reduce((sum,value)=>sum+(Number(value)||0),0));
     const label=quantity=>snsStockQuantityLabel(product,quantity);
     target.textContent=quantities.some(value=>value!=='')?
-      L('الموزع','Allocated')+' '+label(total)+' / '+label(requested):
+      L('الموزع','Allocated')+' '+label(total)+' / '+label(requested)+' · '+(total===requested?L('التوزيع مكتمل','Allocation complete'):total<requested?L('متبقي للتوزيع: ','Still to allocate: ')+label(upholsteryQty(product,requested-total)):L('زيادة عن كمية الفاتورة: ','Exceeds invoice quantity: ')+label(upholsteryQty(product,total-requested))):
       L('مخزن الاستلام','Receiving warehouse')+' · '+branchName(line.receiptWarehouse||snsPurchaseWarehouse())+' · '+label(requested);
   }
+}
+function snsResetPurchaseDistribution(button){
+  const line=invLines[Number(button.dataset.resetReceipt)];
+  if(!snsCanSplitPurchase()||!line)return;
+  delete line.receiptAllocation;delete line.receiptWarehouse;
+  const box=document.getElementById('snsPurchaseDistributionRows');
+  if(box)delete box.dataset.signature;
+  snsRenderPurchaseDistribution();
 }
 function snsChangePurchaseDistribution(event){
   const input=event.target;
@@ -10581,7 +10632,7 @@ function invoiceForm(kind,fromQuote,preSupplierId){
     ${!isSale?`<p class="hint">${L('اربط السطر بصنف أو سجّل صنف مخزون جديد من نفس السطر. الكمية تضاف للمخزن عند حفظ الفاتورة. الاسم الحر يُسجّل في الحسابات فقط.','Link the line to an item or create a stock item on the line. Stock is received when the invoice is saved. Free-text lines are posted to accounts only.')}</p>`:
       db.products.length?'':`<div class="hint">⚠️ ${L('أضف أصنافًا أولًا','Add items first')}</div>`}
     <table class="inv-items"><thead><tr><th style="width:42%">${invKind==='purchase'?L('الصنف / الخامة','Item / Material'):L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th><th></th></tr></thead><tbody id="invBody"></tbody></table>
-    ${snsCanSplitPurchase()?`<details class="panel" style="margin:10px 0;padding:12px">
+    ${snsCanSplitPurchase()?`<details open class="panel" style="margin:10px 0;padding:12px">
       <summary>${L('توزيع الاستلام على المخازن','Allocate receipt across warehouses')}</summary>
       <p class="hint">${L('اكتب الكمية في كل مخزن بوحدة المخزون. اترك البند فارغًا للاستلام في مخزن الفاتورة.','Use stock units for each warehouse. Leave a line blank to receive into the invoice warehouse.')}</p>
       <div id="snsPurchaseDistributionRows" oninput="snsChangePurchaseDistribution(event)"></div></details>`:''}
@@ -11133,7 +11184,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
   ${isSale&&s.tip>0?`<p class="hint" data-invoice-tip>${L('إكرامية ضمن الإجمالي','Staff tip included in total')} · ${money(s.tip)}</p>`:''}
   ${purchaseExpense?`<p class="hint" data-purchase-expense>${L('مصروف مدفوع منفصل عن الفاتورة','Paid expense separate from invoice')} ·
     ${esc(purchaseExpense.note)} · ${money(purchaseExpense.amount)} · ${esc(fatAcctName(purchaseExpense.acct))}</p>`:''}
-  ${s.invoiceNote?`<p class="hint">${L('ملاحظة الفاتورة','Invoice note')} · ${esc(s.invoiceNote)}</p>`:''}${s.voided?`<p class="hint">${L('فاتورة ملغاة','Voided invoice')} · ${esc(s.voided.date)}</p>`:''}<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--primary);padding-bottom:14px;margin-bottom:16px">
+  ${s.invoiceNote?`<p class="hint">${L('ملاحظة الفاتورة','Invoice note')} · ${esc(s.invoiceNote)}</p>`:''}${snsInvoiceVoidDetails(s)}<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--primary);padding-bottom:14px;margin-bottom:16px">
     <div><h2 style="color:var(--primary-d)">${esc(st.company)}</h2>${st.address?`<div style="font-size:12px;color:var(--muted)">${esc(st.address)}</div>`:''}${st.phone?`<div style="font-size:12px;color:var(--muted)">📞 ${esc(st.phone)}</div>`:''}${st.taxNumber?`<div style="font-size:12px;color:var(--muted)">${L('رقم ضريبي','Tax No')}: ${esc(st.taxNumber)}</div>`:''}</div>
     <div style="text-align:left"><div style="font-family:Cairo;font-weight:800;font-size:18px">${invNo(s)}</div><div style="font-size:12px;color:var(--muted)">${dsp(s.date)}</div>${db.branches.length>1&&s.branch?`<div style="font-size:11px;color:var(--muted)">🏢 ${esc(branchName(s.branch))}</div>`:''}</div></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px"><div>${isSale?L('العميل','Customer'):L('المورد','Supplier')}: <b>${esc(isSale?s.customerName:s.supplierName)||L('نقدي','Cash')}</b></div><div>${payBadge(s)}</div></div>${isSale&&s.orderType?`<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${L('نوع الطلب','Order type')}: <b>${orderTypeLabel(s.orderType)}</b>${s.tableNo?` · 🪑 ${L('طاولة','Table')} ${esc(s.tableNo)}`:''}${s.cashier?` · 👤 ${esc(s.cashier)}`:''}</div>`:''}
@@ -11293,9 +11344,12 @@ function snsPurchasePostedLinks(invoice){
     links.push(L('حساب الدفع الأصلي مش متاح','The original payment account is unavailable'));
   return links;
 }
+function snsPurchaseEditingPolicy(){
+  return `<p class="hint" data-purchase-edit-policy>${L('تعديل الشراء للمالك بدون مهلة أيام ثابتة. التصحيح حسب حالة الفاتورة: السعر والخصم أو المخزون والسداد والمستندات المرتبطة. الفترة المقفولة تراجع بمستند تصحيح في فترة مفتوحة، مع حفظ الأصل وسجل التدقيق.','The owner can request a purchase correction without a fixed age limit. The correction path depends on prices, stock, payments and linked documents. Closed periods require an adjustment in an open period; the original and audit history are retained.')}</p>`;
+}
 function snsPurchaseCorrectionLabel(invoice){
   return snsPurchasePostedLinks(invoice).length?
-    L('مراجعة الفاتورة والمستندات المرتبطة','Review invoice and linked documents'):
+    L('تعديل الشراء · مراجعة المستندات المرتبطة','Edit purchase · review linked documents'):
     L('تعديل فاتورة الشراء','Edit purchase invoice');
 }
 function snsPurchaseReviewAction(button){
@@ -11321,7 +11375,7 @@ function snsOpenPurchaseReview(invoice,reasons){
     data-action="${action}" onclick="snsPurchaseReviewAction(this)">${esc(label)}</button>`;
   openModal(`<div class="modal-h"><h3>${L('مراجعة فاتورة الشراء','Review purchase invoice')} ${esc(invNo(invoice))}</h3>
     <button class="x" type="button" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
-    <div class="modal-b"><p><b>${L('سبب قفل التعديل المباشر','Why direct editing is blocked')}</b></p>
+    <div class="modal-b">${snsPurchaseEditingPolicy()}<p><b>${L('سبب قفل التعديل المباشر','Why direct editing is blocked')}</b></p>
     <ul>${reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>
     ${order&&snsViewAccess('purchaseOrders')==='open'?button('order',L('فتح أمر الشراء','Open purchase order')+' #'+order.no):''}
     ${returns.length?`<p><b>${L('المرتجعات المسجلة','Recorded returns')}</b></p><ul>
@@ -11913,7 +11967,7 @@ async function editSale(id){
         <input id="snsSaleCorrectionReason" maxlength="250"></label>`);
   }
   renderInvLines();calcInv();}
-async function delSale(id){
+async function delSale(id,reason=''){
   const s=db.sales.find(x=>x.id===id);if(!s||s.voided)return;
   if(snsSoldReceiptPrice(s.id).length)return toast(L('تم تصحيح تكلفة الصنف. استخدم المرتجع لتصحيح الفاتورة.','Item cost has been adjusted. Use a return to correct the invoice.'),'err');
   const isManager_=isManager();
@@ -11933,15 +11987,15 @@ async function delSale(id){
   if((measured||s.posting)&&db.returns.some(r=>r.type==='sale'&&r.refId===id))return toast(L('الفاتورة عليها مرتجعات. استخدم المرتجع للكميات الباقية.','This invoice has returns. Return the remaining quantities.'),'err');
   const hasPayments=()=>db.cash.some(m=>m.ref===id&&m.invoicePayment)||s.installments?.some(line=>line.paid);
   if(s.posting&&(hasPayments()||s.tip))return toast(L('الفاتورة عليها تحصيل. استخدم تسوية أو مرتجع لتصحيحها.','The invoice has payments. Use a settlement or return to correct it.'),'err');
-  if(!await confirmBox(impact)||!db.sales.includes(s)||s.voided||!snsCanPost(s.date,today()))return;
+  if(!await confirmBox(impact)||!db.sales.includes(s)||s.voided||!isManager()||!snsCanPost(s.date,today()))return;
   if(s.posting&&(hasPayments()||s.tip))return;
   if((measured||s.posting)&&db.returns.some(r=>r.type==='sale'&&r.refId===id))return;
   if(!measured&&!s.posting)trashAdd('sale',s,'#'+s.no+' — '+(money?money(s.total):s.total));
   saleStockIn(s.items,L('إلغاء فاتورة','Cancel invoice')+' #'+s.no,id);
   fatReverseSalePay(s,L('إلغاء فاتورة','Cancel invoice')+' #'+s.no);
   if((s.dueAmount||0)>0&&s.customerId){const c=findCustomer(s.customerId);if(c)c.balance-=s.dueAmount;}
-  logAudit(L('إلغاء فاتورة بيع','Cancel sale invoice'),`${invNo(s)} — ${money(s.total)} — ${L('بواسطة','by')}: ${currentUserName()}`);
-  if(s.posting){s.voided={date:today(),by:currentUserName(),at:new Date().toISOString()};s.dueAmount=0;}
+  logAudit(L('إلغاء فاتورة بيع','Cancel sale invoice'),`${invNo(s)} — ${money(s.total)} — ${L('بواسطة','by')}: ${currentUserName()} — ${reason}`);
+  if(s.posting){s.voided={date:today(),by:currentUserName(),at:new Date().toISOString(),reason};s.dueAmount=0;}
   else db.sales=db.sales.filter(x=>x.id!==id);
   save();go('sales');
   toast(L('تم إلغاء الفاتورة وعكس تأثيراتها','Invoice cancelled and reversed'));}
@@ -13411,7 +13465,7 @@ function saveCash(type){
 }
 
 /* Expenses */
-views.expenses=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-ghost" onclick="exportExpensesExcel()">📊 ${L('Excel','Excel')}</button><button class="btn btn-ghost" onclick="recExpForm('')">🔄 ${L('مصروف دوري','Recurring')}</button><button class="btn btn-accent" onclick="expenseForm()">+ ${L('مصروف','Expense')}</button>`;
+views.expenses=()=>{document.getElementById('topActions').innerHTML=`<button type="button" class="btn btn-ghost" onclick="snsReviewRecurringDue()">${L('مراجعة المصروفات المستحقة','Review due expenses')}</button><button class="btn btn-ghost" onclick="exportExpensesExcel()">📊 ${L('Excel','Excel')}</button><button class="btn btn-ghost" onclick="recExpForm('')">🔄 ${L('مصروف دوري','Recurring')}</button><button class="btn btn-accent" onclick="expenseForm()">+ ${L('مصروف','Expense')}</button>`;
   const legacyRecurring=(db.recurringExpenses||[]).filter(row=>!row.commitment);
   const month=today().slice(0,7),monthExp=db.expenses.filter(e=>e.date.slice(0,7)===month).reduce((s,e)=>s+e.amount,0),totalExp=db.expenses.reduce((s,e)=>s+e.amount,0);
   const byCat={};db.expenses.forEach(e=>byCat[e.cat]=(byCat[e.cat]||0)+e.amount);
@@ -13836,7 +13890,7 @@ function snsSettingsJumpLinks(){
   const links=[
     ['sns-settings-profile',L('بيانات المحل','Shop profile')],
     ['sns-settings-print',L('الفواتير والطباعة','Invoices & printing')],
-    ['sns-settings-branches',L('الفروع','Branches')],
+    ['sns-settings-branches',L('الفروع والمخازن','Branches & warehouses')],
     ['sns-settings-team',L('المستخدمون والصلاحيات','Users & permissions')],
     ['sns-settings-backup',L('النسخ والأمان','Backup & safety')]
   ];
@@ -13902,7 +13956,7 @@ views.settings=()=>{const st=db.settings;
       <button class="btn btn-primary" onclick="saveBrand()">${L('تطبيق','Apply')}</button>
       <div class="hint" style="margin-top:12px">💡 ${L('اللون الرئيسي يغير لون النظام كله. الشعار يظهر على الفواتير المطبوعة.','Primary color changes the whole system. Logo appears on printed invoices.')}</div>
     </div></div>
-    <div class="panel" id="sns-settings-branches" style="max-width:680px;scroll-margin-top:16px"><div class="panel-h"><h3>🏢 ${L('الفروع','Branches')}</h3><button class="btn btn-primary btn-sm" onclick="branchForm()">+ ${L('فرع','Branch')}</button></div><div class="panel-b">
+    <div class="panel" id="sns-settings-branches" style="max-width:680px;scroll-margin-top:16px"><div class="panel-h"><h3>🏢 ${L('الفروع والمخازن','Branches & warehouses')}</h3><button class="btn btn-primary btn-sm" onclick="snsAddWarehouse()">+ ${L('إضافة مخزن','Add warehouse')}</button></div><div class="panel-b">
       <table><tbody>${db.branches.map(b=>`<tr><td><b>${esc(b.name)}</b>${b.id===activeBranch()?` <span class="badge ok">${L('النشط','Active')}</span>`:''}<div style="font-size:11px;color:var(--muted)">${esc(b.phone)||''} ${esc(b.address)||''}</div></td><td style="text-align:left"><div class="row-acts" style="justify-content:flex-end"><button class="iconbtn" onclick="branchForm('${b.id}')">✏️</button>${db.branches.length>1?`<button class="iconbtn del" onclick="delBranch('${b.id}')">🗑️</button>`:''}</div></td></tr>`).join('')}</tbody></table>
       <div class="hint" style="margin:14px">💡 ${L('بدّل الفرع النشط من القائمة أعلى الشاشة. كل فاتورة تُسجَّل على فرعها.','Switch the active branch from the top bar. Each invoice is stamped with its branch.')}</div></div></div>
     <div class="panel" id="sns-settings-team" style="max-width:680px;scroll-margin-top:16px"><div class="panel-h"><h3>🔑 ${L('الصلاحيات والمستخدمون','Roles & Users')}</h3><span class="badge ok">${L('أنت','You')}: ${roleName(st.role||'manager')}</span></div><div class="panel-b pad">
@@ -14112,12 +14166,22 @@ async function renderSnapList(){const el=document.getElementById('snapList');if(
     ${snaps.map(s=>{const d=new Date(s.at);const dt=d.toLocaleDateString(LANG==='ar'?'ar-EG':'en-US')+' '+d.toLocaleTimeString(LANG==='ar'?'ar-EG':'en-US',{hour:'2-digit',minute:'2-digit'});
     return `<tr><td>${dt}</td><td><span class="badge muted">${RT[s.reason]||s.reason}</span></td><td class="t-num">${s.sales}</td><td style="text-align:left"><button class="btn btn-ghost btn-sm" onclick="restoreSnapshot('${s.id}')">↩️ ${L('استعادة','Restore')}</button></td></tr>`}).join('')}</tbody></table>`:`<div class="empty"><span class="big">🕒</span>${L('لا توجد نسخ بعد','No snapshots yet')}</div>`;}
 function saveAutoBackup(v){db.settings.autoBackup=v;save();toast(L('تم الحفظ','Saved'));}
-function branchForm(id){const b=id?db.branches.find(x=>x.id===id):{name:'',phone:'',address:''};
+function snsAddWarehouse(){
+  if(!snsOwnsStock())return;
+  branchForm();
+  document.querySelector('#modal .modal-h h3').textContent=L('إضافة مخزن','Add warehouse');
+  const label=document.querySelector('#modal .modal-b .field label');
+  if(label)label.textContent=L('اسم المخزن','Warehouse name');
+  document.querySelector('#modal .modal-b').insertAdjacentHTML('afterbegin',`<p class="hint">${L('المخزن الجديد يبدأ بدون رصيد. وزّع كمية الصنف الجديد عند إضافته أو انقل كمية من مخزن قائم. إضافة المخزن لا تضاعف أي رصيد. المخازن والفروع تستخدم نفس حد الباقة الحالي.','A new warehouse starts empty. Allocate a new item on creation or transfer existing stock. Creating a warehouse never duplicates stock. Warehouses and branches share the existing plan limit.')}</p>`);
+}
+function branchForm(id){if(!isManager())return;const b=id?db.branches.find(x=>x.id===id):{name:'',phone:'',address:''};
   openModal(`<div class="modal-h"><h3>${id?L('تعديل فرع','Edit Branch'):L('فرع جديد','New Branch')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b"><div class="field"><label>${L('اسم الفرع','Branch name')}</label><input id="b_name" value="${esc(b.name)}"></div>
     <div class="grid2"><div class="field"><label>${L('الهاتف','Phone')}</label><input id="b_phone" type="tel" inputmode="tel" value="${esc(b.phone)}"></div><div class="field"><label>${L('العنوان','Address')}</label><input id="b_addr" value="${esc(b.address)}"></div></div></div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveBranch('${id||''}')">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);}
-function saveBranch(id){const name=document.getElementById('b_name').value.trim();if(!name)return toast(L('اكتب اسم الفرع','Enter branch name'),'err');
+function saveBranch(id){if(!isManager()||!document.querySelector('#modalBg.open #b_name'))return;const name=document.getElementById('b_name').value.trim();if(!name)return toast(L('اكتب اسم الفرع','Enter branch name'),'err');
+  if(db.branches.some(b=>b.id!==id&&b.name.normalize('NFKC').trim().toLocaleLowerCase()===name.normalize('NFKC').toLocaleLowerCase()))return toast(L('اسم المخزن أو الفرع موجود بالفعل','Warehouse or branch name already exists'),'err');
+  if(id&&!db.branches.some(b=>b.id===id))return;
   const d={name,phone:document.getElementById('b_phone').value.trim(),address:document.getElementById('b_addr').value.trim()};
   if(id)Object.assign(db.branches.find(x=>x.id===id),d);
   else{
@@ -14127,8 +14191,10 @@ function saveBranch(id){const name=document.getElementById('b_name').value.trim(
     }
     db.branches.push({id:uid(),...d});
   }
-  save();closeModal();renderBranchSel();views.settings();toast(L('تم الحفظ','Saved'));}
-async function delBranch(id){if(db.branches.length<=1)return;if(!await confirmBox(L('حذف الفرع؟','Delete branch?')))return;db.branches=db.branches.filter(x=>x.id!==id);if(activeBranch()===id)db.settings.activeBranch=db.branches[0].id;save();renderBranchSel();views.settings();toast(L('تم الحذف','Deleted'));}
+  logAudit(id?L('تعديل مخزن أو فرع','Edit warehouse or branch'):L('إضافة مخزن أو فرع','Add warehouse or branch'),name);
+  const returnTo=current==='branchStock'?'branchStock':'settings';save();closeModal();renderBranchSel();go(returnTo);toast(L('تم الحفظ','Saved'));}
+async function delBranch(id){if(!isManager()||db.branches.length<=1)return;
+  if(db.products.some(p=>Number(p.bq?.[id])!==0&&p.bq?.[id]!=null)||V2_KINDS.some(kind=>kind!=='branches'&&Array.isArray(db[kind])&&db[kind].some(row=>row.branch===id||row.from===id||row.to===id||row.items?.some(item=>Object.hasOwn(item.receivedByWarehouse||{},id)))))return toast(L('المخزن مرتبط برصيد أو مستندات. احتفظ به لحماية تاريخ الحسابات والمخزون.','This warehouse has stock or linked documents. Keep it to protect stock and accounting history.'),'err');if(!await confirmBox(L('حذف الفرع؟','Delete branch?')))return;db.branches=db.branches.filter(x=>x.id!==id);if(activeBranch()===id)db.settings.activeBranch=db.branches[0].id;save();renderBranchSel();views.settings();toast(L('تم الحذف','Deleted'));}
 async function snsLocalPinDigest(pin,salt){
   const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
   const bytes=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(salt.match(/../g),byte=>parseInt(byte,16)),
@@ -14371,7 +14437,7 @@ function globalSearchRun(q){
   const inv=snsViewAccess('sales')==='open'?db.sales.filter(s=>('#'+s.no).includes(q)||matches(s.customerName,q)).slice(-6).reverse():[];
   const result=(kind,id,name,details)=>`<button type="button" class="sns-search-result" data-result-kind="${kind}" data-result-id="${esc(id)}"><span>${esc(name)}</span><small>${esc(details)}</small></button>`;
   const group=(title,rows)=>rows.length?`<h4 class="muted" style="margin-top:8px">${title}</h4>${rows.join('')}`:'';
-  const html=group(L('الأصناف','Items'),prods.map(p=>result('products',p.id,p.name,p.sku||p.barcode||'')))+
+  const html=group(L('الأصناف','Items'),prods.map(p=>result('products',p.id,p.name,[p.sku||p.barcode||'',snsCanLookupWarehouses()&&fatShowsInStock(p)?snsOwnerStockText(p):''].filter(Boolean).join(' · '))))+
     group(L('العملاء','Customers'),custs.map(c=>result('customers',c.id,c.name,c.phone||'')))+
     group(L('الفواتير','Invoices'),inv.map(s=>result('invoice',s.id,'#'+s.no+' · '+(s.customerName||L('نقدي','Cash')),money(s.total))));
   box.innerHTML=html||`<div style="font-size:13px;color:var(--muted);text-align:center;padding:20px">${L('مفيش نتائج','No results')}</div>`;
@@ -14622,15 +14688,83 @@ function _legacy_empOutstandingAdvances(e){
   const ded=(e.payments||[]).reduce((a,p)=>a+(+p.adv||0),0);
   return Math.max(0,adv-ded);
 }
+function snsStaffFinanceAllowed(){
+  return fatCan('manageStaff')&&(!CURRENT_ORG||['manager','accountant'].includes(CURRENT_ROLE));
+}
+async function snsStaffFinanceReady(employee){
+  if(!snsStaffFinanceAllowed()){snsStaffFinanceDenied();return false;}
+  if(!CURRENT_ORG)return true;
+  if(!V2_READY||V2_PENDING_BATCH||snsReadOutbox()||window._syncLock){toast(L('كمّل المزامنة قبل تسجيل حركة موظف جديدة.','Finish syncing before another employee transaction.'),'err');return false;}
+  if(employee&&V2_SNAP.employees?.[employee.id]!==snapStr(employee)){toast(L('سجل الموظف فيه تغيير لم يتأكد على السحابة. كمّل المزامنة أولًا.','The employee record has unconfirmed changes. Finish syncing first.'),'err');return false;}
+  if(CURRENT_ROLE==='manager')return true;
+  const org=CURRENT_ORG,user=CURRENT_UID;
+  try{
+    const {data,error}=await sb.rpc('sns_can_post_staff_finance',{p_org:org});
+    if(!error&&data===true&&org===CURRENT_ORG&&user===CURRENT_UID)return true;
+  }catch(error){}
+  toast(L('تحديث صلاحية رواتب المحاسب غير متاح على الخادم. لم تُسجَّل حركة.','Accountant payroll permission is unavailable on the server. No movement was recorded.'),'err');
+  return false;
+}
+function snsStaffFinanceDenied(){
+  return toast(L('صرف الرواتب والسلف وتحصيلها يحتاج صلاحية الإدارة المتاحة على الخادم.','Salary and advance transactions require the management permission available on the server.'),'err');
+}
+function snsStaffSavedMessage(employee,ar,en){
+  const synced=!CURRENT_ORG||V2_SNAP.employees?.[employee.id]===snapStr(employee);
+  toast(synced?L(ar,en):L('الحركة محفوظة على الجهاز وتنتظر تأكيد السحابة. راجع المزامنة قبل تسليم الفلوس.','Saved on this device, awaiting cloud confirmation. Review sync before handing over money.'),synced?'ok':'warn');
+}
+function snsStaffPaymentContext(employee){
+  return {org:CURRENT_ORG,user:CURRENT_UID,role:CURRENT_ORG?CURRENT_ROLE:db.settings.role,
+    branch:activeBranch(),date:today(),salary:employee.salary,ledger:JSON.stringify([employee.advances,employee.payments,employee.advRepays])};
+}
+const snsStaffPaymentsBusy=new WeakSet();
+async function snsStaffPayment(employee,amount,kind,options={}){
+  if(!snsStaffFinanceAllowed()){snsStaffFinanceDenied();return false;}
+  if(!employee||!db.employees.includes(employee)||!SNSFinanceCore.amount(amount)||!['advance','repayment'].includes(kind)||
+    snsStaffPaymentsBusy.has(employee))return false;
+  const context=options.context||snsStaffPaymentContext(employee);
+  const active=()=>snsStaffFinanceAllowed()&&db.employees.includes(employee)&&
+    JSON.stringify(snsStaffPaymentContext(employee))===JSON.stringify(context)&&
+    (!options.form||options.form.closest('#modalBg.open'))&&(!options.isCurrent||options.isCurrent());
+  if(!active()||!db.branches.some(row=>row.id===context.branch)||!snsCanPost(context.date))return false;
+  snsStaffPaymentsBusy.add(employee);
+  try{
+    if(!await snsStaffFinanceReady(employee))return false;
+    if(!active()){toast(L('البيانات اتغيّرت. راجع العملية قبل الحفظ.','Data changed. Review the transaction before saving.'),'err');return false;}
+    const account=options.account??await fatAskAccount(kind==='advance'?L('السلفة تتخصم من','Advance paid from'):L('سداد السلفة يدخل في','Repayment into'),'cash');
+    if(account===null)return false;
+    if(!active()){toast(L('البيانات أو الصلاحية اتغيّرت. افتح العملية من جديد.','Data or permissions changed. Open the transaction again.'),'err');return false;}
+    if(!snsPaymentAccountExists(account)){toast(L('اختر حسابًا متاحًا للصرف أو التحصيل.','Choose an available payment or collection account.'),'err');return false;}
+    if(!snsCanPost(context.date))return false;
+    if(kind==='repayment'&&amount>empOutstandingAdvances(employee)){toast(L('مبلغ السداد أكبر من المتبقي. راجع كشف الموظف.','Repayment exceeds the balance. Review the employee statement.'),'err');return false;}
+    const note=String(options.note||'').trim();
+    if(note.length>250)return false;
+    const id=uid(),deduction=options.deduction||'none';
+    const record={id,date:context.date,ts:new Date().toISOString(),amount,note,acct:account,branch:context.branch,user:currentUserName()};
+    if(kind==='advance')Object.assign(record,{dedType:deduction,dedMonths:deduction==='split2'?2:deduction==='split3'?3:deduction==='next'?1:0,dedPaid:0});
+    const description=(kind==='advance'?L('سلفة','Advance'):L('سداد سلفة','Advance repayment'))+' · '+employee.name;
+    const previousCashLength=db.cash.length;
+    addCash(kind==='advance'?'out':'in',amount,description,id,account,context.date);
+    const cash=db.cash.at(-1);
+    if(db.cash.length!==previousCashLength+1)throw new Error('SNS_STAFF_CASH_NOT_CREATED');
+    Object.assign(cash,{branch:context.branch,employeePayment:{employee:employee.id,kind,amount,id},
+      postingLines:[snsPostingLine('1310',kind==='advance'?amount:-amount),snsPostingLine(snsCashAccount(account),kind==='advance'?-amount:amount)]});
+    const collection=kind==='advance'?'advances':'advRepays';
+    (employee[collection]||=[]).push(record);
+    logAudit(kind==='advance'?L('سلفة موظف','Employee advance'):L('سداد سلفة','Advance repaid'),employee.name+' · '+money(amount)+' · '+account);
+    Object.assign(db.audit.at(-1),{actorId:CURRENT_UID||null,staffFinance:{id,employee:employee.id,kind,amount}});
+    bumpOps();await save();return true;
+  }finally{snsStaffPaymentsBusy.delete(employee);}
+}
 /* صرف سلفة سريعة من شاشة السلف مع اختيار الموظف */
 async function giveAdvanceQuick(){
+  if(!snsStaffFinanceAllowed())return snsStaffFinanceDenied();
   const emps=db.employees||[];
   if(!emps.length)return toast(L('لا يوجد موظفون','No employees yet'),'err');
   const opts=emps.map(e=>`<option value="${e.id}">${esc(e.name)}${empOutstandingAdvances(e)?' (سُلف: '+money(empOutstandingAdvances(e))+')':''}</option>`).join('');
   openModal(`<div class="modal-h"><h3>💰 ${L('صرف سلفة','Pay Advance')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b">
     <div class="field"><label>${L('الموظف','Employee')}</label><select id="adv_emp">${opts}</select></div>
-    <div class="field"><label>${L('المبلغ','Amount')}</label><input type="number" inputmode="decimal" id="adv_amt" min="1" placeholder="0" style="font-size:18px;font-weight:700"></div>
+    <div class="field"><label>${L('المبلغ','Amount')}</label><input type="number" inputmode="decimal" id="adv_amt" min="0.01" step="0.01" placeholder="0" style="font-size:18px;font-weight:700"></div>
     <div class="field"><label>${L('طريقة الخصم','Deduction method')}</label>
       <select id="adv_ded">
         <option value="none">${L('بدون خصم تلقائي (يدوي)','No auto deduction')}</option>
@@ -14640,6 +14774,7 @@ async function giveAdvanceQuick(){
       </select>
     </div>
     <div class="field"><label>${L('ملاحظة','Note')}</label><input id="adv_note" placeholder="${L('سبب السلفة (اختياري)','Reason (optional)')}"></div>
+    <label class="field">${L('حساب صرف السلفة','Advance paid from')}<select id="adv_account">${fatPosAcctOptions('cash')}</select></label>
     <div id="adv_preview" style="font-size:12px;color:var(--muted);padding:8px;border-radius:8px;background:var(--bg);margin-top:4px"></div>
   </div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveAdvanceQuick()">💰 ${L('صرف','Pay')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
@@ -14653,34 +14788,43 @@ function _advPreview(){
   let msg='';
   if(ded==='none')msg=L('ستُسجَّل السلفة بدون خصم تلقائي — اخصمها يدوياً من الراتب','Advance recorded without auto-deduction');
   else if(ded==='next')msg=L('سيُخصم ','Will deduct ')+money(amt)+L(' كاملاً من أول راتب',' from next salary');
-  else if(ded==='split2')msg=L('سيُخصم ','Will deduct ')+money(Math.ceil(amt/2))+L(' لمدة شهرين',' for 2 months');
-  else msg=L('سيُخصم ','Will deduct ')+money(Math.ceil(amt/3))+L(' لمدة 3 أشهر',' for 3 months');
+  else {
+    const count=ded==='split2'?2:3,cents=Math.round(amt*100),monthly=Math.ceil(cents/count),parts=[];
+    let remaining=cents;for(let i=0;i<count;i++){const part=Math.min(monthly,remaining);parts.push(money(part/100));remaining-=part;}
+    msg=L('أقساط السلفة: ','Advance instalments: ')+parts.join(' + ');
+  }
   p.innerHTML='📋 '+msg;}
 async function saveAdvanceQuick(){
-  const eid=document.getElementById('adv_emp').value;
-  const amt=+document.getElementById('adv_amt').value||0;
-  const ded=document.getElementById('adv_ded').value;
-  const note=document.getElementById('adv_note').value.trim();
-  if(!eid||amt<=0)return toast(L('اختر موظف وأدخل مبلغ','Choose employee and amount'),'err');
-  const e=db.employees.find(x=>x.id===eid);if(!e)return;
-  e.advances=e.advances||[];
-  e.advances.push({id:uid(),date:today(),ts:new Date().toISOString(),amount:amt,note,dedType:ded,dedMonths:ded==='split2'?2:ded==='split3'?3:ded==='next'?1:0,dedPaid:0});
-  var _aq2=await fatAskAccount(L('السلفة تتخصم من','Advance paid from'),'cash');if(_aq2===null)return;addCash('out',amt,L('سلفة','Advance')+': '+e.name,null,_aq2);
-  logAudit(L('سلفة موظف','Employee advance'),`${e.name} — ${money(amt)}${ded!=='none'?' ('+L('خصم تلقائي','auto-deduct')+')':''}`);
-  bumpOps();save();closeModal();views.advances();
-  toast('💰 '+L('تم صرف السلفة','Advance paid')+': '+money(amt)+' → '+e.name);}
-async function giveAdvance(id){
-  const e=db.employees.find(x=>x.id===id);if(!e)return;
-  const out=empOutstandingAdvances(e);
-  const amtS=await promptBox(L(`سلفة لـ${e.name}${out?` (سُلف معلّقة: ${money(out)})`:''}:`,`Advance for ${e.name}${out?` (outstanding: ${money(out)})`:''}:`),{type:'number'});
-  if(amtS===null)return;const amt=+amtS||0;if(amt<=0)return;
-  const note=await promptBox(L('ملاحظة (اختياري):','Note (optional):'))||'';
-  e.advances=e.advances||[];
-  e.advances.push({id:uid(),date:today(),ts:new Date().toISOString(),amount:amt,note});
-  var _aa=await fatAskAccount(L('السلفة تتخصم من','Advance paid from'),'cash');if(_aa===null)return;addCash('out',amt,`${L('سلفة','Advance')}: ${e.name}`,null,_aa);
-  logAudit(L('سلفة موظف','Employee advance'),`${e.name} — ${money(amt)}`);
-  bumpOps();save();views.employees();toast(L('تم صرف السلفة','Advance paid')+` · ${money(amt)}`);
+  const input=document.getElementById('adv_amt');
+  const form=input?.closest('.modal-b');
+  if(!form?.closest('#modalBg.open'))return;
+  const employee=db.employees.find(row=>row.id===document.getElementById('adv_emp')?.value);
+  const amount=SNSFinanceCore.amount(input.value);
+  const deduction=document.getElementById('adv_ded')?.value;
+  if(!employee||!amount||!['none','next','split2','split3'].includes(deduction))
+    return toast(L('اختر موظفًا ومبلغًا صحيحًا بخانتين عشريتين كحد أقصى','Choose an employee and a valid amount with at most two decimal places'),'err');
+  const account=document.getElementById('adv_account')?.value;
+  const note=document.getElementById('adv_note')?.value.trim()||'',value=input.value;
+  const isCurrent=()=>input.value===value&&document.getElementById('adv_account')?.value===account&&
+    document.getElementById('adv_emp')?.value===employee.id&&document.getElementById('adv_ded')?.value===deduction&&document.getElementById('adv_note')?.value.trim()===note;
+  if(await snsStaffPayment(employee,amount,'advance',{form,account,deduction,note,isCurrent})){
+    closeModal();views.advances();snsStaffSavedMessage(employee,'تم صرف السلفة','Advance paid');
+  }
 }
+async function giveAdvance(id){
+  if(!snsStaffFinanceAllowed())return snsStaffFinanceDenied();
+  const employee=db.employees.find(row=>row.id===id);if(!employee)return;
+  const context=snsStaffPaymentContext(employee);
+  const entered=await promptBox(L('مبلغ السلفة للموظف','Employee advance amount')+' · '+employee.name,{type:'number'});
+  if(entered===null)return;
+  const amount=SNSFinanceCore.amount(entered);if(!amount)return toast(L('راجع مبلغ السلفة','Check the advance amount'),'err');
+  const note=await promptBox(L('ملاحظة (اختياري)','Note (optional)'),{value:''});
+  if(note===null)return;
+  if(await snsStaffPayment(employee,amount,'advance',{context,note})){
+    views.employees();snsStaffSavedMessage(employee,'تم صرف السلفة','Advance paid');
+  }
+}
+
 async function delEmployee(id){
   if(!await confirmBox(L('حذف الموظف؟ تقدر ترجّعه من السلة','Delete employee? Restore from trash')))return;
   var _oem=db.employees.find(x=>x.id===id);if(_oem)trashAdd('employee',_oem,_oem.name||'');
@@ -14689,13 +14833,14 @@ async function delEmployee(id){
 
 async function paySalary(id){
   const e=db.employees.find(x=>x.id===id);if(!e)return;
+  if(!await snsStaffFinanceReady(e))return;
   // اختيار الشهر — افتراضي الشهر الحالي، لكن قابل للتغيير
   const selMonth=await promptBox(
     L('اختر شهر الصرف (مثال: 2026-07)','Select payroll month (e.g. 2026-07)'),
     {value:today().slice(0,7)});
   if(!selMonth)return;
-  const month=selMonth.trim().slice(0,7);
-  if(!/^\d{4}-\d{2}$/.test(month))return toast(L('صيغة الشهر غلط — مثال: 2026-07','Invalid month format — e.g. 2026-07'),'err');
+  const month=snsDigits(selMonth.trim());
+  if(!SNSFinanceCore.payrollMonth(month))return toast(L('صيغة الشهر غلط — مثال: 2026-07','Invalid month format — e.g. 2026-07'),'err');
   window._payMonth=month;
   const already=(e.payments||[]).find(p=>p.month===month);
   if(already)return toast(L('راتب الشهر ده اتسجل بالفعل. راجع كشف الموظف.','This month’s salary is already recorded. Check the employee statement.'),'err');
@@ -14710,7 +14855,7 @@ async function paySalary(id){
     <div class="grid2">
       <div class="field"><label>➖ ${L('جزاءات/خصومات','Penalties')}</label><input id="sl_pen" type="number" inputmode="decimal" step="0.5" value="0" oninput="calcPayslip(${base})"></div>
       <div class="field"><label>➖ ${L('سُلف مخصومة هذا الشهر','Advances this month')}</label>
-        <input id="sl_adv" type="number" inputmode="decimal" step="0.5" value="${empMonthlyAdvanceDue(e)||empOutstandingAdvances(e)}" oninput="calcPayslip(${base})">
+        <input id="sl_adv" type="number" inputmode="decimal" step="0.5" value="${Math.min(empMonthlyAdvanceDue(e),empOutstandingAdvances(e))}" oninput="calcPayslip(${base})">
         ${empOutstandingAdvances(e)>0?`<div style="font-size:11px;color:var(--muted);margin-top:3px">💡 ${L('إجمالي السُلف المتبقية','Total outstanding')}: ${money(empOutstandingAdvances(e))}</div>`:''}
       </div>
     </div>
@@ -14747,14 +14892,18 @@ function calcPayslip(base){
   const a=document.getElementById('sl_absCalc');if(a)a.textContent=L('خصم الغياب','Absence deduction')+`: ${money(v.absTotal)} (${v.absD} ${L('يوم','d')}${v.absM?` + ${money(v.absM)} ${L('يدوي','manual')}`:''})`;
   const n=document.getElementById('sl_net');if(n)n.textContent=money(v.net);
 }
-async function confirmPaySalary(id){if(typeof fatCan==='function'&&!fatCan('manageStaff'))return toast(L('مالكش صلاحية صرف الرواتب','No permission'),'err');
+async function confirmPaySalary(id){if(!snsStaffFinanceAllowed())return snsStaffFinanceDenied();if(typeof fatCan==='function'&&!fatCan('manageStaff'))return toast(L('مالكش صلاحية صرف الرواتب','No permission'),'err');
   const e=db.employees.find(x=>x.id===id);if(!e)return;
   const month=window._payMonth||today().slice(0,7);
+  if(!SNSFinanceCore.payrollMonth(month))return toast(L('صيغة الشهر غلط','Invalid payroll month'),'err');
   const v=payslipValues(+e.salary||0);
   const note=document.getElementById('sl_note')?.value.trim()||'';
   const form=document.getElementById('sl_account');
   const date=today(),branch=activeBranch(),account=form?.value;
   if(!form?.closest('#modalBg.open')||!snsPaymentAccountExists(account)||!snsCanPost(date))return;
+  const context=snsStaffPaymentContext(e),draft=JSON.stringify(v);
+  if(!await snsStaffFinanceReady(e)||!form.closest('#modalBg.open')||!db.employees.includes(e)||
+    JSON.stringify(snsStaffPaymentContext(e))!==JSON.stringify(context)||JSON.stringify(payslipValues(+e.salary||0))!==draft||form.value!==account||window._payMonth!==month)return;
   if(![v.inc,v.bon,v.pen,v.adv,v.absD,v.absM,v.net].every(value=>Number.isFinite(value)&&value>=0)||
     v.adv>empOutstandingAdvances(e)||v.adv>Math.max(0,v.base+v.inc+v.bon-v.pen-v.absTotal))
     return toast(L('راجع الخصومات والسلف قبل الصرف','Check deductions and advances before paying'),'err');
@@ -14780,9 +14929,11 @@ async function confirmPaySalary(id){if(typeof fatCan==='function'&&!fatCan('mana
   });
   const description=`${L('راتب','Salary')}: ${e.name} (${month})`;
   addCash('out',net,description,paymentId,account,date);
-  db.expenses.push({id:uid(),date,branch,cat:L('رواتب','Salaries'),amount:gross,note:description,acct:account,payrollPaymentId:paymentId});
+  if(net>0)Object.assign(db.cash.at(-1),{employeePayment:{employee:e.id,kind:'salary',id:paymentId,amount:net}});
+  db.expenses.push({id:uid(),date,branch,cat:L('رواتب','Salaries'),amount:gross,note:description,acct:account,payrollPaymentId:paymentId,employeeId:e.id});
   logAudit(L('صرف راتب','Pay salary'),`${e.name} ${month} — ${L('صافي','net')} ${money(v.net)}`);
-  bumpOps();save();closeModal();views.employees();toast(L('تم صرف الراتب','Salary paid')+` · ${money(v.net)}`);}
+  Object.assign(db.audit.at(-1),{actorId:CURRENT_UID||null,staffFinance:{id:paymentId,employee:e.id,kind:'salary',amount:net}});
+  bumpOps();await save();closeModal();views.employees();snsStaffSavedMessage(e,L('تم صرف الراتب','Salary paid')+' · '+money(v.net),L('تم صرف الراتب','Salary paid')+' · '+money(v.net));}
 
 /* Monthly payroll report across all employees */
 function payrollReport(month){
@@ -15513,7 +15664,7 @@ window.addEventListener('popstate',()=>{
   }
   if(entry==='signin'||entry==='signup'||new URL(location.href).searchParams.has('snsPlanOffer'))fatSetMode('online');
   try{
-    const lang=localStorage.getItem('sns_public_lang');
+    const lang=entryParams.get('lang')||localStorage.getItem('sns_public_lang');
     if(lang==='en'||lang==='ar'){db.settings.lang=lang;applyLang();}
   }catch(error){}
   // بوابة اختيار النظام: أول مرة يختار العميل أونلاين/أوفلاين
@@ -16755,16 +16906,20 @@ function advTotals(e){
   var cashRep=(e.advRepays||[]).reduce(function(a,x){return a+(+x.amount||0);},0);
   return {given:given,viaSalary:viaSalary,cashRep:cashRep,out:empOutstandingAdvances(e)};}
 async function advRepay(id){
-  var e=db.employees.find(function(x){return x.id===id;});if(!e)return;
-  var out=empOutstandingAdvances(e);if(out<=0)return toast(L('لا توجد سلف معلّقة','No outstanding advances'),'err');
-  var s=await promptBox(L('مبلغ السداد النقدي (المتبقي '+money(out)+'):','Cash repayment (outstanding '+money(out)+'):'),{type:'number'});
-  if(s===null)return;var amt=Math.round((+s||0)*100)/100;
-  if(amt<=0)return;if(amt>out)return toast(L('أكبر من المتبقي','More than outstanding'),'err');
-  e.advRepays=e.advRepays||[];
-  e.advRepays.push({id:uid(),date:today(),ts:new Date().toISOString(),amount:amt,user:currentUserName()});
-  var _ar=await fatAskAccount(L('سداد السلفة يدخل في','Repayment into'),'cash');if(_ar===null)return;addCash('in',amt,L('سداد سلفة','Advance repayment')+': '+e.name,null,_ar);
-  logAudit(L('سداد سلفة','Advance repaid'),e.name+' — '+money(amt));
-  save();views.advances();toast(L('تم تسجيل السداد','Repayment recorded'));}
+  if(!snsStaffFinanceAllowed())return snsStaffFinanceDenied();
+  const employee=db.employees.find(row=>row.id===id);if(!employee)return;
+  const outstanding=empOutstandingAdvances(employee);
+  if(outstanding<=0)return toast(L('لا توجد سلف معلّقة','No outstanding advances'),'err');
+  const context=snsStaffPaymentContext(employee);
+  const entered=await promptBox(L('مبلغ السداد (المتبقي ','Repayment (outstanding ')+money(outstanding)+')',{type:'number'});
+  if(entered===null)return;
+  const amount=SNSFinanceCore.amount(entered);
+  if(!amount||amount>outstanding)return toast(L('راجع مبلغ السداد والمتبقي','Check the repayment and outstanding balance'),'err');
+  if(await snsStaffPayment(employee,amount,'repayment',{context})){
+    views.advances();snsStaffSavedMessage(employee,'تم تسجيل السداد','Repayment recorded');
+  }
+}
+
 function advStatement(id){
   var e=db.employees.find(function(x){return x.id===id;});if(!e)return;
   var moves=[];
@@ -18936,16 +19091,31 @@ function snsCommitmentUpdate(form){
 }
 
 /* 2) RECURRING EXPENSES (مصاريف متكررة تلقائية) */
-function recExpDue(r){
-  if(r.commitment||!r.active)return false;
-  if(!r.lastCreated)return true;
-  var t=today();var last=r.lastCreated;
-  if(r.freq==='daily')return t>last;
-  if(r.freq==='weekly'){var d=Math.floor((new Date(t)-new Date(last+'T12:00:00'))/86400000);return d>=7;}
-  if(r.freq==='monthly'){var lm=new Date(last+'T12:00:00');var nm=new Date(lm);nm.setMonth(nm.getMonth()+1);return new Date(t+'T12:00:00')>=nm;}
-  if(r.freq==='yearly'){var ly=new Date(last+'T12:00:00');var ny=new Date(ly);ny.setFullYear(ny.getFullYear()+1);return new Date(t+'T12:00:00')>=ny;}
-  return false;}
+function recExpDue(row){
+  if(row.commitment||!row.active)return false;
+  const schedule=SNSFinanceCore.recurringSchedule(row,today());
+  return !!schedule&&today()>=schedule.due;
+}
+function snsReviewRecurringDue(){
+  if(!snsCanManageCommitments())return;
+  const branch=activeBranch(),date=today(),org=CURRENT_ORG,user=CURRENT_UID;
+  const list=()=>(db.recurringExpenses||[]).filter(row=>!row.commitment&&(!row.branch||row.branch===branch)&&recExpDue(row));
+  const rows=list(),snapshot=JSON.stringify(rows);
+  openModal(`<div class="modal-h"><h3>${L('المصروفات المستحقة','Due recurring expenses')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b"><p>${L('راجع الحساب والمبلغ قبل تسجيل المصروف والصرف. الفترة المغلقة تمنع الترحيل.','Review the account and amount before posting the expense and payment. A closed period blocks posting.')}</p>
+      <p>${L('تاريخ التسجيل','Posting date')} · ${esc(date)}</p>
+      <ul>${rows.map(row=>`<li>${esc(row.name)} · ${money(row.amount)} · ${esc(fatAcctName(row.acct||'cash'))} ·
+        ${L('موعد الدورة','Scheduled cycle')} ${SNSFinanceCore.recurringSchedule(row,date).cycle}</li>`).join('')||L('لا توجد مصروفات مستحقة','No due expenses')}</ul>
+      <p class="hint">${L('تُسجّل دورة واحدة مستحقة لكل تعريف. المتأخرات الأقدم تحتاج مراجعة مستقلة.','One due cycle per definition is posted. Older arrears need separate review.')}</p></div>
+    <div class="modal-f"><button id="snsPostRecurringDue" class="btn btn-primary" ${rows.length?'':'disabled'}>${L('تسجيل المستحقات المعروضة','Post displayed expenses')}</button></div>`);
+  document.getElementById('snsPostRecurringDue').onclick=()=>{
+    if(!snsCanManageCommitments()||org!==CURRENT_ORG||user!==CURRENT_UID||branch!==activeBranch()||date!==today()||!snsCanPost(date))return;
+    if(JSON.stringify(list())!==snapshot){snsReviewRecurringDue();return toast(L('المواعيد اتغيّرت. راجع المعاينة الجديدة.','Due dates changed. Review the updated preview.'),'err');}
+    recExpProcess();closeModal();views.expenses();
+  };
+}
 function recExpProcess(){
+  if(!snsCanManageCommitments())return 0;
   const date=today(),branch=activeBranch();
   const due=(db.recurringExpenses||[]).filter(row=>!row.commitment&&(!row.branch||row.branch===branch)&&recExpDue(row));
   if(!due.length||!db.branches.some(row=>row.id===branch)||!snsCanPost(date))return 0;
@@ -18953,18 +19123,26 @@ function recExpProcess(){
   for(const row of due){
     const amount=r2(Number(row.amount)),acct=row.acct||'cash';
     if(!(amount>0)||!snsPaymentAccountExists(acct))continue;
-    const id='recurring:'+row.id+':'+date;
+    const schedule=SNSFinanceCore.recurringSchedule(row,date);
+    if(!schedule)continue;
+    const id='recurring:'+row.id+':'+schedule.cycle;
     if(!db.expenses.some(expense=>expense.id===id)){
-      db.expenses.push({id,date,amount,cat:row.cat||L('أخرى','Other'),note:row.name+(row.note?' — '+row.note:''),acct,branch,user:L('تلقائي','Auto')});
-      addCash('out',amount,row.name+' — '+L('دوري','recurring'),id,acct,date);
+      const description=row.name+(row.note?' — '+row.note:'')+' · '+L('الاستحقاق','Scheduled for')+' '+schedule.cycle;
+      db.expenses.push({id,date,amount,cat:row.cat||L('أخرى','Other'),note:description,acct,branch,user:currentUserName(),
+        recurringExpenseId:row.id,scheduledFor:schedule.cycle});
+      addCash('out',amount,description+' — '+L('دوري','recurring'),id,acct,date);
+      logAudit(L('تسجيل مصروف دوري','Post recurring expense'),description+' · '+money(amount)+' · '+acct);
       created++;
     }
+    row.anchorDate=row.anchorDate||row.lastCreated||date;
+    row.lastScheduledFor=schedule.cycle;
     row.lastCreated=date;
   }
-  if(created>0){save();toast('🔄 '+created+' '+L('مصاريف متكررة تم إنشاؤها تلقائيًا','recurring expenses auto-created'));}
+  if(created>0){save();toast('🔄 '+created+' '+L('مصاريف دورية تم تسجيلها','recurring expenses posted'));}
   return created;}
 (function(){try{if((db.recurringExpenses||[]).some(function(r){return r.active&&recExpDue(r);}))recExpProcess();}catch(e){}})();
 function recExpForm(id){
+  if(!snsCanManageCommitments())return;
   var r=id?(db.recurringExpenses||[]).find(function(x){return x.id===id;}):null;
   if(r?.commitment)return;
   var cats=getExpCats();
@@ -18983,21 +19161,24 @@ function recExpForm(id){
   '</div>'+
   '<div class="modal-f"><button class="btn btn-primary" onclick="recExpSave(\''+(id||'')+'\')" >'+L('حفظ','Save')+'</button><button class="btn btn-ghost" onclick="closeModal()">'+L('إلغاء','Cancel')+'</button></div>');}
 function recExpSave(id){
+  if(!snsCanManageCommitments())return;
   const previous=id?(db.recurringExpenses||[]).find(row=>row.id===id):null;
   if(id&&(!previous||previous.commitment))return;
   var name=((document.getElementById('re_name')||{}).value||'').trim();
   if(!name)return toast(L('اكتب الاسم','Enter name'),'err');
   var amt=+((document.getElementById('re_amount')||{}).value)||0;
-  if(amt<=0)return toast(L('أدخل مبلغًا','Enter amount'),'err');
+  if(!SNSFinanceCore.amount(amt))return toast(L('أدخل مبلغًا صحيحًا بخانتين عشريتين كحد أقصى','Enter a valid amount with at most two decimal places'),'err');
   const acct=document.getElementById('re_acct')?.value||'cash';
   const branch=previous?.branch||activeBranch();
   if(!snsPaymentAccountExists(acct)||!db.branches.some(row=>row.id===branch))return;
   var obj={id:id||uid(),name:name,amount:r2(amt),acct,branch,cat:(document.getElementById('re_cat')||{}).value||L('أخرى','Other'),freq:(document.getElementById('re_freq')||{}).value||'monthly',active:(document.getElementById('re_active')||{}).checked,note:((document.getElementById('re_note')||{}).value||'').trim(),lastCreated:id?((db.recurringExpenses||[]).find(function(r){return r.id===id;})||{}).lastCreated||'':''};
+  obj.anchorDate=previous?.anchorDate||previous?.lastCreated||today();
+  obj.lastScheduledFor=previous?.freq===obj.freq?previous?.lastScheduledFor||'':'';
   db.recurringExpenses=db.recurringExpenses||[];
   if(id){var idx=db.recurringExpenses.findIndex(function(r){return r.id===id;});if(idx>=0)db.recurringExpenses[idx]=obj;else db.recurringExpenses.push(obj);}
   else db.recurringExpenses.push(obj);
   save();closeModal();views.expenses();toast(L('تم الحفظ','Saved'));}
-async function recExpDel(id){if((db.recurringExpenses||[]).some(row=>row.id===id&&row.commitment))return;if(!await confirmBox(L('حذف المصروف الدوري؟','Delete recurring expense?')))return;
+async function recExpDel(id){if(!snsCanManageCommitments()||(db.recurringExpenses||[]).some(row=>row.id===id&&row.commitment))return;const org=CURRENT_ORG,user=CURRENT_UID;if(!await confirmBox(L('حذف المصروف الدوري؟','Delete recurring expense?'))||!snsCanManageCommitments()||org!==CURRENT_ORG||user!==CURRENT_UID)return;
   db.recurringExpenses=(db.recurringExpenses||[]).filter(function(r){return r.id!==id;});save();views.expenses();toast(L('تم الحذف','Deleted'));}
 
 /* 3) BACKUP RESTORE (استرجاع من نسخة احتياطية) */
@@ -20025,7 +20206,61 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.05-r70';
+const SNS_RELEASE_ID='2026.12.06-r74';
+/* SNS_FINANCE_CORE_START */
+/* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
+(function(root){
+  'use strict';
+  const digits=value=>String(value??'').replace(/[٠-٩]/g,char=>String(char.charCodeAt(0)-1632))
+    .replace(/[۰-۹]/g,char=>String(char.charCodeAt(0)-1776));
+  function amount(value){
+    if(typeof value==='number'){
+      if(!Number.isFinite(value)||value<=0||value>1000000000||!Number.isSafeInteger(Math.round(value*100)))return null;
+      const rounded=Math.round((value+Number.EPSILON)*100)/100;
+      return Math.abs(rounded-value)<1e-9?rounded:null;
+    }
+    const text=digits(value).trim().replace(/٬/g,',').replace(/٫/g,'.');
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text))return null;
+    return amount(Number(text.replace(/,/g,'')));
+  }
+  const payrollMonth=value=>/^\d{4}-(?:0[1-9]|1[0-2])$/.test(digits(value).trim());
+  function validDate(value){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+    const date=new Date(value+'T00:00:00Z');
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+  }
+  const dateText=date=>date.toISOString().slice(0,10);
+  function calendarDate(year,month,day){
+    const normalized=new Date(Date.UTC(year,month,1));
+    const last=new Date(Date.UTC(normalized.getUTCFullYear(),normalized.getUTCMonth()+1,0)).getUTCDate();
+    return dateText(new Date(Date.UTC(normalized.getUTCFullYear(),normalized.getUTCMonth(),Math.min(day,last))));
+  }
+  function recurringSchedule(row,today){
+    if(!validDate(today)||!['daily','weekly','monthly','yearly'].includes(row.freq))return null;
+    if(!row.lastCreated)return {due:today,cycle:today};
+    const base=row.lastScheduledFor||row.lastCreated,anchor=row.anchorDate||row.lastCreated;
+    if(!validDate(base)||!validDate(anchor))return null;
+    const [year,month,day]=base.split('-').map(Number),[ay,am,ad]=anchor.split('-').map(Number);
+    const [ty,tm]=today.split('-').map(Number);
+    let due,cycle;
+    if(row.freq==='monthly'){
+      due=calendarDate(year,month,ad);cycle=calendarDate(ty,tm-1,ad);
+      if(cycle>today)cycle=calendarDate(ty,tm-2,ad);
+    }else if(row.freq==='yearly'){
+      due=calendarDate(year+1,am-1,ad);cycle=calendarDate(ty,am-1,ad);
+      if(cycle>today)cycle=calendarDate(ty-1,am-1,ad);
+    }else{
+      const interval=row.freq==='weekly'?7:1,basis=Date.parse(base+'T00:00:00Z');
+      due=dateText(new Date(basis+interval*86400000));
+      cycle=dateText(new Date(basis+Math.floor((Date.parse(today+'T00:00:00Z')-basis)/(interval*86400000))*interval*86400000));
+    }
+    return {due,cycle:cycle>=due?cycle:due};
+  }
+  const api=Object.freeze({digits,amount,payrollMonth,validDate,recurringSchedule});
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.SNSFinanceCore=api;
+})(globalThis);
+/* SNS_FINANCE_CORE_END */
 
 function setSyncStatus(state){
   var el=document.getElementById('syncDot');if(!el)return;
@@ -20168,7 +20403,7 @@ function snsInvoiceJournal(entries,record,kind,inRange){
     if(!posting?.lines.length||!inRange(posting.date))return;
     entries.push({
       date:posting.date,ref:invNo(record),sourceId:record.id,sourceKind:kind,
-      desc:reverse?L('عكس فاتورة بيع','Sales invoice reversal'):
+      desc:reverse?(kind==='sale'?L('عكس فاتورة بيع','Sales invoice reversal'):L('عكس فاتورة شراء','Purchase invoice reversal')):
         record.priceAdjustment?L('فرق سعر شراء','Purchase price difference'):
         kind==='sale'?L('فاتورة بيع مرحّلة','Posted sale'):L('فاتورة شراء مرحّلة','Posted purchase'),
       lines:posting.lines.map(line=>({acct:snsAccountLabel(line.code),code:line.code,
@@ -28042,6 +28277,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     var q = (window._bqQ || '').trim().toLowerCase();
 
     document.getElementById('topActions').innerHTML =
+      (snsOwnsStock()?'<button type="button" class="btn btn-primary btn-sm" onclick="snsAddWarehouse()">+ '+L('إضافة مخزن','Add warehouse')+'</button> <button type="button" class="btn btn-ghost btn-sm" onclick="go(\'settings\');document.getElementById(\'sns-settings-branches\')?.scrollIntoView()">'+L('إعدادات المخازن','Warehouse settings')+'</button> ':'')+
       (canTransfer?'<button class="btn btn-primary btn-sm" onclick="fatTransferModal()">🔄 '+L('تحويل','Transfer')+'</button> ':'')+snsWarehouseRequestButton()+
       '<button class="btn btn-ghost btn-sm no-print" onclick="fatBranchStockCSV()">📊 CSV</button> ' +
       '<button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️ ' + L('طباعة', 'Print') + '</button>';
@@ -31490,6 +31726,17 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
 
 })();
 
+function snsPrepareAppUpdate(){
+  if(window._syncLock||window._syncPending||snsReadOutbox()){
+    toast(L('فيه حركات لسه ما اتأكدش حفظها. راجع المزامنة أو نزّل نسخة الحركات المعلّقة قبل التحديث.','Some changes are not confirmed saved. Review sync or download pending changes before updating.'),'err');
+    return false;
+  }
+  if(document.getElementById('modalBg')?.classList.contains('open')||cart.length){
+    toast(L('احفظ الشاشة المفتوحة أو احفظ السلة كمعلّقة قبل تحديث التطبيق.','Save the open form or hold the cart before updating the app.'),'err');
+    return false;
+  }
+  return true;
+}
 /* ── إشعار «فيه نسخة جديدة» من الـService Worker ── */
 (function () {
   'use strict';
@@ -31514,7 +31761,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
         '<button id="fatUpdX" style="background:transparent;color:#fff;border:none;cursor:pointer;' +
         'font-size:18px;line-height:1;padding:0 4px">\u00d7</button>';
       document.body.appendChild(b);
-      document.getElementById('fatUpdBtn').onclick = function () { location.reload(); };
+      document.getElementById('fatUpdBtn').onclick = function () { if(snsPrepareAppUpdate())location.reload(); };
       document.getElementById('fatUpdX').onclick = function () { b.remove(); };
     } catch (e) {}
   });
