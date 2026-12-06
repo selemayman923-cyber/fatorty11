@@ -13,7 +13,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: JS syntax check (inline <script> in index.html)
         run: npm run check:syntax
@@ -23,6 +23,21 @@ jobs:
 
       - name: Fix verification
         run: npm run test:fixes
+
+      - name: Upholstery, accounting, reliability, billing and release checks
+        run: |
+          npm run test:upholstery
+          npm run test:accounting
+          npm run test:reliability
+          npm run test:billing
+          npm run test:staging
+          npm run test:release
+          npm run test:pwa
+          npm run check:core
+          npm run test:core
+          npm run test:staff
+          npm run test:warehouses
+          npm run test:purchase-warehouses
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
