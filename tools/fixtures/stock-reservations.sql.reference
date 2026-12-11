@@ -1,0 +1,199 @@
+-- Install after org-stock-reservations.sql on a test project first.
+-- Reservation and linked cash or sales records are validated when the batch commits.
+begin;
+
+create or replace function public.sns_reservation_advance_entry_valid(
+  shop uuid, hold_id text, branch_id text, movement_id text, account_id text, advance_value numeric, direction text
+)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select coalesce(advance_value>0 and advance_value=round(advance_value,2) and account_id<>'' and exists (
+    select 1 from public.v2_records movement
+    where movement.org_id=shop and movement.kind='cash' and movement.local_id=movement_id
+      and movement.data->>'stockHoldRef'=hold_id and movement.data->>'ref'=hold_id
+      and movement.data->>'type'=direction and movement.data->>'branch'=branch_id
+      and movement.data->>'acct'=account_id and (movement.data->>'amount')::numeric=advance_value
+      and exists (
+        select 1 from pg_catalog.jsonb_array_elements(movement.data->'postingLines') line
+        where line->>'code'='2250'
+          and (line->>'debit')::numeric=(case direction when 'out' then advance_value else 0 end)
+          and (line->>'credit')::numeric=(case direction when 'in' then advance_value else 0 end)
+      ) and exists (
+        select 1 from pg_catalog.jsonb_array_elements(movement.data->'postingLines') line
+        where line->>'code'=(case account_id when 'cash' then '1100' else 'bank:'||account_id end)
+          and (line->>'debit')::numeric=(case direction when 'in' then advance_value else 0 end)
+          and (line->>'credit')::numeric=(case direction when 'out' then advance_value else 0 end)
+      )
+  ),false);
+$$;
+revoke all on function public.sns_reservation_advance_entry_valid(uuid,text,text,text,text,numeric,text) from public, anon, authenticated;
+
+create or replace function public.sns_validate_stock_holds()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  target_org uuid;
+  target_pid text;
+  invoice jsonb;
+  old_applied numeric;
+  new_applied numeric;
+  deposit_amount numeric;
+  advance numeric;
+  used jsonb;
+begin
+  if tg_op='DELETE' then
+    if old.kind='heldSales' and old.data->>'type'='stockHold' and (
+      (old.data->>'status'='active' and (old.data->>'expiresAt')::timestamptz>statement_timestamp())
+      or (not (old.data ? 'depositRefundId') and
+        coalesce((old.data#>>'{deposit,amount}')::numeric,0)>coalesce((old.data->>'depositApplied')::numeric,0))
+    ) then
+      raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Close the reservation and refund any unused advance before removing it.';
+    end if;
+    if old.kind<>'products' then return null; end if;
+    target_org:=old.org_id;
+    target_pid:=old.local_id;
+  else
+    if tg_op='UPDATE' and old.kind='heldSales' and old.data->>'type'='stockHold' then
+      if (new.data-array['status','closedAt','saleId','saleIds','stock','remaining','depositApplied','depositRefundId'])
+        is distinct from (old.data-array['status','closedAt','saleId','saleIds','stock','remaining','depositApplied','depositRefundId']) then
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Original reservation details cannot change.';
+      end if;
+      old_applied:=coalesce((old.data->>'depositApplied')::numeric,0);
+      new_applied:=coalesce((new.data->>'depositApplied')::numeric,0);
+      deposit_amount:=coalesce((old.data#>>'{deposit,amount}')::numeric,0);
+      if new.data ? 'depositRefundId' and not (old.data ? 'depositRefundId') then
+        if (new.data-'depositRefundId') is distinct from old.data or deposit_amount<=old_applied or
+          (old.data->>'status'='active' and (old.data->>'expiresAt')::timestamptz>statement_timestamp()) or
+          not exists (select 1 from public.orgs o where o.id=old.org_id and o.owner_id=auth.uid()
+            union all select 1 from public.org_members m where m.org_id=old.org_id and m.user_id=auth.uid() and m.role='manager') or
+          not public.sns_reservation_advance_entry_valid(old.org_id,old.local_id,old.data->>'branch',
+            new.data->>'depositRefundId',old.data#>>'{deposit,account}',deposit_amount-old_applied,'out') then
+          raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The reservation refund and its payment could not be verified.';
+        end if;
+        return null;
+      end if;
+      if old.data->>'status' is distinct from 'active' or
+        new.data->'depositRefundId' is distinct from old.data->'depositRefundId' then
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Only an active reservation can be changed.';
+      end if;
+      if new.data->>'status'='cancelled' then
+        if (new.data-array['status','closedAt']) is distinct from (old.data-array['status','closedAt']) then
+          raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Cancellation cannot change amounts or stock.';
+        end if;
+        return null;
+      end if;
+
+      if coalesce(new.data->>'status','') not in ('active','sold') or
+        (old.data->>'expiresAt')::timestamptz<=statement_timestamp() or
+        new.data->'closedAt' is distinct from old.data->'closedAt' or
+        coalesce(new.data->>'saleId','')='' or
+        coalesce(old.data->'saleIds','[]'::jsonb) ? (new.data->>'saleId') or
+        new.data->'saleIds' is distinct from (coalesce(old.data->'saleIds','[]'::jsonb)||pg_catalog.jsonb_build_array(new.data->>'saleId')) then
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The reservation expired or is missing a new invoice.';
+      end if;
+      select r.data into invoice from public.v2_records r where r.org_id=old.org_id and r.kind='sales'
+        and r.local_id=new.data->>'saleId' and r.data->>'stockHoldId'=old.local_id
+        and r.data->>'branch'=old.data->>'branch';
+      used:=invoice->'stockHoldUse';
+      advance:=coalesce((invoice->>'stockHoldAdvance')::numeric,0);
+      if pg_catalog.jsonb_typeof(used) is distinct from 'array' or
+        pg_catalog.jsonb_typeof(new.data->'stock') is distinct from 'array' or
+        pg_catalog.jsonb_typeof(new.data->'remaining') is distinct from 'array' then
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The invoice does not show the quantities released from the reservation.';
+      end if;
+      if pg_catalog.jsonb_array_length(used)<1 or
+        (new.data->>'status'='sold') is distinct from (pg_catalog.jsonb_array_length(new.data->'stock')=0) or
+        advance<0 or advance>coalesce((invoice->>'paidAmount')::numeric,0) or
+        new_applied<>old_applied+advance or new_applied>deposit_amount or
+        (advance>0 and not exists (
+          select 1 from pg_catalog.jsonb_array_elements(invoice#>'{posting,lines}') line
+          where line->>'code'='2250' and (line->>'debit')::numeric=advance and (line->>'credit')::numeric=0
+        )) or exists (
+          select 1 from pg_catalog.jsonb_array_elements(used||(new.data->'stock')) line
+          where coalesce(line->>'pid','')='' or pg_catalog.jsonb_typeof(line->'qty') is distinct from 'number' or (line->>'qty')::numeric<=0
+        ) or exists (
+          with quantities as (
+            select line->>'pid' as pid,(line->>'qty')::numeric as delta
+            from pg_catalog.jsonb_array_elements(old.data->'stock') line
+            union all
+            select line->>'pid',-(line->>'qty')::numeric
+            from pg_catalog.jsonb_array_elements(used||(new.data->'stock')) line
+          )
+          select 1 from quantities group by pid having abs(sum(delta))>0.000000001
+        ) then
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The invoice does not match the stock or advance remaining on the reservation.';
+      end if;
+    end if;
+
+    if tg_op='INSERT' and new.kind='heldSales' and new.data->>'type'='stockHold' then
+      if new.data ?| array['saleId','saleIds','closedAt','remaining','depositApplied','depositRefundId'] or
+        (new.data ? 'deposit' and
+          (pg_catalog.jsonb_typeof(new.data#>'{deposit,amount}') is distinct from 'number' or
+           not public.sns_reservation_advance_entry_valid(new.org_id,new.local_id,new.data->>'branch',
+             new.data#>>'{deposit,cashId}',new.data#>>'{deposit,account}',(new.data#>>'{deposit,amount}')::numeric,'in'))) then
+        raise exception 'SNS_INVALID_STOCK_HOLD' using errcode='22023', detail='The advance and its receipt could not be verified.';
+      end if;
+    end if;
+    if new.kind='products' then target_pid:=new.local_id;
+    elsif new.kind='heldSales' and new.data->>'type'='stockHold' then
+      if new.data->>'status' is distinct from 'active' then
+        if tg_op='INSERT' then raise exception 'SNS_INVALID_STOCK_HOLD' using errcode='22023'; end if;
+        return null;
+      end if;
+      if coalesce(new.data->>'branch','')='' or coalesce(new.data->>'expiresAt','')='' or
+        pg_catalog.jsonb_typeof(new.data->'stock') is distinct from 'array' then
+        raise exception 'SNS_INVALID_STOCK_HOLD' using errcode='22023';
+      end if;
+      if pg_catalog.jsonb_array_length(new.data->'stock') not between 1 and 200 or exists (
+        select 1 from pg_catalog.jsonb_array_elements(new.data->'stock') line
+        where coalesce(line->>'pid','')='' or pg_catalog.jsonb_typeof(line->'qty') is distinct from 'number'
+          or (line->>'qty')::numeric<=0
+      ) then
+        raise exception 'SNS_INVALID_STOCK_HOLD' using errcode='22023';
+      end if;
+    else return null;
+    end if;
+    target_org:=new.org_id;
+  end if;
+  if target_org is null then return null; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(target_org::text,0));
+
+  if exists (
+    with holds as (
+      select h.data->>'branch' as branch, line->>'pid' as pid, sum((line->>'qty')::numeric) as qty
+      from public.v2_records h
+      cross join lateral pg_catalog.jsonb_array_elements(h.data->'stock') line
+      where h.org_id=target_org and h.kind='heldSales' and h.data->>'type'='stockHold'
+        and h.data->>'status'='active' and (h.data->>'expiresAt')::timestamptz>statement_timestamp()
+        and (target_pid is null or target_pid=line->>'pid')
+      group by h.data->>'branch',line->>'pid'
+    )
+    select 1 from holds
+    left join public.v2_records p on p.org_id=target_org and p.kind='products' and p.local_id=holds.pid
+    where holds.qty>least(coalesce((p.data->'bq'->>holds.branch)::numeric,0),coalesce((p.data->>'qty')::numeric,0))+0.000000001
+       or (select sum(other.qty) from holds other where other.pid=holds.pid)>coalesce((p.data->>'qty')::numeric,0)+0.000000001
+  ) then
+    raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Reserved stock is no longer available.';
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.sns_validate_stock_holds() from public, anon, authenticated;
+drop trigger if exists sns_stock_holds_guard on public.v2_records;
+create constraint trigger sns_stock_holds_guard
+after insert or update or delete on public.v2_records
+deferrable initially deferred for each row
+execute function public.sns_validate_stock_holds();
+
+create or replace function public.sns_stock_reservation_installments_ready()
+returns boolean language sql stable set search_path = ''
+as $$ select true; $$;
+revoke all on function public.sns_stock_reservation_installments_ready() from public, anon;
+grant execute on function public.sns_stock_reservation_installments_ready() to authenticated;
+commit;

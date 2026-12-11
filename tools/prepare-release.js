@@ -13,7 +13,7 @@ async function main(){
   for(const entry of runtime)await fs.cp(path.join(root,entry),path.join(out,entry),{recursive:true});
   const entries=await files(out),hashes=[];
   for(const entry of entries){const source=await fs.readFile(path.join(root,entry)),copy=await fs.readFile(path.join(out,entry));if(!source.equals(copy))throw Error('Runtime differs: '+entry);hashes.push(createHash('sha256').update(copy).digest('hex')+'  '+entry);}
-  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r74 changes, not a new Git commit',parentRelease:'r73',parentArchiveSha256:'3c445b45eaf06643e2be5ae6515cee604436adbd327d16114ccde18b634f141e',files:entries.length};
+  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r76 changes, not a new Git commit',parentRelease:'r75',parentArchiveSha256:'5e407452fc98edd4e8b4165bc55fcf80449f7b851f057e2430875fc99fd1c803',files:entries.length};
   await fs.writeFile(path.join(out,'release.json'),JSON.stringify(metadata,null,2)+'\n');
   hashes.push(createHash('sha256').update(await fs.readFile(path.join(out,'release.json'))).digest('hex')+'  release.json');
   await fs.writeFile(path.join(out,'SHA256SUMS.txt'),hashes.join('\n')+'\n');

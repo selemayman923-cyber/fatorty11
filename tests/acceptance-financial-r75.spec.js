@@ -1,0 +1,21 @@
+const {test,expect}=require('@playwright/test');const {boot}=require('./support/shop');const fs=require('node:fs/promises');test.use({serviceWorkers:'block'});
+test.beforeEach(async({page})=>{if(process.env.SNS_BASELINE_HTML)await page.route('**/index.html',async route=>route.fulfill({contentType:'text/html',body:await fs.readFile(process.env.SNS_BASELINE_HTML,'utf8')}));});
+async function purchased(page){await boot(page);await page.evaluate(()=>{Object.assign(db.products[0],{qty:0,bq:{main:0,home:0},cost:0});db.suppliers=[{id:'sup',name:'مورد',balance:0}];db.banks=[{id:'bank',name:'بنك اختبار',opening:500,openingDate:today()}];db.cash=[];for(let i=0;i<2;i++){invoiceForm('purchase',null,'sup');invLines=[{pid:'cloth',qty:10,price:10}];renderInvLines();calcInv();document.getElementById('inv_pm').value='credit';saveInvoice();closeModal();}fatLandedCostModal(db.purchases.at(-1).id);});}
+test('profit report subtracts returns and excludes tips from revenue',async({page})=>{
+ await boot(page);const result=await page.evaluate(()=>{const sale={id:'sale',no:1,branch:'main',date:today(),total:110,tip:10,vat:0,sub:100,cost:40,paidAmount:110,dueAmount:0,payMethod:'cash',items:[{pid:'cloth',qty:1,price:100,cost:40}]};snsPostInvoice(sale,'sale');db.sales=[sale];db.returns=[{id:'ret',no:1,type:'sale',refId:'sale',branch:'main',date:today(),total:20,vat:0,cost:8,posting:{date:today(),lines:[snsPostingLine('4100',20),snsPostingLine('1100',-20),snsPostingLine('1400',8),snsPostingLine('5100',-8)]}}];return plCompute(today(),today());});expect(result).toMatchObject({rev:80,cogs:32,gp:48,net:48});
+});
+test('landed freight uses weighted current stock value and selected bank',async({page})=>{
+ await purchased(page);await page.locator('#lc_amt').fill('20');await page.locator('#lc_acct').selectOption('bank');const result=await page.evaluate(()=>{fatLandedCostApply(db.purchases.at(-1).id);return {qty:db.products[0].qty,cost:db.products[0].cost,value:db.products[0].qty*db.products[0].cost,bank:bankBalance('bank'),cash:cashBalance(),balanced:fatTrialBalance('','').balanced,shipping:fatBuildJournal('','').filter(e=>e.desc.includes('شحن')).flatMap(e=>e.lines)};});expect(result).toMatchObject({qty:20,cost:11,value:220,bank:480,cash:0,balanced:true});expect(result.shipping.some(l=>l.acct==='بنك اختبار'&&l.credit===20)).toBe(true);
+});
+test('freight allocation rechecks stock movements before changing cost or cash',async({page})=>{
+ await purchased(page);await page.locator('#lc_amt').fill('20');const result=await page.evaluate(()=>{moveStock('cloth',-1,'out','بيع بعد الاستلام','other');fatLandedCostApply(db.purchases.at(-1).id);return {cost:db.products[0].cost,qty:db.products[0].qty,paid:db.cash.length,landed:db.purchases.at(-1).landedCost||0};});expect(result).toEqual({cost:10,qty:19,paid:0,landed:0});
+});
+test('repeated freight save pays and capitalizes exactly once',async({page})=>{
+ await purchased(page);await page.locator('#lc_amt').fill('20');const result=await page.evaluate(()=>{const id=db.purchases.at(-1).id;fatLandedCostApply(id);fatLandedCostApply(id);return {cost:db.products[0].cost,landed:db.purchases.at(-1).landedCost,paid:db.cash.length};});expect(result).toEqual({cost:11,landed:20,paid:1});
+});
+test('cash-only income and expense reconcile P&L and day close to the ledger',async({page})=>{
+ await boot(page);const result=await page.evaluate(()=>{db.cash=[{id:'in',type:'in',amount:7,acct:'cash',date:today(),branch:'main',note:'إيراد آخر',postingLines:[snsPostingLine('1100',7),snsPostingLine('4200',-7)]},{id:'out',type:'out',amount:5,acct:'cash',date:today(),branch:'main',note:'مصروف',postingLines:[snsPostingLine('5200',5),snsPostingLine('1100',-5)]}];return {period:plCompute(today(),today()).net,day:computeShift(today()).netDay,ledger:fatFinStatements(today(),today()).netProfit};});expect(result).toEqual({period:2,day:2,ledger:2});
+});
+test('freight action rejects cashier and closed dates without changing inventory',async({page})=>{
+ await purchased(page);await page.locator('#lc_amt').fill('20');const result=await page.evaluate(()=>{db.settings.role='cashier';fatLandedCostApply(db.purchases.at(-1).id);db.settings.role='manager';db.settings.lockBefore=today();fatLandedCostApply(db.purchases.at(-1).id);return {cost:db.products[0].cost,paid:db.cash.length};});expect(result).toEqual({cost:10,paid:0});
+});

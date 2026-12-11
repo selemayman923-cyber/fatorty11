@@ -17,6 +17,6 @@ const {ids,createAccountingDatabase,asActor,applyBatch}=require('./accounting-po
   const out=path.join(__dirname,'../dist-release');
   for(const line of (await fs.readFile(path.join(out,'SHA256SUMS.txt'),'utf8')).trim().split('\n')){const [hash,name]=line.split('  ');assert.equal(createHash('sha256').update(await fs.readFile(path.join(out,name))).digest('hex'),hash,name);}
   const config=JSON.parse(await fs.readFile(path.join(out,'vercel.json'),'utf8'));assert.ok(config.routes.some(row=>row.headers?.['X-Content-Type-Options']==='nosniff'));
-  const html=await fs.readFile(path.join(out,'index.html'),'utf8');assert.match(html,/2026\.12\.06-r74/);assert.doesNotMatch(html,/BEGIN (?:RSA |EC )?PRIVATE KEY|sb_secret_[A-Za-z0-9]{20,}/);
-  console.log('PASS authoritative runtime copies, all SHA256 hashes, r74 identifier, headers and private-key pattern scan');
+  const html=await fs.readFile(path.join(out,'index.html'),'utf8');assert.match(html,/2026\.12\.11-r76/);assert.doesNotMatch(html,/BEGIN (?:RSA |EC )?PRIVATE KEY|sb_secret_[A-Za-z0-9]{20,}/);
+  console.log('PASS authoritative runtime copies, all SHA256 hashes, r76 identifier, headers and private-key pattern scan');
 })().catch(error=>{console.error(error);process.exitCode=1});

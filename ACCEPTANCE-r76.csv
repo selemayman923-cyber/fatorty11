@@ -1,0 +1,19 @@
+﻿id,test,environment,evidence,limit
+R76-01,purchase save opens the complete saved document immediately,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-02,clearing a mismatched stock search clears its stale rejection state,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-03,cash purchases remain visible in the supplier statement with their paid and total amounts,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-04,record actions never presents an empty dialog when editing is unavailable,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-05,a rejected invoice keeps a recoverable per-account draft after page reload,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-06,supplier cash payment correction changes payable and cash without touching inventory,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-07,supplier advance and refund record dates and keep the statement reconciled,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-08,"add a warehouse from a purchase retains entered quantities, prices and supplier",Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-09,fractional kilogram transfers move all unreserved stock without rounding into pieces,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-10,fractional pieces explain the incorrect unit and never silently change current stock,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-11,foam pricing explains generic-weight disabling and supports the separate weight pricing path,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-12,new purchased stock units are saved on the document and visible in its preview,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-13,owner finds a saved cash invoice despite another warehouse and conflicting list filters,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-14,payment correction and advance recovery do not reverse the cash-flow sign,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-15,account switching cannot save or copy the old invoice draft into another organization,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-16,catalog review flags fractional pieces without changing units or quantities,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-17,uncommitted stock-search edits cannot silently save the previously linked product,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test
+R76-18,matching suggestions choose the intended stock record and retain the price entered by the owner,Local Chromium synthetic data,evidence/all-browser-final.log,Not a production or physical-device test

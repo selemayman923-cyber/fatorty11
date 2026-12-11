@@ -46,6 +46,8 @@ function createShopApp(pg, actor, role) {
     },
     async rpc(name, request) {
       if(['sns_can_manage_party_balances','sns_can_post_staff_finance'].includes(name))return asActor(pg,actor,async tx=>({data:(await tx.query('select public.'+name+'($1) as allowed',[request.p_org])).rows[0].allowed}));
+      if(name==='sns_supplier_finance_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_supplier_finance_ready() as version')).rows[0].version}));
+      if(name==='sns_stock_events_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_stock_events_ready() as version')).rows[0].version}));
       assert.equal(name, 'sns_apply_changes_checked');
       try {
         lastBatch = JSON.parse(JSON.stringify(request));
@@ -69,6 +71,7 @@ function createShopApp(pg, actor, role) {
     beforeParse(window) {
       Object.defineProperty(window.crypto, 'subtle', {value:webcrypto.subtle});
       window.TextEncoder=TextEncoder;
+      window.structuredClone=structuredClone;
       window.localStorage.setItem('fat_mode', 'online');
       window.supabase = { createClient: () => client };
       window.scrollTo = () => {};

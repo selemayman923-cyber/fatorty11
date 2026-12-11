@@ -19,7 +19,9 @@
     "test:core": "node tools/test-finance-core.js",
     "test:staff": "node tools/test-staff-finance.js",
     "test:warehouses": "node tools/test-warehouse-acceptance.js",
-    "test:purchase-warehouses": "node tools/test-purchase-warehouses.js"
+    "test:purchase-warehouses": "node tools/test-purchase-warehouses.js",
+    "test:stock-integrity": "node tools/test-stock-integrity-r75.js && node tools/test-r75-lifecycle.js",
+    "test:client-feedback": "node tools/test-client-r76.js && node tools/test-r76-lifecycle.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.06-r74",
+  "release": "2026.12.11-r76",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r74 changes, not a new Git commit",
-  "parentRelease": "r73",
-  "parentArchiveSha256": "3c445b45eaf06643e2be5ae6515cee604436adbd327d16114ccde18b634f141e",
+  "source": "User-supplied archive; local r76 changes, not a new Git commit",
+  "parentRelease": "r75",
+  "parentArchiveSha256": "5e407452fc98edd4e8b4165bc55fcf80449f7b851f057e2430875fc99fd1c803",
   "files": 24
 }
