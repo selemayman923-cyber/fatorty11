@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.11-r76",
+  "release": "2026.12.11-r78",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r76 changes, not a new Git commit",
-  "parentRelease": "r75",
-  "parentArchiveSha256": "5e407452fc98edd4e8b4165bc55fcf80449f7b851f057e2430875fc99fd1c803",
+  "source": "User-supplied archive; local r78 handover improvements, not a new Git commit",
+  "parentRelease": "r77",
+  "parentArchiveSha256": "c37889fe033861f5055f1b00b1f7c318ed89ea4b967a181917858c3cf448835b",
   "files": 24
 }

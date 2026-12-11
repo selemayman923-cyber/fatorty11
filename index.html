@@ -1576,7 +1576,9 @@ body:has(#authScreen[style*="flex"]) :is(.app,#fatCmdFab,#fatDispFab),
 body:has(#fatActivation,#fatModeChooser) :is(.app,#fatCmdFab,#fatDispFab),
 body:has(#landing[style*="block"]) :is(.app,#fatCmdFab,#fatDispFab){visibility:hidden;pointer-events:none}
 #snsAuthClose{margin-inline-start:auto;min-width:44px;min-height:44px;order:3}
-</style></head>
+</style>
+<style id="snsHandoverStyles">.sns-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.sns-work-tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);overflow-wrap:anywhere}.sns-work-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sns-work-note{padding:12px;border-inline-start:3px solid var(--primary);background:var(--primary-soft);border-radius:8px;margin:10px 0}.sns-work-unit{display:block;font-size:11px;line-height:1.6;color:var(--muted);margin:5px 0}.sns-work-summary strong{font-size:1.15rem}.sns-work-report{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;direction:ltr;text-align:left}.sns-work-tile button{max-width:100%;white-space:normal}@media(max-width:600px){.sns-work-grid{grid-template-columns:1fr 1fr}.sns-work-actions .btn{flex:1 1 140px}#snsWorkDesk{max-width:135px;white-space:normal}}@media print{#snsWorkDesk,.sns-work-summary{display:none!important}}</style>
+</head>
 <body>
 <div class="app">
   <aside class="sidebar" id="snsSidebar">
@@ -1605,6 +1607,7 @@ body:has(#landing[style*="block"]) :is(.app,#fatCmdFab,#fatDispFab){visibility:h
         <button type="button" class="iconbtn" id="snsHelpBtn" onclick="fatShowHelp()" aria-label="المساعدة" title="المساعدة"><span class="sns-tool-icon sns-tool-help" aria-hidden="true">?</span></button>
         <button type="button" class="iconbtn" id="snsGlobalSearch" onclick="globalSearch()" aria-label="بحث شامل" title="بحث شامل"><span class="sns-tool-icon sns-tool-search" aria-hidden="true"></span></button>
         <button type="button" id="snsOwnerStockLookup" class="btn btn-ghost btn-sm" onclick="snsStockLookup(true)" hidden>رصيد المخازن</button>
+        <button type="button" id="snsWorkDesk" class="btn btn-ghost btn-sm" onclick="snsOpenWorkDesk()">مهامي والمتابعة</button>
         <button type="button" id="snsWarehouseManager" class="btn btn-ghost btn-sm" onclick="go('branchStock')" hidden>إدارة المخازن</button>
         <select id="branchSel" onchange="switchBranch(this.value)" title="الفرع النشط" style="padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font-size:12.5px;font-weight:600"></select>
         <button type="button" class="iconbtn" id="langBtn" onclick="toggleLang()" title="English / عربي">EN</button>
@@ -2454,6 +2457,7 @@ function snsRefreshInvoiceSyncStatus(){
   const label=status.querySelector('[role="status"]');
   if(label.innerHTML!==badge)label.innerHTML=badge;
   status.querySelector('button').hidden=!needsReview;
+  snsRefreshSavedSummary();
 }
 function snapStr(o){try{return JSON.stringify(o);}catch(e){return Math.random().toString();}}
 
@@ -7835,6 +7839,7 @@ function snsRefreshOwnerStockButton(){
   if(!button)return;
   button.hidden=!snsCanLookupWarehouses();
   button.textContent=L('رصيد المخازن','Warehouse stock');
+  const desk=document.getElementById('snsWorkDesk');if(desk)desk.textContent=L('مهامي والمتابعة','My work and follow-up');
   const manager=document.getElementById('snsWarehouseManager');
   if(manager){manager.hidden=!snsOwnsStock()||snsViewAccess('branchStock')!=='open';manager.textContent=L('إدارة المخازن','Manage warehouses');}
 }
@@ -7843,6 +7848,7 @@ function snsOwnerStockText(product){
   const shown=warehouses.map(row=>row.name+' '+snsStockQuantityLabel(product,fatBQOf({...product},row.id)));
   shown.unshift(L('الرصيد الحالي','Current stock'));
   if(!window._fatMyBranch)shown.push(L('الإجمالي','Total')+' '+snsStockQuantityLabel(product,product.qty));
+  const branch=fatCurBranch();if(branch&&branch!=='__ALL__'&&db.branches.some(b=>b.id===branch)){shown.push(L('متاح في الحالي','Available here')+' '+snsStockQuantityLabel(product,snsWarehouseSellable(product,branch)));shown.push(L('محجوز في الحالي','Reserved here')+' '+snsStockQuantityLabel(product,snsStockHeld(product.id,branch)));}
   return shown.join(' · ');
 }
 function snsOwnerStockBadge(product,inline=true){
@@ -10420,6 +10426,7 @@ function snsInvoiceListView(collection){
     </div><div class="panel-b" id="${collection}Tbl"></div></div>`;
   if(snsOwnsStock())document.getElementById('topActions').insertAdjacentHTML('afterbegin',`<button type="button" class="btn btn-ghost" data-collection="${collection}" onclick="snsFindSavedInvoice(this.dataset.collection)">${L('ابحث عن فاتورة في كل المخازن','Find an invoice across warehouses')}</button>`);
   snsRenderInvoiceList(collection);
+  snsInstallFilterShortcut(collection);
 }
 function renderSales(q){
   if(q!==undefined)snsInvoiceFilters.sales.query=q;
@@ -11233,6 +11240,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     <button class="btn btn-ghost" onclick="printThermal('${kind}','${id}')">🧾 ${L('إيصال حراري','Thermal receipt')}</button>${(kind==='sale'&&fatBizHasOrderTypes())?`<button class="btn btn-ghost" onclick="printKitchen('${id}')">🍳 ${L('أمر تجهيز','Prep ticket')}</button>`:''}<button class="btn btn-ghost" onclick="snsPrintInvoiceA4(this)">🖨️ ${L('طباعة A4','Print A4')}</button><button class="btn" style="background:#25D366;color:#fff" onclick="waSend('${kind}','${id}')">📱 ${L('واتساب','WhatsApp')}</button>${kind==='sale'?`<button class="btn btn-ghost" onclick="saveAsRecurring('${id}')">🔁 ${L('حفظ كمتكررة','Save recurring')}</button>`:''}<button class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
   snsRefreshInvoiceSyncStatus();
+  snsSavedInvoiceSummary(kind,s);
   const qr=document.getElementById('invQR');
   const compactQR=`SNS|INV#${Number(s.no)||0}|${String(s.date||'').slice(0,10)}|TOTAL:${Number(s.total)||0}`;
   qr.readyToPrint=renderQR('invQR',`${esc(st.company)}|INV#${s.no}|${dsp(s.date)}|${L('إجمالي','Total')}:${fmt(s.total)} ${cur()}|${st.taxNumber||''}`,compactQR)
@@ -19547,14 +19555,14 @@ var HELP_TOPICS=[
   {q:'إزاي أضيف منتجات بسرعة؟',a:'عندك طريقتين: (1) صفحة «الأصناف» ← «صنف جديد» لإضافة واحد واحد. (2) «استيراد CSV» لرفع ملف Excel فيه كل منتجاتك مرة واحدة. الطريقة التانية أسرع بكتير لو عندك منتجات كتير.',cat:'products'},
   {q:'الطابعة الحرارية مش بتطبع، أعمل إيه؟',a:'1) اتأكد إن الطابعة موصولة ومفتوحة. 2) من الإعدادات اختار مقاس الطابعة الصحيح (58mm أو 80mm). 3) جرّب تطبع صفحة اختبار من إعدادات الطابعة نفسها. 4) لو على الموبايل، اتأكد إن الطابعة متوصلة بالبلوتوث أو نفس الواي فاي. 5) جرّب تقفل وتفتح الطابعة.',cat:'print'},
   {q:'الفاتورة بتطلع بحجم غلط في الطباعة',a:'ده معناه إن مقاس الطابعة في الإعدادات مش مظبوط. روح «الإعدادات» ← «الطباعة» واختار المقاس الصحيح حسب طابعتك: 80mm للطابعات العريضة، 58mm للصغيرة، أو A4 للطابعة العادية.',cat:'print'},
-  {q:'النت فصل وأنا ببيع، البيانات ضاعت؟',a:'لا خالص! النظام بيحفظ كل حاجة على جهازك أول بأول حتى من غير إنترنت. أول ما النت يرجع، كل البيانات بتترفع للسحابة تلقائيًا. هتلاحظ نقطة الحالة فوق بتتغير من ⚫ (أوفلاين) لـ 🟢 (متزامن).',cat:'net'},
-  {q:'إزاي أعرف إن بياناتي اتحفظت على السحابة؟',a:'بص على النقطة الملوّنة فوق في الشريط العلوي: 🟢 يعني كل حاجة متزامنة وآمنة، 🔄 يعني بيحفظ دلوقتي، 🔴 يعني في مشكلة (هيعيد المحاولة لوحده)، ⚫ يعني مفيش إنترنت بس بيحفظ محليًا.',cat:'net'},
+  {q:'النت فصل وأنا ببيع، البيانات ضاعت؟',a:'الحفظ على الجهاز لا يساوي تأكيد الخادم. راجع حالة الفاتورة والمزامنة واحتفظ بالعمليات المعلقة. المسودة المحلية لها حدود ولا تشمل صورة المرفق؛ لا تعِد إنشاء فاتورة لمجرد تأخر الرد.',cat:'net'},
+  {q:'إزاي أعرف إن بياناتي اتحفظت على السحابة؟',a:'افتح الفاتورة وراجع حالة تأكيدها. اللون الأخضر وحده ليس فحصًا للحسابات أو النسخة الاحتياطية. من «مهامي والمتابعة» افتح متابعة الحفظ والمزامنة؛ عند التعارض راجع العملية ولا تكررها.',cat:'net'},
   {q:'إزاي أظبط صلاحيات الموظفين؟',a:'من صفحة «الموظفين» أو «المستخدمين»، أضف الموظف وحدد دوره: كاشير (بيع بس)، محاسب (مالية وتقارير)، مشرف مخزون، أو مدير (كل حاجة). كل دور بيشوف الصفحات المسموح ليه بيها بس.',cat:'staff'},
   {q:'إزاي أعمل نسخة احتياطية من بياناتي؟',a:'من صفحة «النسخ والأمان» اضغط «تنزيل نسخة كاملة». هينزل ملف فيه كل بياناتك. احتفظ بيه في مكان آمن (جوجل درايف أو إيميلك). يُفضل تعمل نسخة كل أسبوع.',cat:'data'},
   {q:'إزاي أعرف أكتر منتج بيكسبني؟',a:'من صفحة «التقارير» هتلاقي «أفضل المنتجات مبيعًا» و«ربحية التصنيفات». دي بتوريك أكتر المنتجات اللي بتجيب فلوس وأكترها ربحًا، عشان تركز عليها.',cat:'reports'},
   {q:'الفرق بين «صنف» و«مكوّنات» إيه؟',a:'الصنف العادي = منتج بتشتريه وتبيعه زي ما هو (مثلاً علبة مياه). المنتج بمكوّنات = منتج بتصنّعه من مكوّنات (مثلاً ساندويتش = عيش + جبنة + خضار). لو محلك بيبيع منتجات جاهزة بس، استخدم «صنف عادي» وبس.',cat:'products'},
   {q:'إزاي أبعت فاتورة واتساب للعميل؟',a:'بعد ما تعمل البيع، افتح الفاتورة واضغط على زرار واتساب. هيفتحلك واتساب برسالة جاهزة فيها تفاصيل الفاتورة، تبعتها للعميل بضغطة.',cat:'pos'},
-  {q:'النظام بطيء، أعمل إيه؟',a:'1) اقفل التطبيق وافتحه تاني. 2) اتأكد إن النت كويس. 3) لو عندك بيانات كتير جدًا (آلاف الفواتير)، النظام بيعرض أحدث البيانات الأول للسرعة. 4) جرّب تنضّف الكاش من إعدادات المتصفح.',cat:'net'},
+  {q:'النظام بطيء، أعمل إيه؟',a:'افتح «مهامي والمتابعة» ثم راجع الحفظ والمزامنة. احتفظ بالمسودات والعمليات المعلقة. لا تمسح بيانات الموقع أو تخزين المتصفح لحل البطء. لو المشكلة مستمرة صدّر تقرير مشكلة آمن وتواصل مع الدعم.',cat:'net'},
   {q:'نسيت كلمة السر، أعمل إيه؟',a:'في صفحة الدخول اضغط «نسيت كلمة السر؟»، اكتب إيميلك، وهيوصلك رابط لإعادة التعيين. افتح الرابط من نفس المتصفح.',cat:'account'}
 ];
 function snsHelpResults(){
@@ -19584,40 +19592,7 @@ function helpCenter(cat){
 }
 
 /* Self-diagnostic tool */
-function runSelfDiagnostic(){
-  var checks=[];
-  // 1. Connection
-  checks.push({name:'الاتصال بالإنترنت',ok:navigator.onLine,msg:navigator.onLine?'متصل':'غير متصل — البيانات تُحفظ محليًا'});
-  // 2. Cloud sync
-  var synced=(typeof CURRENT_UID!=='undefined'&&CURRENT_UID&&typeof sb!=='undefined'&&sb);
-  checks.push({name:'المزامنة السحابية',ok:!!synced,msg:synced?'مفعّلة':'تعمل محليًا فقط'});
-  // 3. Local storage
-  var lsOk=true;try{localStorage.setItem('_test','1');localStorage.removeItem('_test');}catch(e){lsOk=false;}
-  checks.push({name:'التخزين المحلي',ok:lsOk,msg:lsOk?'يعمل':'ممتلئ أو محظور'});
-  // 4. Data integrity
-  var dataOk=Array.isArray(db.products)&&Array.isArray(db.sales)&&Array.isArray(db.customers);
-  checks.push({name:'سلامة البيانات',ok:dataOk,msg:dataOk?'سليمة':'مشكلة في البنية'});
-  // 5. Backup recency
-  var lastB=db.settings.lastBackup;var daysSince=lastB?Math.floor((Date.now()-new Date(lastB))/86400000):999;
-  checks.push({name:'النسخة الاحتياطية',ok:daysSince<14,msg:lastB?('آخر نسخة من '+daysSince+' يوم'):'لم تعمل نسخة بعد — اعمل واحدة'});
-  // 6. Settings
-  var setupOk=!!(db.settings.company&&db.settings.company!=='مشروعي');
-  checks.push({name:'إعداد النشاط',ok:setupOk,msg:setupOk?'مكتمل':'أكمل بيانات نشاطك في الإعدادات'});
-  // 7. localStorage size
-  var dbSize=JSON.stringify(db).length;var sizeMB=(dbSize/1024/1024).toFixed(1);
-  checks.push({name:'حجم البيانات',ok:dbSize<4*1024*1024,msg:sizeMB+' MB'+(dbSize>4*1024*1024?' — كبير، اعمل نسخة وفضّي القديم':'')});
-
-  var allOk=checks.every(function(c){return c.ok;});
-  var rows=checks.map(function(c){return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)"><span style="font-size:18px">'+(c.ok?'✅':'⚠️')+'</span><div style="flex:1"><div style="font-weight:600;font-size:13.5px">'+c.name+'</div><div style="font-size:12px;color:var(--muted)">'+c.msg+'</div></div></div>';}).join('');
-  openModal('<div class="modal-h"><h3>🔧 فحص النظام الذاتي</h3><button class="x" onclick="closeModal()">×</button></div>'+
-  '<div class="modal-b">'+
-    '<div style="text-align:center;padding:16px;margin-bottom:14px;border-radius:12px;background:'+(allOk?'rgba(34,197,94,.1)':'rgba(245,158,11,.1)')+'">'+
-      '<div style="font-size:36px">'+(allOk?'✅':'⚠️')+'</div>'+
-      '<div style="font-weight:700;margin-top:6px">'+(allOk?'كل حاجة تمام!':'في حاجات محتاجة انتباه')+'</div>'+
-    '</div>'+
-    rows+
-    (allOk?'':'<div style="margin-top:14px;text-align:center"><a href="https://wa.me/201012364189?text='+encodeURIComponent('محتاج مساعدة في SNS')+'" target="_blank" style="display:inline-flex;align-items:center;gap:7px;background:#25D366;color:#fff;padding:9px 18px;border-radius:10px;font-size:13.5px;font-weight:700;text-decoration:none">💬 محتاج مساعدة؟</a></div>')+
-  '</div><div class="modal-f"><button class="btn btn-primary" onclick="closeModal()">تمام</button></div>',true);}
+function runSelfDiagnostic(){return snsOperationalDiagnostics();}
 
 /* ===== BUSINESS HEALTH SCORE (retention — shows owner the value) ===== */
 function businessHealthPanel(){
@@ -20319,7 +20294,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.11-r76';
+const SNS_RELEASE_ID='2026.12.11-r78';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -22334,7 +22309,7 @@ function fatShowHelp(){
       ['💾 إزاي آخد نسخة احتياطية؟', 'افتح "الإعدادات" ودوس "تصدير البيانات" — هينزّل ملف احفظه في مكان آمن.'],
       ['📊 إزاي أشوف أرباحي؟', 'افتح "التقارير" — هتلاقي المبيعات والأرباح وكل التفاصيل.'],
       ['🍔 إزاي أعمل وصفة (للمطاعم)؟', 'لما تضيف منتج، اختار نوعه "وجبة" وضيف المكونات. البيع هيخصم المكونات تلقائي.'],
-      ['⌨️ اختصارات الكيبورد السريعة', 'F1 = بحث | F2 = فتح الكاشير | F4 = تحصيل الفاتورة. توفّر وقت كتير للكاشير المحترف!'],
+      ['⌨️ اختصارات الكيبورد السريعة', 'Ctrl/⌘+K للبحث السريع، وAlt+2 لنقطة البيع حسب الصلاحية. افتح دليل الموظف ثم شاشة الاختصارات لباقي الأوامر.'],
       ['📥 إزاي أستورد منتجات كتير مرة واحدة؟', 'في صفحة "المنتجات والمخزون" دوس "استيراد" وحمّل ملف Excel/CSV بمنتجاتك. يوفّر ساعات!']
     ];
     var html = '<div class="modal-b" style="padding:22px;max-width:520px">';
@@ -23481,13 +23456,13 @@ window.renderInvLines=function(){var isPurch=(invKind==='purchase');
       '<input list="inv_stock_dl" value="'+(lp?esc(snsPurchaseLookupLabel(lp)):esc(ln.stockSearch||''))+'" placeholder="\ud83d\udd0d '+L('ربط بالمخزون (ابحث بالاسم — اختياري)','Link to stock (search — optional)')+'" onchange="fatInvItemType('+i+',this.value,true)" oninput="snsPurchaseStockInput('+i+',this)" style="width:100%;font-size:11.5px;color:var(--muted)">'+
       (!lp&&!activePurchaseOrderId&&snsCanEditPurchase()&&fatCan('editProduct')?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsNewPurchaseItem('+i+')">'+L('صنف مخزون جديد','New stock item')+'</button>':'')+
       (!lp&&ln.unresolvedStock?snsPurchaseStockSuggestions(i,ln):'')+
-      (lp?'<div style="font-size:10.5px;color:var(--ok);margin-top:2px">\ud83d\udce6 '+L('مرتبط:','Linked:')+' '+esc(snsCartonItemName(lp))+' ('+fmt(lp.qty)+')</div>':'')+snsOwnerStockBadge(lp)+'</td>'+
+      (lp?'<div style="font-size:10.5px;color:var(--ok);margin-top:2px">\ud83d\udce6 '+L('مرتبط:','Linked:')+' '+esc(snsCartonItemName(lp))+' ('+fmt(lp.qty)+')</div>':'')+snsOwnerStockBadge(lp)+snsInvoiceUnitHint(lp,isPurch)+'</td>'+
       '<td><input type="number" inputmode="decimal" min="0" step="any" value="'+ln.qty+'" oninput="invLines['+i+'].qty=+this.value;calcInv()">'+(snsCartonBoxes(lp)?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsBoxesPurchase('+i+')">'+L('إدخال بالكراتين','Enter cartons')+'</button><small> '+L('الكمية بالعلبة','Quantity in boxes')+'</small>':lp?'<small>'+esc(lp.buyUnit||lp.unit||'')+'</small>':'')+'</td>'+
       '<td><label style="font-size:11px">'+L('سعر لكل ','Price per ')+esc(lp?(lp.buyUnit||prodUnit(lp)):L('بند','line'))+'<input aria-label="'+L('سعر وحدة الشراء','Purchase unit price')+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+ln.price+'" oninput="invLines['+i+'].price=+this.value;invLines['+i+'].priceEntered=true;calcInv()"></label></td>'+
       '<td class="t-num">'+money(ln.qty*ln.price)+'</td>'+
       '<td><button class="iconbtn del" onclick="rmInvLine('+i+')">\u00d7</button></td></tr>';}
     return '<tr><td><input list="inv_items_dl" value="'+(lp?esc(snsCartonItemName(lp)):'')+'" placeholder="\ud83d\udd0d '+L('ابحث عن الصنف بالاسم...','Search item by name...')+'" onchange="fatInvItemType('+i+',this.value,false)" style="width:100%">'+
-      (lp&&!snsOwnsStock()?'<div style="font-size:10.5px;color:var(--muted);margin-top:2px">'+L('المتاح','In stock')+': '+fmt(lp.qty)+'</div>':'')+snsOwnerStockBadge(lp)+
+      (lp&&!snsOwnsStock()?'<div style="font-size:10.5px;color:var(--muted);margin-top:2px">'+L('المتاح','In stock')+': '+fmt(lp.qty)+'</div>':'')+snsOwnerStockBadge(lp)+snsInvoiceUnitHint(lp,isPurch)+
       (measured?'<button type="button" class="btn btn-ghost btn-sm" onclick="snsEditInvoiceMeasurement('+i+')">'+L('المقاس والخصم','Dimensions and discount')+'</button>'+
         (ln.label?'<small>'+esc(ln.label)+'</small>':''):'')+'</td>'+
     '<td><input type="number" inputmode="decimal" min="0" step="any" value="'+ln.qty+'" '+(measured?'readonly ':'')+'oninput="invLines['+i+'].qty=+this.value;calcInv()">'+
@@ -44394,6 +44369,98 @@ async function snsSaveSupplierFinance(form){
  if(invoice)viewInvoice('purchase',invoice.id);else statement('supplier',party.id);
  toast(org&&V2_SNAP.cash?.[move.id]!==snapStr(move)?L('محفوظة على الجهاز؛ بانتظار تأكيد الخادم.','Saved locally; awaiting server confirmation.'):L('تم تسجيل الحركة','Transaction recorded'));
 }
+/* r78: daily work tools. Read-only summaries; existing posting and authorization contracts remain authoritative. */
+function snsWorkContext(){return JSON.stringify([CURRENT_ORG||'offline',CURRENT_UID||'offline',activeBranch()||'']);}
+function snsWorkValid(element){const box=element?.closest('[data-work-context]');if(!box||box.dataset.workContext!==snsWorkContext()){toast(L('الحساب أو المخزن اتغير؛ افتح الأداة من جديد.','Account or warehouse changed; reopen this tool.'),'err');return false;}return true;}
+function snsWorkCanLeave(){
+ const bg=document.getElementById('modalBg'),modal=document.getElementById('modal');
+ if(!bg?.classList.contains('open')||modal.querySelector('[data-work-context]')||modal.classList.contains('sns-invoice-preview'))return true;
+ toast(L('احفظ أو اقفل النافذة الحالية أولًا؛ مدخلاتك لسه مفتوحة.','Save or close the current dialog first; your inputs are still open.'),'err');return false;
+}
+function snsWorkModal(title,body,footer=''){
+ openModal(`<div class="modal-h"><h3>${esc(title)}</h3><button class="x" aria-label="${L('إغلاق','Close')}" onclick="closeModal()">×</button></div><div class="modal-b" data-work-context="${esc(snsWorkContext())}">${body}${footer?`<div class="sns-work-actions">${footer}</div>`:''}</div><div class="modal-f"><button class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
+}
+function snsWorkRoute(view,label){return snsViewAccess(view)==='open'?`<button type="button" class="btn btn-ghost" data-route="${esc(view)}" onclick="snsWorkGo(this)">${esc(label)}</button>`:'';}
+function snsWorkGo(button){if(!snsWorkValid(button))return;const view=button.dataset.route;if(snsViewAccess(view)!=='open')return toast(L('الإجراء غير متاح لحسابك الحالي.','This action is unavailable to your current account.'),'err');closeModal();go(view);}
+function snsOpenWorkDesk(){
+ if(!snsWorkCanLeave())return;
+ const role=(CURRENT_ORG?CURRENT_ROLE:db.settings.role)||'',names={manager:L('الإدارة','Management'),cashier:L('الكاشير','Cashier'),accountant:L('المحاسب','Accountant'),stockkeeper:L('المخزون','Inventory')};
+ const routes={manager:['dashboard','pos','purchases','suppliers','branchStock','reports'],cashier:['pos','sales','customers','returns'],accountant:['treasury','customers','suppliers','expenses','ledger','employees'],stockkeeper:['purchaseOrders','branchStock','products','stockTakes','transfers']};
+ const labels={dashboard:L('لوحة المالك','Owner dashboard'),pos:L('البيع','Sell'),sales:L('فواتير البيع','Sales invoices'),purchases:L('شراء واستلام','Purchases and receipts'),suppliers:L('حساب المورد','Supplier account'),customers:L('حساب العميل','Customer account'),branchStock:L('المخازن والأرصدة','Warehouses and balances'),reports:L('التقارير','Reports'),returns:L('المرتجعات','Returns'),treasury:L('الخزنة والحسابات','Treasury'),expenses:L('المصاريف','Expenses'),ledger:L('الحسابات','Accounting'),employees:L('الموظفون','Employees'),purchaseOrders:L('أوامر الشراء','Purchase orders'),products:L('الأصناف','Products'),stockTakes:L('الجرد','Stock counts'),transfers:L('التحويلات','Transfers')};
+ snsWorkModal(L('مهامي والمتابعة','My work and follow-up'),`<p>${esc(names[role]||L('مهام الحساب الحالي','Current account tasks'))} · ${esc(branchName(activeBranch()))}</p><p class="hint">${L('اختصارات للشغل المتكرر حسب صلاحيتك. القائمة الكاملة متاحة كما كانت.','Shortcuts follow your permissions. The full navigation remains available.')}</p><div class="sns-work-actions" data-role-shortcuts>${(routes[role]||routes.cashier).map(v=>snsWorkRoute(v,labels[v])).join('')||L('لا توجد مهام مباشرة متاحة لهذا الدور.','No direct task is available for this role.')}</div><div class="sns-work-grid">
+ ${[[L('الحفظ والمزامنة','Saving and sync'),'snsOpenSyncDesk()'],[L('قائمة المتابعة','Follow-up list'),'snsOpenFollowUp()'],[L('فحص محلي واضح','Local checks'),'runSelfDiagnostic()'],[L('دليل الموظف والدعم','Staff guide and support'),'snsOpenStaffGuide()'],[L('تقرير مشكلة آمن','Safe issue report'),'snsOpenSafeReport()']].map(([label,action])=>`<button class="sns-work-tile btn btn-ghost" onclick="if(snsWorkValid(this))${action}">${label}</button>`).join('')}
+ </div><p class="hint">${L('الأدوات تعرض البيانات المحملة على الجهاز؛ لا تُثبت مراجعة حسابات الخادم أو استعادة نسخة احتياطية.','These tools use loaded device data; they do not certify server accounting or backup recovery.')}</p>`);
+}
+function snsWorkSyncState(){
+ const connected=!!(CURRENT_UID&&CURRENT_ORG&&fatGetMode()!=='offline'),visible=[];
+ for(const collection of ['sales','purchases'])if(snsViewAccess(collection)==='open')for(const row of bf(db[collection]||[]))visible.push({collection,row});
+ let pending=0;for(const {collection,row} of visible)if(connected&&V2_SNAP[collection]?.[row.id]!==snapStr(row))pending++;
+ let outbox=false;try{outbox=connected&&!!snsReadOutbox();}catch(_){outbox=true;}
+ const phase=!connected?'local':V2_CONFLICT_ORG===CURRENT_ORG?'review':!navigator.onLine?'offline':window._syncLock?'syncing':!V2_READY?'unverified':V2_PENDING_BATCH||outbox||pending?'pending':'no-visible-difference';
+ const drafts=['sale','purchase'].filter(kind=>snsViewAccess(kind==='sale'?'sales':'purchases')==='open').filter(kind=>{try{return !!localStorage.getItem(snsInvoiceDraftKey(kind));}catch(_){return false;}});
+ return {connected,phase,visible:visible.length,pending,outbox:!!outbox,drafts};
+}
+function snsWorkPhaseText(phase){return ({local:L('محلي فقط؛ لا يوجد تأكيد خادم','Local only; no server confirmation'),review:L('تعارض يحتاج مراجعة','Conflict needs review'),offline:L('غير متصل؛ احتفظ بالعمليات المعلقة','Offline; retain pending work'),syncing:L('المزامنة جارية','Synchronization running'),unverified:L('تهيئة المزامنة لم تكتمل','Sync setup is incomplete'),pending:L('توجد عمليات أو فواتير تنتظر التأكيد','Operations or invoices await confirmation'),'no-visible-difference':L('لا فروق في الفواتير الظاهرة حسب آخر حالة محلية','No visible invoice differences against the last local snapshot')})[phase];}
+function snsOpenSyncDesk(){
+ if(!snsWorkCanLeave())return;const state=snsWorkSyncState();
+ snsWorkModal(L('متابعة الحفظ والمزامنة','Saving and sync follow-up'),`<p class="sns-work-note" role="status">${snsWorkPhaseText(state.phase)}</p><div class="sns-work-grid"><div class="sns-work-tile">${L('الفواتير السارية المحملة','Loaded active invoices')} <strong>${state.visible}</strong></div><div class="sns-work-tile">${L('تنتظر تأكيدًا','Awaiting confirmation')} <strong>${state.pending}</strong></div></div><p>${L('مسودات محلية متاحة','Local drafts available')}: ${state.drafts.length}</p><div class="sns-work-actions">${state.drafts.map(kind=>`<button class="btn btn-ghost" data-kind="${kind}" onclick="snsWorkOpenDraft(this)">${kind==='sale'?L('فتح مسودة البيع','Open sales draft'):L('فتح مسودة الشراء','Open purchase draft')}</button>`).join('')}<button class="btn btn-primary" onclick="snsWorkRetrySync(this)">${L('مراجعة / إعادة محاولة المزامنة','Review / retry sync')}</button></div><p class="hint">${L('العداد يخص الفواتير السارية المحملة بصلاحيتك وفي المخزن الحالي، بغض النظر عن فلاتر القائمة؛ ليس إجمالي كل العمليات. لا تمسح بيانات المتصفح أو تعِد إنشاء فاتورة لمجرد تأخر الرد. المسودة لا تشمل صورة المرفق وحدها200سطر و180KB.','Counts cover loaded active invoices in your current warehouse and permissions, regardless of list filters, not every operation. Do not clear browser storage or recreate a delayed invoice. Drafts exclude attachments and are limited to200 lines/180KB.')}</p>`);
+}
+function snsWorkOpenDraft(button){if(!snsWorkValid(button))return;const kind=button.dataset.kind;if(!['sale','purchase'].includes(kind)||snsViewAccess(kind==='sale'?'sales':'purchases')!=='open'||kind==='purchase'&&!snsCanEditPurchase())return toast(L('فتح الفاتورة غير متاح لهذا الدور.','This role cannot open this invoice form.'),'err');closeModal();invoiceForm(kind);}
+async function snsWorkRetrySync(button){
+ if(!snsWorkValid(button))return;const state=snsWorkSyncState();if(!state.connected||!navigator.onLine)return toast(L('اتصل بالإنترنت وسجّل الدخول أولًا؛ احتفظ بعملك المحلي.','Connect and sign in first; retain local work.'),'err');
+ if(state.phase==='review'){closeModal();return snsSyncReview();}if(window._syncLock)return;
+ const context=snsWorkContext();button.disabled=true;try{await syncV2();}finally{if(context===snsWorkContext()&&button.isConnected)snsOpenSyncDesk();}
+}
+function snsLocalStorageProbe(){const key='sns_probe_r78_'+Math.random().toString(36).slice(2);try{localStorage.setItem(key,'1');localStorage.removeItem(key);return true;}catch(_){return false;}}
+function snsOperationalDiagnostics(){
+ if(!snsWorkCanLeave())return;const state=snsWorkSyncState(),storage=snsLocalStorageProbe(),shape=['products','sales','purchases','customers','suppliers'].every(k=>Array.isArray(db[k]));
+ const backup=db.settings.lastBackup,validDate=typeof backup==='string'&&Number.isFinite(Date.parse(backup));
+ const checks=[[L('الاتصال حسب المتصفح','Browser network signal'),navigator.onLine?L('متصل حسب المتصفح؛ لا يثبت وصول الخادم.','Browser reports online; server reachability is unverified.'):L('غير متصل حسب المتصفح.','Browser reports offline.')],[L('حالة الفواتير المحلية','Local invoice state'),snsWorkPhaseText(state.phase)],[L('كتابة التخزين المحلي','Local storage write'),storage?L('نجحت كتابة قيمة اختبار وحذفها؛ لا تثبت حفظ كل البيانات.','A probe write/delete succeeded; not a full-data persistence test.'):L('تعذر الاختبار؛ احتفظ بالشاشة ولا تعتمد على المسودة المحلية.','Probe failed; keep the screen open and do not rely on local drafts.')],[L('بنية القوائم المحملة','Loaded list structure'),shape?L('القوائم الأساسية متاحة؛ لم تُطابق الأرصدة أو القيود.','Core lists are available; balances and journals were not reconciled.'):L('بعض القوائم الأساسية غير متاحة.','Some core lists are unavailable.')],[L('آخر تصدير مسجل محليًا','Last locally recorded export'),validDate?backup+L(' — ليس إثبات استعادة ناجحة.',' — not evidence of successful recovery.'):L('لا يوجد تاريخ تصدير محلي صالح؛ الاستعادة غير متحقق منها.','No valid local export timestamp; recovery is unverified.')]];
+ snsWorkModal(L('فحص محلي — حدود النتيجة','Local checks — limits'),`<p class="sns-work-note">${L('هذا فحص للجهاز والبيانات المحملة فقط. لا يصدر حكمًا بأن الحسابات سليمة أو أن التشغيل جاهز.','This checks the device and loaded data only. It does not certify accounting accuracy or launch readiness.')}</p>${checks.map(([name,detail])=>`<section class="sns-work-tile"><b>${esc(name)}</b><p>${esc(detail)}</p></section>`).join('')}<div class="sns-work-actions"><button class="btn btn-ghost" onclick="if(snsWorkValid(this))snsOpenSyncDesk()">${L('متابعة المزامنة','Sync follow-up')}</button><button class="btn btn-ghost" onclick="if(snsWorkValid(this))snsOpenSafeReport()">${L('تقرير مشكلة آمن','Safe issue report')}</button></div>`);
+}
+function snsInvoiceUnitHint(product,purchase){if(!product)return '';return `<small class="sns-work-unit">${L('وحدة المخزون','Stock unit')}: ${esc(prodUnit(product))} · ${purchase?L('وحدة الشراء','Purchase unit')+': '+esc(product.buyUnit||prodUnit(product)):L('سعر وحدة الفاتورة؛ راجع معاينة المقاس عند استخدامه.','Invoice unit price; review dimension pricing when used.')}</small>`;}
+function snsSavedInvoiceSummary(kind,invoice){
+ if(snsViewAccess(kind==='sale'?'sales':'purchases')!=='open')return;const area=document.getElementById('printArea');if(!area)return;
+ const box=document.createElement('section');box.id='snsSavedSummary';box.className='sns-work-summary sns-work-note no-print';box.dataset.collection=kind==='sale'?'sales':'purchases';box.dataset.id=invoice.id;
+ box.innerHTML=`<b>${L('ملخص المستند المحفوظ','Saved document summary')} · ${esc(invNo(invoice))}</b><p>${esc(kind==='sale'?invoice.customerName||L('نقدي','Cash'):invoice.supplierName||'—')} · ${esc(branchName(invoice.branch))}</p><div class="sns-work-grid">${[[L('الإجمالي','Total'),invoice.total],[L('المدفوع','Paid'),invoice.paidAmount||0],[L('المتبقي','Due'),invoice.dueAmount||0]].map(([title,value])=>`<div><small>${title}</small><br><strong>${money(value)}</strong></div>`).join('')}</div><p data-saved-confirmation role="status"></p><small>${L('أزرار الطباعة والإجراءات أسفل المستند؛ تخضع للصلاحية وتأكيد الحفظ.','Print and action buttons are below; permissions and save confirmation apply.')}</small>`;area.prepend(box);snsRefreshSavedSummary();
+}
+function snsRefreshSavedSummary(){const box=document.getElementById('snsSavedSummary');if(!box)return;const invoice=db[box.dataset.collection]?.find(x=>x.id===box.dataset.id);if(!invoice)return;const label=box.querySelector('[data-saved-confirmation]');label.textContent=!CURRENT_UID||!CURRENT_ORG||fatGetMode()==='offline'?L('محفوظ على الجهاز؛ لا يوجد تأكيد خادم لهذه الجلسة.','Saved on this device; no server confirmation in this session.'):V2_SNAP[box.dataset.collection]?.[invoice.id]===snapStr(invoice)?L('مطابق لآخر نسخة أكدتها المزامنة لهذا المستند.','Matches the last sync-confirmed version of this document.'):L('محفوظ على الجهاز؛ ينتظر تأكيد الخادم.','Saved on device; awaiting server confirmation.');}
+function snsFollowUpRows(){
+ const rows=[],push=(view,type,label,id,kind='route')=>{if(snsViewAccess(view)==='open')rows.push({view,type,label,id,kind});};
+ if(snsViewAccess('sales')==='open')for(const x of bf(db.sales||[]))if(!x.voided&&Number(x.dueAmount)>0)push('sales',L('تحصيل بيع','Sales collection'),invNo(x)+' · '+(x.customerName||''),x.id,'sale');
+ if(snsViewAccess('purchases')==='open')for(const x of bf(db.purchases||[]))if(!x.voided&&Number(x.dueAmount)>0)push('purchases',L('استحقاق مورد','Supplier payable'),invNo(x)+' · '+(x.supplierName||''),x.id,'purchase');
+ if(snsViewAccess('purchaseOrders')==='open')for(const x of bf(db.purchaseOrders||[]))if(!['received','cancelled'].includes(x.status))push('purchaseOrders',L('استلام غير مكتمل','Incomplete receipt'),'#'+x.no+' · '+(x.supplierName||''),x.id);
+ if(snsViewAccess('products')==='open'&&db.branches.some(b=>b.id===activeBranch()))for(const p of db.products||[])if(fatShowsInStock(p)&&Number(p.min)>0&&snsWarehouseSellable(p,activeBranch())<=Number(p.min))push('products',L('راجع إعادة الطلب','Review reorder'),p.name,p.id);
+ return rows;
+}
+function snsOpenFollowUp(){if(!snsWorkCanLeave())return;const rows=snsFollowUpRows();snsWorkModal(L('قائمة المتابعة','Follow-up list'),`<p class="hint">${L('اقتراحات من البيانات المحملة والمخزن الحالي، دون تحصيل أو إنشاء أوامر تلقائيًا. حد إعادة الطلب هنا هو الحد العام للصنف؛ اختار مخزنًا محددًا لعرض أصناف إعادة الطلب.','Suggestions from loaded data and the current warehouse; no automatic collections or orders. Reorder uses the product-wide threshold; select a specific warehouse to show reorder items.')}</p><p>${L('عدد البنود','Items')}: ${rows.length} · ${L('عرض أول100','Showing first100')}</p>${rows.slice(0,100).map((r,i)=>`<div class="sns-work-tile"><b>${esc(r.type)}</b><p>${esc(r.label)}</p><button class="btn btn-ghost" data-index="${i}" onclick="snsFollowUpOpen(this)">${L('فتح للمراجعة','Open to review')}</button></div>`).join('')||`<p>${L('لا توجد بنود مطابقة في البيانات الظاهرة.','No matching items in the visible data.')}</p>`}`);window.snsWorkFollowSnapshot=rows.slice(0,100);}
+function snsFollowUpOpen(button){if(!snsWorkValid(button))return;const row=window.snsWorkFollowSnapshot?.[Number(button.dataset.index)];if(!row||snsViewAccess(row.view)!=='open')return;if(['sale','purchase'].includes(row.kind)){const record=db[row.kind==='sale'?'sales':'purchases'].find(x=>x.id===row.id);if(!record||!bf([record]).length)return;closeModal();viewInvoice(row.kind,row.id);}else{button.dataset.route=row.view;snsWorkGo(button);}}
+function snsSupportPhone(){const phone=String(db.settings.snsSupportPhone||'');return /^\+?[1-9]\d{6,14}$/.test(phone)?phone:'';}
+function snsOpenStaffGuide(){
+ if(!snsWorkCanLeave())return;const phone=snsSupportPhone();
+ const steps=[[L('البيع','Selling'),L('اختار المخزن والصنف ووحدة السعر، راجع المتاح والمدفوع والمتبقي، ثم احفظ وافتح المستند. لا تسلّم بيعًا ينتظر تأكيد الخادم.','Select warehouse, item and pricing unit; check availability, paid and due; save and open the document. Do not fulfill a sale awaiting server confirmation.')],[L('الشراء والاستلام','Purchasing and receipts'),L('اختار حساب المورد واربط كل بند مخزني بصنف محدد. راجع وحدة الشراء ومعاملها ووزع الكميات على مخازن الاستلام قبل الحفظ. خانة الرف وصف وليست توزيع رصيد.','Select the supplier account and link stock lines. Review purchase units/factors and allocate receipt quantities. Shelf text is descriptive, not stock distribution.')],[L('التحصيل والسداد','Collections and payments'),L('افتح المستند أو كشف الطرف واختر الحساب والمبلغ الصحيح. الدفعة السابقة لا تُسجل كمصروف أو شراء جديد.','Open the document or party statement and select the correct account and amount. Do not record an old payment as a new purchase or expense.')],[L('التحويل والمرتجع','Transfers and returns'),L('التحويل من مصدر إلى وجهة مع مراجعة المتاح والمحجوز. المرتجع من المستند الأصلي وبالوحدة الموثقة. التسوية تحتاج سببًا ومراجعة.','Transfer between source and destination after checking available/reserved stock. Return against the original document and recorded unit. Adjustments require a reason and review.')],[L('انقطاع الشبكة','Network interruption'),L('احتفظ بالمسودة والعمليات المعلقة. لا تمسح بيانات الموقع ولا تكرر فاتورة لمجرد ضياع الرد. راجع حالة المستند والمزامنة أولًا.','Retain drafts and pending operations. Do not clear site data or duplicate an invoice after a lost reply. Review the document and sync state first.')],[L('الوحدات والمقاسات','Units and dimensions'),L('المتر الطولي غير المتر المربع. وحدة المخزون مستقلة عن أساس تسعير المقاس. لا تحول24.4قطعة إلى كيلو أو متر دون مراجعة الصنف وسعره.','Linear metres differ from square metres. Stock units and dimension pricing are separate. Do not convert24.4pieces to kg or metres without reviewing the item and price.')]];
+ snsWorkModal(L('دليل الموظف والدعم','Staff guide and support'),steps.map(([title,text])=>`<details class="sns-work-tile"><summary>${esc(title)}</summary><p>${esc(text)}</p></details>`).join('')+`<section class="sns-work-note"><b>${L('دعم حدده المالك','Owner-configured support')}</b><p>${phone?esc(phone):L('لم يحدد المالك رقم دعم بعد.','The owner has not configured a support number.')}</p>${phone?`<a class="btn btn-ghost" href="https://wa.me/${encodeURIComponent(phone.replace('+',''))}" target="_blank" rel="noopener noreferrer">${L('فتح واتساب الدعم','Open support WhatsApp')}</a>`:''}${snsOwnsStock()?`<label class="field">${L('رقم دعم دولي معتمد','Approved international support number')}<input id="snsSupportPhone" type="tel" maxlength="16" placeholder="+20…" value="${esc(phone)}"></label><button class="btn btn-ghost" onclick="snsSaveSupportPhone(this)">${L('حفظ رقم الدعم','Save support number')}</button>`:''}</section><div class="sns-work-actions"><button class="btn btn-ghost" onclick="if(snsWorkValid(this))snsOpenSafeReport()">${L('تقرير مشكلة آمن','Safe issue report')}</button><button class="btn btn-ghost" onclick="if(snsWorkValid(this))fatShortcutsHelp()">${L('اختصارات الكيبورد','Keyboard shortcuts')}</button></div>`);
+}
+async function snsSaveSupportPhone(button){if(!snsWorkValid(button)||!snsOwnsStock())return;const phone=document.getElementById('snsSupportPhone').value.trim();if(phone&&!/^\+?[1-9]\d{6,14}$/.test(phone))return toast(L('اكتب رقمًا دوليًا صحيحًا بالأرقام وكود الدولة.','Enter an international number with country code.'),'err');const context=snsWorkContext();db.settings.snsSupportPhone=phone;button.disabled=true;try{await save();if(context===snsWorkContext()&&button.isConnected){snsOpenStaffGuide();toast(L('حُفظ على الجهاز؛ تأكيد الإعداد السحابي يتبع المزامنة.','Saved on device; cloud settings confirmation follows sync.'));}}catch(_){if(context===snsWorkContext())toast(L('تعذر تأكيد حفظ الإعداد؛ احتفظ بالنافذة وراجع المزامنة.','Could not confirm the setting; keep this dialog and review sync.'),'err');}finally{if(button.isConnected)button.disabled=false;}}
+function snsSafeSupportReport(){const state=snsWorkSyncState();return {schema:1,release:SNS_RELEASE_ID,generatedAt:new Date().toISOString(),mode:fatGetMode()==='offline'?'offline':'online',browserReportsOnline:!!navigator.onLine,accountAndOrganizationConfigured:state.connected,syncInitialized:!!V2_READY,syncPhase:state.phase,pendingOutbox:state.outbox,visibleInvoiceCount:state.visible,pendingVisibleInvoiceCount:state.pending,localDraftKinds:state.drafts,localStorageProbe:snsLocalStorageProbe(),supportNumberConfigured:!!snsSupportPhone(),limits:'Local device metadata only; no customer data, document content, balances, tokens, URLs or raw logs.'};}
+function snsOpenSafeReport(){if(!snsWorkCanLeave())return;snsWorkModal(L('تقرير مشكلة آمن','Safe issue report'),`<p>${L('التقرير يحتوي إصدار التطبيق وحالات تقنية وعدادات فقط. لا يضم أسماء أو أرقام هواتف أو مبالغ أو محتوى فواتير أو مفاتيح أو سجلات أخطاء خام. راجع المعاينة قبل المشاركة. لا يتم إرسال شيء تلقائيًا.','The report contains the app release, technical states and counts only. It excludes names, phones, amounts, invoice content, keys and raw errors. Review before sharing. Nothing is sent automatically.')}</p><pre class="sns-work-report" id="snsSafeReportPreview"></pre><button class="btn btn-primary" onclick="snsDownloadSafeReport(this)">${L('تنزيل JSON','Download JSON')}</button>`);document.getElementById('snsSafeReportPreview').textContent=JSON.stringify(snsSafeSupportReport(),null,2);}
+function snsDownloadSafeReport(button){if(!snsWorkValid(button))return;const blob=new Blob([JSON.stringify(snsSafeSupportReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='SNS-support-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function snsPresetKey(view){return 'sns_filters_r78:'+JSON.stringify([CURRENT_ORG||'offline',CURRENT_UID||'offline',activeBranch()||'',view]);}
+function snsPresetRead(view){try{const raw=localStorage.getItem(snsPresetKey(view));if(!raw||raw.length>24000)return [];const list=JSON.parse(raw);return Array.isArray(list)?list.filter(x=>x&&typeof x.name==='string'&&x.name.length<=50&&x.filters&&typeof x.filters==='object').slice(0,10):[];}catch(_){return [];}}
+function snsFilterSnapshot(view){if(['sales','purchases'].includes(view))return {query:snsInvoiceFilters[view].query,from:snsInvoiceFilters[view].from,to:snsInvoiceFilters[view].to,status:snsInvoiceFilters[view].status};if(view==='reports')return {from:repFrom||'',to:repTo||''};if(view==='ledger')return {from:window._ledgerFrom||'',to:window._ledgerTo||'',tab:window._ledgerTab||'tb',account:window._glAcct||''};return null;}
+function snsInstallFilterShortcut(view){if(!['sales','purchases','reports','ledger'].includes(view)||snsViewAccess(view)!=='open')return;const top=document.getElementById('topActions');if(top&&!top.querySelector('[data-saved-filters]'))top.insertAdjacentHTML('beforeend',`<button type="button" class="btn btn-ghost" data-saved-filters="${view}" onclick="snsOpenSavedFilters(this.dataset.savedFilters)">${L('فلاتري المحفوظة','My saved filters')}</button>`);}
+function snsOpenSavedFilters(view){if(!snsWorkCanLeave()||!['sales','purchases','reports','ledger'].includes(view)||current!==view||snsViewAccess(view)!=='open')return;const list=snsPresetRead(view);snsWorkModal(L('فلاتري المحفوظة','My saved filters'),`<section data-preset-view="${view}"><p class="hint">${L('محفوظة محليًا لهذا الحساب والمنشأة والمخزن فقط. لا تُطبق تلقائيًا عند الدخول. آخر10فلاتر؛ الحفظ بالاسم نفسه يستبدله.','Stored locally for this account, organization and warehouse only. Never auto-applied on login. Up to10 presets; the same name replaces its preset.')}</p><label class="field">${L('اسم الفلتر الحالي','Name the current filter')}<input id="snsPresetName" maxlength="50"></label><button class="btn btn-primary" onclick="snsSavePreset(this)">${L('حفظ الفلتر الحالي','Save current filter')}</button>${list.map((p,i)=>`<div class="sns-work-tile"><b>${esc(p.name)}</b><div class="sns-work-actions"><button class="btn btn-ghost" data-index="${i}" onclick="snsApplyPreset(this)">${L('تطبيق','Apply')}</button><button class="btn btn-ghost" data-index="${i}" onclick="snsDeletePreset(this)">${L('حذف الفلتر','Delete filter')}</button></div></div>`).join('')}</section>`);}
+function snsPresetWrite(view,list){try{localStorage.setItem(snsPresetKey(view),JSON.stringify(list));return true;}catch(_){toast(L('تعذر حفظ الفلتر محليًا.','Could not save the filter locally.'),'err');return false;}}
+function snsSavePreset(button){if(!snsWorkValid(button))return;const view=button.closest('[data-preset-view]').dataset.presetView;if(current!==view||snsViewAccess(view)!=='open')return;const name=document.getElementById('snsPresetName').value.trim(),filters=snsFilterSnapshot(view);if(!name||name.length>50||!filters)return toast(L('اكتب اسمًا للفلتر من1إلى50حرفًا.','Enter a filter name from1to50 characters.'),'err');if(JSON.stringify(filters).length>1800)return toast(L('الفلتر طويل جدًا للحفظ؛ اختصر البحث.','This filter is too long to save; shorten the search.'),'err');const list=snsPresetRead(view).filter(p=>p.name!==name);list.unshift({name,filters});if(snsPresetWrite(view,list.slice(0,10)))snsOpenSavedFilters(view);}
+function snsApplyPreset(button){if(!snsWorkValid(button))return;const view=button.closest('[data-preset-view]').dataset.presetView;if(current!==view||snsViewAccess(view)!=='open')return;const p=snsPresetRead(view)[Number(button.dataset.index)];if(!p)return;const f=p.filters;const date=value=>typeof value==='string'&&(value===''||snsValidCommitmentDate(value));if(!date(f.from)||!date(f.to)||f.from&&f.to&&f.from>f.to)return toast(L('تواريخ الفلتر غير صالحة؛ احذفه واحفظه من جديد.','Invalid filter dates; delete and save it again.'),'err');
+ if(['sales','purchases'].includes(view)){if(typeof f.query!=='string'||f.query.length>300||!['all','active','voided','replaced','paid','partial','due'].includes(f.status))return;Object.assign(snsInvoiceFilters[view],{query:f.query,from:f.from,to:f.to,status:f.status});}else if(view==='reports'){repFrom=f.from;repTo=f.to;}else{if(!['tb','journal','gl','pl','bs','cf','coa'].includes(f.tab)||typeof f.account!=='string'||f.account.length>200)return;window._ledgerFrom=f.from;window._ledgerTo=f.to;window._ledgerTab=f.tab;window._glAcct=f.account;}
+ closeModal();go(view);toast(L('تم تطبيق فلتر محفوظ — راجع الفترة والحالة الظاهرة.','Saved filter applied — check the visible dates and status.'));}
+function snsDeletePreset(button){if(!snsWorkValid(button))return;const view=button.closest('[data-preset-view]').dataset.presetView;if(current!==view||snsViewAccess(view)!=='open')return;const list=snsPresetRead(view);list.splice(Number(button.dataset.index),1);if(snsPresetWrite(view,list))snsOpenSavedFilters(view);}
+// Decorate the existing report renderers without replacing their calculations or navigation contracts.
+for(const view of ['reports','ledger']){const render=views[view];if(typeof render==='function')views[view]=function(...args){const result=render.apply(this,args);snsInstallFilterShortcut(view);return result;};}
+const snsHelpCenterBeforeR78=helpCenter;helpCenter=function(...args){const result=snsHelpCenterBeforeR78.apply(this,args);for(const link of document.querySelectorAll('#modal a[href*="wa.me/201012364189"]')){const phone=snsSupportPhone();if(phone){link.href='https://wa.me/'+phone.replace('+','');link.rel='noopener noreferrer';}else{link.removeAttribute('href');link.removeAttribute('target');link.textContent=L('رقم الدعم يحدده المالك من دليل الموظف.','The owner configures support in the staff guide.');}}return result;};
+
+const snsQuickHelpBeforeR78=fatShowHelp;fatShowHelp=function(){if(!snsWorkCanLeave())return;const result=snsQuickHelpBeforeR78();const body=document.querySelector('#modal .modal-b');if(body){const button=document.createElement('button');button.type='button';button.className='btn btn-primary';button.textContent=L('دليل الموظف والمتابعة','Staff guide and follow-up');button.onclick=()=>{closeModal();snsOpenStaffGuide();};body.prepend(button);for(const link of body.querySelectorAll('a[href*="wa.me/201012364189"]')){const phone=snsSupportPhone();if(phone){link.href='https://wa.me/'+phone.replace('+','');link.rel='noopener noreferrer';}else{link.removeAttribute('href');link.textContent=L('المالك يحدد رقم الدعم في دليل الموظف.','The owner configures support in the staff guide.');}}}return result;};
 </script>
 </body>
 </html>
