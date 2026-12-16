@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.16-r79",
+  "release": "2026.12.16-r81",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r79 fabric-shop fixes, not a new Git commit",
-  "parentRelease": "r78",
+  "source": "User-supplied archive; local r81 fabric-shop fixes, not a new Git commit",
+  "parentRelease": "r80",
   "parentArchiveSha256": "unrecorded",
   "files": 24
 }
