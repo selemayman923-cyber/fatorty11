@@ -6506,7 +6506,8 @@ function snsRenderStockShortages(target,issues){
   target.textContent=issues.map(issue=>{
     const product=issue.product;
     return product.name+' · '+branchName(issue.branch)+' · '+L('المطلوب','Requested')+' '+snsStockQuantityLabel(product,issue.qty)+
-      ' · '+L('المتاح','Available')+' '+snsStockQuantityLabel(product,issue.available);
+      ' · '+L('المتاح','Available')+' '+snsStockQuantityLabel(product,issue.available)+
+      ' · '+L('الناقص','Short by')+' '+snsStockQuantityLabel(product,upholsteryQty(product,issue.qty-issue.available));
   }).join('\n');
   for(const issue of issues){
     const {product}=issue;
@@ -9522,7 +9523,13 @@ function upholsteryPreview(){
     fabric_cm:L('الطول بالسنتيمتر','Length in centimetres'),fabric_cuts:L('طول القصّة بالسنتيمتر','Length of each cut in centimetres'),
     weighed_piece:L('الوزن الإجمالي لكل القطع بالكيلو','Total scale weight for all pieces (kg)')})[mode]||'';
   document.getElementById('up_pick_add').disabled=!(line&&price>0&&available);
-  document.getElementById('up_pick_info').textContent=!mode?L('اضبط سعر بيع للصنف من الإعدادات','Set a sale price on the item'):
+  const pickInfo=document.getElementById('up_pick_info');
+  // r82: نقص رصيد في السلة العادية → نفس لوحة النقص الحية (المخازن التانية + «اطلب من المخزن») بدل نص بس
+  const stockIssues=line&&mode&&!cutIssue&&wholeFits&&!available&&!invoiceLine&&snsWarehouseRequestsAvailable()&&navigator.onLine?
+    snsSaleStockShortages(new Map([[p,reserved+line.qty]]),fatCurBranch(),new Map(),snsStockHoldRef(cart)):[];
+  if(stockIssues.length){pickInfo.hidden=false;snsRenderStockShortages(pickInfo,stockIssues);return;}
+  delete pickInfo.dataset.shortageSignature;pickInfo.hidden=false;
+  pickInfo.textContent=!mode?L('اضبط سعر بيع للصنف من الإعدادات','Set a sale price on the item'):
     !line?L('راجع المقاس ونسبة الخصم والحد المسموح','Check the measurement, discount and permitted limit'):
     cutIssue?cutIssue:
     !wholeFits?L('راجع المتبقي من التوب واستخدم بند واحد له.','Check the remaining roll and use one line for it.'):
@@ -9552,9 +9559,13 @@ function upholsteryConfirm(){
   renderCart();
 }
 function snsInvoiceMeasuredDiscount(item){
-  return item.measure&&item.lineDiscPct>0
+  // r82: القماش يظهر سعر المتر على الفاتورة والإيصال عشان العميل يراجع الحساب
+  const linear=['fabric_cm','fabric_cuts','fabric_roll','m','yd'].includes(item.measure?.mode);
+  const rate=linear?Number(item.grossUnit??item.price):NaN;
+  return (Number.isFinite(rate)&&rate>0?`<div style="font-size:10px">${L('سعر المتر','Price per metre')} ${fmt(rate)}</div>`:'')+
+    (item.measure&&item.lineDiscPct>0
     ? `<div style="font-size:10px">${L('خصم الصنف','Item discount')} ${esc(item.lineDiscPct)}%</div>`
-    : '';
+    : '');
 }
 function snsInvoiceSaleUnit(item){
   const m=item.measure;
@@ -20376,7 +20387,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.16-r81';
+const SNS_RELEASE_ID='2026.12.16-r82';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
