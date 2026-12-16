@@ -1578,6 +1578,28 @@ body:has(#landing[style*="block"]) :is(.app,#fatCmdFab,#fatDispFab){visibility:h
 #snsAuthClose{margin-inline-start:auto;min-width:44px;min-height:44px;order:3}
 </style>
 <style id="snsHandoverStyles">.sns-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.sns-work-tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);overflow-wrap:anywhere}.sns-work-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sns-work-note{padding:12px;border-inline-start:3px solid var(--primary);background:var(--primary-soft);border-radius:8px;margin:10px 0}.sns-work-unit{display:block;font-size:11px;line-height:1.6;color:var(--muted);margin:5px 0}.sns-work-summary strong{font-size:1.15rem}.sns-work-report{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;direction:ltr;text-align:left}.sns-work-tile button{max-width:100%;white-space:normal}@media(max-width:600px){.sns-work-grid{grid-template-columns:1fr 1fr}.sns-work-actions .btn{flex:1 1 140px}#snsWorkDesk{max-width:135px;white-space:normal}}@media print{#snsWorkDesk,.sns-work-summary{display:none!important}}</style>
+<style id="snsR79Styles">
+body .main .pos-card.sns-pos-product,body.pos-pro .main .pos-card.sns-pos-product{max-height:none!important;height:auto!important;display:flex!important;flex-direction:column;justify-content:flex-start;gap:3px;overflow:hidden}
+body .main .pos-card.sns-pos-product .nm,body.pos-pro .main .pos-card.sns-pos-product .nm{flex:0 0 auto;display:block!important;min-height:0!important;overflow:visible;margin:2px 0!important}
+body.pos-pro .main .pos-card.sns-pos-product.out::after{content:none!important}
+body.pos-pro .main .pos-card.sns-pos-product.out,.pos-card.sns-pos-product.out{opacity:.7}
+.pos-card.sns-pos-product.out .sns-pos-availability{color:var(--danger);font-weight:800}
+body .main .pos-card.sns-pos-product.sns-elsewhere{border:2px dashed #d97706!important}
+.pos-card.sns-elsewhere .sns-pos-availability{color:#b45309;font-weight:800}
+body.dark .pos-card.sns-elsewhere .sns-pos-availability{color:#fbbf24}
+.sns-pos-product .sns-pos-stock-text{font-size:.68rem;opacity:.85}
+.sns-pos-where{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--primary-soft);font-weight:700}
+.sns-pos-where select{flex:1;min-width:150px;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#posSearch,#posBarcode{padding-inline:38px 38px!important}
+.sns-where-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.sns-where-row b{flex:1;min-width:140px}
+[data-stuck-stock]{display:block!important;margin-top:10px}
+[data-stuck-stock] select{width:100%;margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.sns-bulk-new{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:6px;margin-bottom:6px}
+.sns-bulk-new input,.sns-bulk-table input,#snsBulkSearch,#snsBulkWarehouse{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.sns-bulk-table tr[hidden]{display:none}
+@media(max-width:600px){.sns-bulk-new{grid-template-columns:1fr 1fr}.sns-bulk-new input:first-child{grid-column:1/-1}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -5345,7 +5367,7 @@ function renderSearchSuggest(q){
   if(!list.length){box.style.display='none';box.innerHTML='';return;}
   box.innerHTML=list.map(p=>{
     const available=snsPosStockHere(p);
-    const label=available>0?snsStockQuantityLabel(p,available):L('نفد في المخزن الحالي','Out at this warehouse');
+    const label=available>0?snsStockQuantityLabel(p,available):snsPosAway(p).label;
     return `<button type="button" class="ss-item" data-id="${esc(p.id)}"
       onclick="posTap(this.dataset.id);document.getElementById('posSearch').value='';hideSearchSuggest();renderPosGrid('')"><span class="ss-nm">${esc(p.name)}</span>
       <span class="ss-pr">${money(effPrice(p))}</span><span class="hint">${esc(label)}</span></button>`;
@@ -5382,11 +5404,12 @@ function renderPosGrid(q){
   const pagedProdCards=pageList.map(product=>{
     const available=snsPosStockHere(product);
     const below=available>0&&(+product.min||0)>0&&available<=+product.min;
-    const stockLabel=available<=0?L('نفد في المخزن الحالي','Out at this warehouse')
+    const away=available<=0?snsPosAway(product):null;
+    const stockLabel=away?away.label
       :L('المتاح في المخزن','Available here')+' '+fmt(available)+(prodUnit(product)?' '+prodUnit(product):'');
     const image=product.img?`<img class="sns-pos-thumb" src="${esc(product.img)}" alt="" loading="lazy">`:'';
     const code=product.sku||product.barcode||product.code||'';
-    return `<button type="button" class="pos-card sns-pos-product ${available<=0?'out':''}" data-pid="${esc(product.id)}" onclick="posTap(this.dataset.pid)">
+    return `<button type="button" class="pos-card sns-pos-product ${away?.found?'sns-elsewhere':available<=0?'out':''}" data-pid="${esc(product.id)}" onclick="posTap(this.dataset.pid)">
       ${image}${code?`<span class="sns-pos-code"><bdi>${esc(code)}</bdi></span>`:''}
       <span class="nm">${esc(product.name)}</span>
       ${upholsteryRollLabel(product)||snsCartonLabel(product)?`<span class="q">${esc(upholsteryRollLabel(product)||snsCartonLabel(product))}</span>`:''}
@@ -5409,6 +5432,7 @@ function renderPosGrid(q){
       ${filtering?`<button type="button" class="btn btn-ghost" onclick="snsClearPosFilters()">${L('مسح التصفية','Clear filters')}</button>`:
         canAdd?`<button type="button" class="btn btn-primary" onclick="go('products');productForm()">${L('إضافة صنف','Add item')}</button>`:''}
     </div>`;
+  snsRenderPosWarehouse();
   renderPosPagination(list.length, totalPages, startIdx, pageList.length);}
 
 function renderPosPagination(totalItems, totalPages, startIdx, shownCount){
@@ -5643,6 +5667,7 @@ function snsPickerVariantButtons(product){
     ${variant.extra?`<bdi>(${variant.extra>0?'+':''}${fmt(variant.extra)})</bdi>`:''}</button>`).join('');
 }
 function posTap(pid){const p=findProduct(pid);if(!p)return;
+  if(snsPosStockHere(p)<=0&&!cart.some(line=>line.pid===pid)&&snsPosAway(p).found)return snsWhereIsStock(pid);
   if(snsLegacyFoamSheet(p)&&fatCan('editProduct'))return snsLegacyFoamChoice(p);
   if(upholsteryKind(p)||upholsteryCartonSize(p)||p.byWeight||p.variants?.length||
     snsPlainMeasureUnit(p)||upholsteryActive()&&effPrice(p)<=0)openItemPicker(pid);else addToCart(pid);}
@@ -5948,7 +5973,8 @@ function fatAskAccount(title,defAcct){
     if(!banks.length){resolve('cash');return;}
     window._fatAcctResolve=resolve;
     var btn=function(id,icon,name,cur){return '<button class="lookOpt'+(cur===id?' on':'')+'" onclick="fatPickAcct(\''+id+'\')" style="flex-direction:row;gap:8px;justify-content:flex-start;padding:11px 12px">'+
-      '<span class="ic" style="font-size:18px">'+icon+'</span><span>'+esc(name)+'</span></button>';};
+      '<span class="ic" style="font-size:18px">'+icon+'</span><span>'+esc(name)+'</span>'+
+      (snsViewAccess('treasury')==='open'?'<small class="hint" style="margin-inline-start:auto">'+L('الرصيد','Balance')+' '+money(id==='cash'?cashBalance():bankBalance(id))+'</small>':'')+'</button>';};
     var rows=btn('cash','💵',L('الخزينة النقدية','Cash drawer'),defAcct)+
       banks.map(function(b){return btn(b.id,snsPaymentAccountIcon(b),b.name,defAcct);}).join('');
     openModal('<div class="modal-h"><h3>💰 '+esc(title||L('اختار الحساب','Choose account'))+'</h3><button class="x" onclick="fatPickAcct(null)">×</button></div>'+
@@ -5958,7 +5984,9 @@ function fatAskAccount(title,defAcct){
   });
 }
 function fatPickAcct(v){ try{closeModal();}catch(e){} var r=window._fatAcctResolve; window._fatAcctResolve=null; if(r)r(v); }
-function fatDefaultPayAcct(){var bs=db.banks||[];return bs.length?bs[0].id:'cash';}
+function fatDefaultPayAcct(method){var bs=db.banks||[];if(!bs.length)return 'cash';
+  var wantWallet=method==='wallet';
+  return (bs.find(function(b){return (b.accountType==='wallet')===wantWallet;})||bs[0]).id;}
 function fatAcctSelect(id,label,sel){
   var noBanks=!((db.banks||[]).length);
   return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0">'+
@@ -5989,8 +6017,8 @@ function posPayChanged(){const box=document.getElementById('posCashBox');if(!box
     <div id="posPartialHint" style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:8px;background:var(--gold-soft,#fff3cd);color:#8a6d00;display:none"></div>`;
   }else if(pay==='credit'){const T=snsPosPaymentTotals();
     box.innerHTML=`<div id="posCreditHint" style="font-size:12px;padding:10px;border-radius:8px;margin:10px 0 8px;background:var(--gold-soft,#fff3cd);color:#8a6d00">📝 ${L('كامل المبلغ','Full amount')} <b>${money(T.total)}</b> ${L('سيُسجَّل آجلًا على حساب العميل — اختر العميل أولًا','will be recorded as credit — select a customer first')}</div>`;
-  }else{box.innerHTML=fatAcctSelect('posPayAcct',(pay==='card'?'💳 ':(pay==='wallet'?'📱 ':'🏦 '))+L('يدخل في حساب','Deposit to'),fatDefaultPayAcct());}
-  try{if(pay==='split'){box.insertAdjacentHTML('beforeend',fatAcctSelect('posSplitAcct','💳 '+L('البطاقة تدخل في','Card goes to'),fatDefaultPayAcct()));}else if(pay==='partial'){box.insertAdjacentHTML('beforeend',fatAcctSelect('posPayAcct','💰 '+L('المدفوع يدخل في','Paid into'),'cash'));}}catch(e){}
+  }else{box.innerHTML=fatAcctSelect('posPayAcct',(pay==='card'?'💳 ':(pay==='wallet'?'📱 ':'🏦 '))+L('يدخل في حساب','Deposit to'),fatDefaultPayAcct(pay));}
+  try{if(pay==='split'){box.insertAdjacentHTML('beforeend',fatAcctSelect('posSplitAcct','💳 '+L('البطاقة تدخل في','Card goes to'),fatDefaultPayAcct('card')));}else if(pay==='partial'){box.insertAdjacentHTML('beforeend',fatAcctSelect('posPayAcct','💰 '+L('المدفوع يدخل في','Paid into'),'cash'));}}catch(e){}
   posUpdateChange();}
 function posSplitChanged(which){const T=snsPosPaymentTotals();const cEl=document.getElementById('posSplitCash'),dEl=document.getElementById('posSplitCard');if(!cEl||!dEl)return;
   if(which==='card'){const card=Math.min(T.total,Math.max(0,+dEl.value||0));cEl.value=Math.round((T.total-card)*100)/100;}
@@ -7616,6 +7644,7 @@ views.products=()=>{
     `<button class="btn btn-ghost btn-sm" onclick="bundlesPanel()">🎁 ${L('تجميعات','Bundles')}${db.bundles&&db.bundles.length?` (${db.bundles.length})`:''}</button>`+
     `<button type="button" class="btn btn-ghost" onclick="snsImportOptions('products')">${L('استيراد الأصناف','Import items')}</button>`+
     `<button type="button" class="btn btn-ghost" onclick="exportProductsExcel()">${L('تصدير Excel','Export Excel')}</button>`+
+    (snsOwnsStock()&&fatBranchList().length?`<button type="button" class="btn btn-primary" onclick="snsBulkStock()">📥 ${L('إدخال رصيد مخزن','Warehouse stock entry')}</button>`:'')+
     `<button type="button" class="btn btn-ghost" onclick="stockCountForm()">${L('جرد المخزون','Stock count')}</button>`+
     ((['restaurant','cafe','bakery'].indexOf(db.settings.businessType)>=0||db.products.some(function(p){return p.components&&p.components.length;}))?
       `<button class="btn btn-primary btn-sm" onclick="restWizard()" title="${L('إعداد المطعم: تصنيف + وصفات + مخزون','Restaurant setup wizard')}">🍔 ${L('إعداد المطعم','Restaurant Setup')}</button>`+
@@ -7846,9 +7875,12 @@ function snsRefreshOwnerStockButton(){
 function snsOwnerStockText(product){
   const warehouses=snsVisibleStockWarehouses();
   const shown=warehouses.map(row=>row.name+' '+snsStockQuantityLabel(product,fatBQOf({...product},row.id)));
-  shown.unshift(L('الرصيد الحالي','Current stock'));
   if(!window._fatMyBranch)shown.push(L('الإجمالي','Total')+' '+snsStockQuantityLabel(product,product.qty));
-  const branch=fatCurBranch();if(branch&&branch!=='__ALL__'&&db.branches.some(b=>b.id===branch)){shown.push(L('متاح في الحالي','Available here')+' '+snsStockQuantityLabel(product,snsWarehouseSellable(product,branch)));shown.push(L('محجوز في الحالي','Reserved here')+' '+snsStockQuantityLabel(product,snsStockHeld(product.id,branch)));}
+  const branch=fatCurBranch(),held=branch&&branch!=='__ALL__'?snsStockHeld(product.id,branch):0;
+  if(held>0)shown.push(L('محجوز هنا','Reserved here')+' '+snsStockQuantityLabel(product,held),
+    L('متاح هنا','Available here')+' '+snsStockQuantityLabel(product,snsWarehouseSellable(product,branch)));
+  const stuck=snsStuckStock(product);
+  if(stuck)shown.push('⚠️ '+L('غير موزّع على مخزن','Not assigned to a warehouse')+' '+snsStockQuantityLabel(product,stuck));
   return shown.join(' · ');
 }
 function snsOwnerStockBadge(product,inline=true){
@@ -7914,6 +7946,8 @@ function snsShowOwnerStock(product){
     <div class="modal-b">
       <div data-sns-stock-table="${esc(product.id)}">${snsWarehouseBalanceTable(product,warehouses,true)}</div>
       <p class="hint">${L('لنقل البضاعة بين المخازن اضغط «انقل من هنا». لو العدد الفعلي مختلف، سجّل تسوية جرد بالمخزن المعني.','To move goods, select Transfer from here. To correct a count discrepancy, post a stock count for that warehouse.')}</p>
+      ${snsStuckStockPanel(product)}
+      ${snsAddStockPanel(product)}
       ${canCount&&warehouses.length?`<details class="panel" style="margin-top:12px;padding:10px">
         <summary>${L('تسوية بعد العد الفعلي','Adjust after stock count')}</summary>
         <form data-stock-item="${esc(product.id)}" onsubmit="event.preventDefault();snsSaveOwnerStockCount(this)"
@@ -8390,7 +8424,7 @@ function upholsteryFields(p,id,initialKind){
   return '<div class="field"><label for="up_kind">'+L('وحدة البيع المتخصصة','Specialised sale type')+'</label>'+
     '<select id="up_kind" onchange="snsPickUpholsteryCategory(this.value);upholsteryProductMode()" '+(id?'disabled':'')+'>'+
     ['','fabric','foam','pillow','mattress','foamPiece'].map((key,i)=>'<option value="'+key+'" '+(key===kind?'selected':'')+'>'+[L('صنف عادي','Standard item'),L('توب قماش','Fabric roll'),L('إسفنج','Foam'),L('مخدة بالمقاس','Sized pillow'),L('مرتبة بالمقاس','Sized mattress'),L('إسفنج بالمقاس — المخزون بالقطعة','Sized foam with piece inventory')][i]+'</option>').join('')+'</select></div>'+
-    '<div id="up_fabric">'+field('roll',L('كود التوب (إلزامي)','Roll code (required)'),'text')+field('color',L('اللون','Colour'),'text')+field('colorCode',L('كود اللون','Colour code'),'text')+
+    '<div id="up_fabric">'+field('roll',L('كود التوب (سيبه فاضي ويتعمل تلقائي)','Roll code (leave blank to generate)'),'text')+field('widthCm',L('عرض القماش بالسنتيمتر (اختياري)','Fabric width in centimetres (optional)'))+field('color',L('اللون','Colour'),'text')+field('colorCode',L('كود اللون','Colour code'),'text')+
     field('family',L('الخامة لتجميع الأتواب (اختياري)','Material for grouping rolls (optional)'),'text')+
     field('remnantAt',L('حد البواقي بالمتر (اختياري)','Remnant threshold in metres (optional)'))+
     field('remnantPrice',L('سعر متر البواقي (اختياري)','Remnant price per metre (optional)'))+
@@ -8525,7 +8559,10 @@ function upholsteryProductData(g,id){
   const previous=findProduct(id)?.upholstery;
   const u={kind,...(previous?.kind===kind&&Array.isArray(previous.presets)?{presets:previous.presets}:{})};
   if(kind==='fabric'){
-    u.roll=g('up_roll').trim();
+    u.roll=g('up_roll').trim()||previous?.roll||snsNextRollCode(id);
+    const width=Number(g('up_widthCm'));
+    if(!Number.isFinite(width)||width<0)return reject('راجع عرض القماش','Check the fabric width');
+    if(width)u.widthCm=width;
     u.color=g('up_color').trim();
     u.colorCode=g('up_colorCode').trim();
     u.family=g('up_family').trim();
@@ -8533,7 +8570,6 @@ function upholsteryProductData(g,id){
     u.remnantPrice=+g('up_remnantPrice');
     u.minCutCm=+g('up_minCutCm');
     u.cutStepCm=+g('up_cutStepCm');
-    if(!u.roll)return reject('اكتب كود التوب','Enter a roll code');
     if(db.products.some(p=>p.id!==id&&[p.upholstery?.roll,p.barcode,p.sku].some(code=>String(code||'').toLowerCase()===u.roll.toLowerCase()))){
       return reject('كود التوب مستخدم بالفعل','This roll code is already in use');
     }
@@ -9702,6 +9738,8 @@ function productForm(id,initialKind,initialCategory){
       ${id&&snsOwnsStock()&&fatShowsInStock(p)?`<h4>${L('رصيد الصنف حسب المخزن','Item stock by warehouse')}</h4>${snsOwnerStockBadge(p)}
         <p class="hint">${L('من إدارة رصيد الصنف تقدر تنقل البضاعة أو تسجّل فرق جرد.','Manage item stock to transfer goods or record a count variance.')}</p>`:''}
       <div class="field"><label id="f_qtyLbl">${p.byWeight?L('الكمية (كجم)','Quantity (kg)'):L('الكمية','Quantity')}</label><input id="f_qty" type="number" inputmode="decimal" step="0.001" value="${p.qty}" ${p.cartonIdentity||id&&snsOwnsStock()?'readonly':''}></div>
+      ${id&&snsAddStockAllowed(p)?`<p class="hint">${L('الكمية هنا للعرض. عشان تضيف بضاعة موجودة عندك من غير فاتورة شراء:','Quantity is read-only here. To record goods you already own without a purchase invoice:')}
+        <button type="button" class="btn btn-primary btn-sm" data-sns-stock-product="${esc(p.id)}" onclick="snsOpenOwnerStock(this)">➕ ${L('إضافة رصيد لمخزن','Add stock to a warehouse')}</button></p>`:''}
       ${!id?snsOpeningWarehouseFields():''}
     </section>
     ${upholsteryFields(p,id,initialKind==='carton'?'':initialKind)}
@@ -11151,7 +11189,7 @@ async function collectInvoice(kind,id){
   if(!snsCanSettleInvoice(invoice)||!(invoice.dueAmount>0))return;
   if(invoice.installments?.length)return toast(L('حصّل من شاشة الأقساط','Collect from Installments'),'err');
   const action=kind==='sale'?L('تحصيل','Collect'):L('سداد','Pay');
-  const amount=await promptBox(`${action} #${invoice.no} — ${L('المتبقي','Due')} ${money(invoice.dueAmount)}`,{value:invoice.dueAmount,type:'number'});
+  const amount=await promptBox(`${action} #${invoice.no} — ${L('المتبقي','Due')} ${money(invoice.dueAmount)}${kind==='sale'?'':snsSupplierPayInfoText(findSupplier(invoice.supplierId))}`,{value:invoice.dueAmount,type:'number'});
   if(amount===null)return;
   const account=await fatAskAccount(action,invoice.acct||'cash');
   if(account===null||!invoices.includes(invoice)||!snsCanSettleInvoice(invoice)||invoice.installments?.length)return;
@@ -13111,7 +13149,7 @@ async function snsSettleParty(kind,id,{fromPos=false}={}){
   const party=findParty(id);
   if(!party||!(party.balance>0)||!snsCanPost(today()))return;
   const action=isSale?L('تحصيل من','Collect from'):L('سداد لـ','Pay to');
-  const amount=await promptBox(`${action} ${party.name} (${money(party.balance)})`,{value:party.balance,type:'number'});
+  const amount=await promptBox(`${action} ${party.name} (${money(party.balance)})${isSale?'':snsSupplierPayInfoText(party)}`,{value:party.balance,type:'number'});
   if(amount===null)return;
   const value=r2(+amount);
   if(!Number.isFinite(value)||value<=0)return;
@@ -13157,6 +13195,7 @@ views.suppliers=()=>{document.getElementById('topActions').innerHTML=`<button cl
       <input type="search" aria-label="${L('بحث في الموردين','Search suppliers')}" placeholder="${L('الاسم أو الهاتف','Name or phone')}" value="${esc(_rowQ.suppliers||'')}" oninput="renderSuppliers(this.value)">
     </div><div class="panel-b" id="snsSupplierList"></div></div>`;
   renderSuppliers(_rowQ.suppliers||'');
+  snsPaymentNamedSuppliersNotice();
 };
 function renderSuppliers(query){
   _rowQ.suppliers=query;
@@ -13181,6 +13220,8 @@ function partyForm(kind,id){const isC=kind==='customer';const list=isC?db.custom
     ${p.tier&&!snsCustomerGroups().some(([tier])=>tier===p.tier)?`<option value="${esc(p.tier)}" selected>${esc(p.tier)}</option>`:''}</select></div>
   ${upholsteryActive()? `<label class="field">${L('خصم افتراضي على الفاتورة (%)','Default invoice discount (%)')}<input id="p_invoiceDiscount" type="number" min="0" max="99.99" step="0.01" inputmode="decimal" value="${esc(p.invoiceDiscountPct??0)}" ${isManager()?'':'disabled'}></label>`:''}
   <div class="field"><label>${L('تاريخ ميلاد / مناسبة','Birthday / occasion')}</label><input id="p_bday" type="date" value="${esc(p.bday||'')}"></div></div>`:''}
+  ${isC?'':`<fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:6px"><legend>${L('بيانات التحويل للمورد (اختياري)','Supplier transfer details (optional)')}</legend>
+    <div class="grid2">${snsSupplierPayFields().map(([key,label])=>`<label class="field">${label}<input id="p_pay_${key}" maxlength="80" dir="ltr" value="${esc(p.payInfo?.[key]||'')}"></label>`).join('')}</div></fieldset>`}
   ${isC&&id?`<div class="hint">⭐ ${L('نقاط الولاء الحالية','Loyalty points')}: <b>${p.points||0}</b></div>`:''}</div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveParty('${kind}','${id||''}')">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);}
 function snsMarkOpeningParty(party){
@@ -13199,6 +13240,10 @@ async function saveParty(kind,id){const name=document.getElementById('p_name').v
   }
   const list=kind==='customer'?db.customers:db.suppliers;
   const previous=list.find(row=>row.id===id);
+  if(kind!=='customer'&&document.getElementById('p_pay_instapay')){
+    const info=Object.fromEntries(snsSupplierPayFields().map(([key])=>[key,document.getElementById('p_pay_'+key).value.trim()]).filter(([,value])=>value));
+    if(Object.keys(info).length||previous?.payInfo)d.payInfo=info;
+  }
   d.balance=r2(d.balance);
   if(previous){
     if(r2(previous.balance)!==d.balance)return toast(L('عدّل الرصيد من التحصيل أو التسوية المحاسبية','Use a payment or accounting adjustment to change the balance'),'err');
@@ -13349,9 +13394,9 @@ function snsPartyStatementRows(kind,party){
   for(const movement of db.cash){
     if(!isCustomer&&movement.supplierFinance?.supplierId===party.id){fromPosting(movement.date,movement.note,movement.postingLines);}
     else if(movement.invoicePayment?.kind===sourceKind&&byId.has(movement.ref)){
-      fromPosting(movement.date,L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number,movement.postingLines);
+      fromPosting(movement.date,L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number+snsMovementAccount(movement),movement.postingLines);
     }else if(movement.ref===party.id&&movement.cashPurpose===(isCustomer?'customerReceipt':'supplierPayment')){
-      fromPosting(movement.date,movement.note,movement.postingLines);
+      fromPosting(movement.date,movement.note+snsMovementAccount(movement),movement.postingLines);
     }
   }
   for(const row of db.returns){
@@ -13383,7 +13428,7 @@ function statement(kind,id){
   <div class="inv-totals" style="margin-top:14px"><div class="row"><span>${L('عليه','Due')}</span><span>${money(sides.due)}</span></div>
     <div class="row"><span>${L('له','Credit')}</span><span>${money(sides.credit)}</span></div>
     <div class="row grand"><span>${L('الصافي','Net')} · ${balanceLabel}</span><span>${money(Math.abs(balance))}</span></div></div>
-  ${!isC?snsSupplierInvoiceTable(p):''}${snsPBHistoryHtml(isC?'customers':'suppliers',p)}</div>
+  ${!isC?snsSupplierPayInfoHtml(p)+snsSupplierInvoiceTable(p):''}${snsPBHistoryHtml(isC?'customers':'suppliers',p)}</div>
   <div class="modal-f" data-party-id="${esc(p.id)}">
     ${snsPBReady()? `<button type="button" class="btn btn-ghost" onclick="snsPBSetup('${isC?'customers':'suppliers'}',this.parentElement.dataset.partyId)">${L('تعديل الرصيد','Adjust balance')}</button>`:''}
     ${balance>0&&(isC||snsSupplierPaymentsAllowed())?`<button type="button" class="btn btn-primary" onclick="snsSettleParty('${isC?'sale':'purchase'}',this.parentElement.dataset.partyId)">${isC?L('تحصيل','Collect'):L('سداد','Pay')}</button>`:''}
@@ -13411,13 +13456,16 @@ views.treasury=()=>{document.getElementById('topActions').innerHTML=`<button cla
     _pm30.wallet>0?`<div class="card kpi-4"><div class="ic-bg">📱</div><div class="lbl">${P.wallet||L('محفظة','Wallet')} <span style="font-size:10px;color:var(--muted)">(${L('آخر 30 يوم','Last 30d')})</span></div><div class="val" style="font-size:20px;color:var(--accent)">${money(_pm30.wallet)}</div></div>`:'',
     _pm30.transfer>0?`<div class="card kpi-4"><div class="ic-bg">🏦</div><div class="lbl">${P.transfer||L('تحويل','Transfer')} <span style="font-size:10px;color:var(--muted)">(${L('آخر 30 يوم','Last 30d')})</span></div><div class="val" style="font-size:20px;color:var(--primary-d)">${money(_pm30.transfer)}</div></div>`:'',
   ].filter(Boolean).join(''):'';
-  const bankCards=db.banks.map(b=>`<div class="card kpi-4"><div class="ic-bg">🏦</div><div class="lbl">${esc(b.name)}</div><div class="val" style="font-size:20px;color:var(--blue)">${money(bankBalance(b.id))}</div><div class="sub">${b.accountNo?esc(b.accountNo):L('حساب بنكي','Bank account')} • <a href="#" onclick="delBank('${b.id}');return false" style="color:var(--danger)">${L('حذف','Delete')}</a></div></div>`).join('');
+  const bankCards=db.banks.map(b=>`<div class="card kpi-4"><div class="ic-bg">${snsPaymentAccountIcon(b)}</div><div class="lbl">${esc(b.name)}</div><div class="val" style="font-size:20px;color:var(--blue)">${money(bankBalance(b.id))}</div><div class="sub">${b.accountNo?esc(b.accountNo):b.accountType==='wallet'?L('محفظة إلكترونية','Mobile wallet'):L('حساب بنكي','Bank account')} • <a href="#" onclick="delBank('${b.id}');return false" style="color:var(--danger)">${L('حذف','Delete')}</a></div></div>`).join('');
   document.getElementById('content').innerHTML=`<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"><div class="card kpi-1"><div class="ic-bg">💵</div><div class="lbl">${L('الخزينة النقدية','Cash Drawer')}</div><div class="val">${money(cashBalance())}</div></div>${bankCards}${pmCards}<div class="card" style="border:2px dashed var(--primary);background:var(--primary-soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:100px" onclick="bankForm()"><div style="font-size:26px">➕</div><div class="lbl" style="color:var(--primary);font-weight:700;margin-top:4px">${L('أضف حساب / محفظة / فيزا','Add account / wallet')}</div><div class="sub" style="font-size:11px;color:var(--muted)">${L('انستاباي · فودافون كاش · حساب بنكي','InstaPay · Wallet · Bank')}</div></div><div class="card kpi-2"><div class="lbl">${L('إجمالي الداخل','Total In')}</div><div class="val" style="font-size:22px;color:var(--ok)">${money(inT)}</div></div><div class="card kpi-3"><div class="lbl">${L('إجمالي الخارج','Total Out')}</div><div class="val" style="font-size:22px;color:var(--danger)">${money(outT)}</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${L('حركة الخزينة والحسابات','Cash & Account Movements')}</h3></div><div class="panel-b">
     ${db.cash.length?`<table><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('الحساب','Account')}</th><th>${L('البيان','Description')}</th><th>${L('داخل','In')}</th><th>${L('خارج','Out')}</th></tr></thead><tbody>
     ${[...db.cash].reverse().map(c=>`<tr><td>${dsp(c.date)}</td><td><span class="badge ${(!c.acct||c.acct==='cash')?'muted':'info'}">${esc(acctName(c.acct))}</span></td><td>${esc(c.note)}</td><td class="t-num" style="color:var(--ok)">${c.type==='in'?money(c.amount):'—'}</td><td class="t-num" style="color:var(--danger)">${c.type==='out'?money(c.amount):'—'}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">💵</span>${L('لا حركات','No movements')}</div>`}</div></div>`;};
 function bankForm(){openModal(`<div class="modal-h"><h3>🏦 ${L('إضافة بنك أو محفظة','Add bank or wallet')}</h3><button class="x" onclick="closeModal()">×</button></div>
-  <div class="modal-b"><div class="field"><label>${L('اسم البنك / المحفظة','Bank / Wallet name')}</label><input id="bk_name" placeholder="${L('مثال: بنك مصر / فودافون كاش','e.g. Bank, Vodafone Cash')}"></div>
+  <div class="modal-b"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+    ${[[L('فودافون كاش','Vodafone Cash'),'wallet'],[L('إنستاباي','InstaPay'),'bank'],[L('اتصالات كاش','Etisalat Cash'),'wallet'],[L('أورنج كاش','Orange Cash'),'wallet']].map(([label,type])=>
+      `<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('bk_name').value=this.textContent;document.getElementById('bk_type').value='${type}'">${label}</button>`).join('')}</div>
+  <div class="field"><label>${L('اسم البنك / المحفظة','Bank / Wallet name')}</label><input id="bk_name" placeholder="${L('مثال: بنك مصر / فودافون كاش','e.g. Bank, Vodafone Cash')}"></div>
   <label class="field">${L('نوع الحساب','Account type')}<select id="bk_type">
     <option value="bank">${L('حساب بنكي','Bank account')}</option><option value="wallet">${L('محفظة إلكترونية','Mobile wallet')}</option>
   </select></label>
@@ -13437,7 +13485,7 @@ async function delBank(id){
   const bank=findBank(id);
   if(!bank||bank.opening||db.cash.some(m=>m.acct===id))return toast(L('الحساب مرتبط بحركات أو رصيد افتتاحي','The bank account has movements or an opening balance'),'err');
   if(!await confirmBox(L('حذف الحساب البنكي؟','Delete this bank account?'))||db.cash.some(m=>m.acct===id))return;db.banks=db.banks.filter(b=>b.id!==id);save();views.treasury();toast(L('تم الحذف','Deleted'));}
-function transferForm(){const opts=`<option value="cash">💵 ${L('الخزينة النقدية','Cash Drawer')}</option>`+db.banks.map(b=>`<option value="${b.id}">🏦 ${esc(b.name)}</option>`).join('');
+function transferForm(){const opts=`<option value="cash">💵 ${L('الخزينة النقدية','Cash Drawer')}</option>`+db.banks.map(b=>`<option value="${b.id}">${snsPaymentAccountIcon(b)} ${esc(b.name)}</option>`).join('');
   if(!db.banks.length)return toast(L('أضف حسابًا بنكيًا أولًا','Add a bank account first'),'err');
   openModal(`<div class="modal-h"><h3>🔁 ${L('تحويل بين الحسابات','Transfer between accounts')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b"><div class="grid2"><div class="field"><label>${L('من','From')}</label><select id="tr_from">${opts}</select></div>
@@ -13457,7 +13505,7 @@ function saveTransfer(){if(!snsCanPost(today()))return;const from=document.getEl
   incoming.cashPurpose='transfer';
   incoming.postingLines=[snsPostingLine(snsCashAccount(to),amt),snsPostingLine(snsCashAccount(from),-amt)];
   save();closeModal();views.treasury();toast(L('تم التحويل','Transferred'));}
-function cashForm(type){const acctSel=db.banks.length?`<div class="field"><label>${L('الحساب','Account')}</label><select id="c_acct"><option value="cash">💵 ${L('الخزينة النقدية','Cash Drawer')}</option>${db.banks.map(b=>`<option value="${b.id}">🏦 ${esc(b.name)}</option>`).join('')}</select></div>`:'';
+function cashForm(type){const acctSel=db.banks.length?`<div class="field"><label>${L('الحساب','Account')}</label><select id="c_acct"><option value="cash">💵 ${L('الخزينة النقدية','Cash Drawer')}</option>${db.banks.map(b=>`<option value="${b.id}">${snsPaymentAccountIcon(b)} ${esc(b.name)}</option>`).join('')}</select></div>`:'';
   openModal(`<div class="modal-h"><h3>${type==='in'?L('إيداع','Deposit'):L('صرف','Withdraw')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b">${acctSel}
   <div class="field"><label for="c_offset">${L('الحساب المقابل','Counterpart account')}</label>
@@ -20294,7 +20342,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.11-r78';
+const SNS_RELEASE_ID='2026.12.16-r79';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -44461,6 +44509,229 @@ for(const view of ['reports','ledger']){const render=views[view];if(typeof rende
 const snsHelpCenterBeforeR78=helpCenter;helpCenter=function(...args){const result=snsHelpCenterBeforeR78.apply(this,args);for(const link of document.querySelectorAll('#modal a[href*="wa.me/201012364189"]')){const phone=snsSupportPhone();if(phone){link.href='https://wa.me/'+phone.replace('+','');link.rel='noopener noreferrer';}else{link.removeAttribute('href');link.removeAttribute('target');link.textContent=L('رقم الدعم يحدده المالك من دليل الموظف.','The owner configures support in the staff guide.');}}return result;};
 
 const snsQuickHelpBeforeR78=fatShowHelp;fatShowHelp=function(){if(!snsWorkCanLeave())return;const result=snsQuickHelpBeforeR78();const body=document.querySelector('#modal .modal-b');if(body){const button=document.createElement('button');button.type='button';button.className='btn btn-primary';button.textContent=L('دليل الموظف والمتابعة','Staff guide and follow-up');button.onclick=()=>{closeModal();snsOpenStaffGuide();};body.prepend(button);for(const link of body.querySelectorAll('a[href*="wa.me/201012364189"]')){const phone=snsSupportPhone();if(phone){link.href='https://wa.me/'+phone.replace('+','');link.rel='noopener noreferrer';}else{link.removeAttribute('href');link.textContent=L('المالك يحدد رقم الدعم في دليل الموظف.','The owner configures support in the staff guide.');}}}return result;};
+/* ═══════════ r79: المخازن على الكاشير، إضافة رصيد موجود، وبيانات التحويل ═══════════ */
+// كمية مسجّلة في إجمالي الصنف ومش موجودة على أي مخزن حالي (سبب شائع لظهور «نافذ» رغم وجود رصيد)
+function snsStuckStock(product){
+  const branches=fatBranchList();
+  if(!branches.length||window._fatMyBranch||!product||!fatShowsInStock(product)||product.components?.length)return 0;
+  if(!product.bq||typeof product.bq!=='object'||Array.isArray(product.bq))return 0;
+  const known=new Set(branches.map(row=>row.id));
+  const placed=Object.entries(product.bq).reduce((sum,[key,qty])=>sum+(known.has(key)||key.startsWith('__sns_transit_')?+qty||0:0),0);
+  const stuck=upholsteryQty(product,(+product.qty||0)-placed);
+  return stuck>0.000001?stuck:0;
+}
+function snsElsewhere(product){
+  if(window._fatMyBranch||!product||!fatShowsInStock(product)||product.components?.length)return [];
+  const current=fatCurBranch();
+  return fatBranchList().filter(row=>row.id!==current).map(row=>({id:row.id,name:row.name,qty:snsWarehouseSellable(product,row.id)})).filter(row=>row.qty>0);
+}
+function snsPosAway(product){
+  const rows=snsElsewhere(product),stuck=snsOwnsStock()?snsStuckStock(product):0;
+  if(rows.length)return {found:true,label:L('مش هنا · موجود في','Not here · in')+' '+rows.map(row=>row.name+' '+snsStockQuantityLabel(product,row.qty)).join(' ، ')};
+  if(stuck)return {found:true,label:'⚠️ '+snsStockQuantityLabel(product,stuck)+' '+L('محتاج تحديد مخزنه','needs a warehouse')};
+  return {found:false,label:L('نفد في المخزن الحالي','Out at this warehouse')};
+}
+function snsRenderPosWarehouse(){
+  const grid=document.getElementById('posGrid');if(!grid)return;
+  let bar=document.getElementById('snsPosWhere');
+  if(fatBranchList().length<2){bar?.remove();return;}
+  if(!bar){bar=document.createElement('div');bar.id='snsPosWhere';bar.className='sns-pos-where';grid.before(bar);}
+  const current=fatCurBranch();
+  bar.innerHTML=window._fatMyBranch?'📍 '+esc(L('البيع من','Selling from')+': '+branchName(current))
+    :`<label for="snsPosWhereSelect">📍 ${L('البيع من','Selling from')}</label><select id="snsPosWhereSelect" onchange="snsSellFrom(this.value)">
+      ${fatBranchList().map(row=>`<option value="${esc(row.id)}" ${row.id===current?'selected':''}>${esc(row.name)}</option>`).join('')}</select>`;
+}
+function snsSellFrom(branch,pid){
+  if(window._fatMyBranch||!fatBranchList().some(row=>row.id===branch))return;
+  const shift=shiftSessionLoad();
+  if(cart.length&&branch!==fatCurBranch()){snsRenderPosWarehouse();return toast(L('كمّل الفاتورة الحالية أو فرّغ السلة قبل تغيير مخزن البيع','Finish or clear the current cart before changing warehouse'),'err');}
+  if(shift?.branch&&shift.branch!==branch){snsRenderPosWarehouse();return toast(L('الوردية مفتوحة على مخزن تاني. اقفلها الأول أو حوّل البضاعة.','A shift is open on another warehouse. Close it or transfer the goods.'),'err');}
+  closeModal();switchBranch(branch);
+  if(pid)posTap(pid);
+}
+function snsWhereIsStock(pid){
+  const product=findProduct(pid);if(!product)return;
+  const current=fatCurBranch(),rows=snsElsewhere(product);
+  openModal(`<div class="modal-h"><h3>📍 ${esc(product.name)}</h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+  <div class="modal-b"><p class="hint">${L('مفيش رصيد متاح في','No stock available in')} <b>${esc(branchName(current))}</b></p>
+    ${rows.map(row=>`<div class="sns-where-row"><b>${esc(row.name)} · ${esc(snsStockQuantityLabel(product,row.qty))}</b>
+      ${snsCanDirectWarehouseTransfer()?`<button type="button" class="btn btn-primary btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsBringStock(this)">🔄 ${L('حوّل منه لهنا','Transfer here')}</button>`:''}
+      <button type="button" class="btn btn-ghost btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsSellFrom(this.dataset.source,this.dataset.product)">🛒 ${L('بيع من المخزن ده','Sell from it')}</button></div>`).join('')}
+    ${snsStuckStockPanel(product)}</div>`);
+}
+function snsBringStock(button){
+  const target=fatCurBranch();
+  fatTransferModal(button.dataset.product,null,null,button.dataset.source);
+  const select=document.getElementById('tf_to');
+  if(select&&[...select.options].some(option=>option.value===target)&&target!==button.dataset.source){select.value=target;fatTfPreview();}
+}
+function snsStuckStockPanel(product){
+  if(!snsOwnsStock())return '';
+  const stuck=snsStuckStock(product);if(!stuck)return '';
+  return `<div class="hint" data-stuck-stock><b>⚠️ ${L('فيه رصيد مش متسجل على أي مخزن','Stock not assigned to any warehouse')}: ${esc(snsStockQuantityLabel(product,stuck))}</b>
+    <p>${L('اختار المكان الموجودة فيه البضاعة فعلًا. الإجمالي وقيمة المخزون مش هيتغيّروا.','Choose where the goods physically are. Totals and stock value do not change.')}</p>
+    <select aria-label="${L('المخزن','Warehouse')}">${snsWarehouseOptions(fatCurBranch())}</select>
+    <button type="button" class="btn btn-primary btn-sm" data-product="${esc(product.id)}" onclick="snsAssignStuckStock(this)">${L('سجّلها على المخزن ده','Assign to this warehouse')}</button></div>`;
+}
+function snsAssignStuckStock(button){
+  const product=findProduct(button.dataset.product),branch=button.parentElement.querySelector('select').value;
+  const stuck=product&&snsStuckStock(product);
+  if(!snsOwnsStock()||!stuck||!fatBranchList().some(row=>row.id===branch))return;
+  const known=new Set(fatBranchList().map(row=>row.id));
+  for(const key of Object.keys(product.bq))if(!known.has(key)&&!key.startsWith('__sns_transit_'))delete product.bq[key];
+  product.bq[branch]=upholsteryQty(product,(+product.bq[branch]||0)+stuck);
+  logAudit(L('توزيع رصيد غير مسجل على مخزن','Assigned unplaced stock'),product.name+' · '+snsStockQuantityLabel(product,stuck)+' · '+branchName(branch));
+  save();closeModal();
+  if(current==='pos')renderPosGrid(document.getElementById('posSearch')?.value||'');else go(current);
+  toast(L('تم تسجيل الرصيد على','Stock assigned to')+' '+branchName(branch));
+}
+
+/* إضافة بضاعة موجودة فعلًا من غير فاتورة شراء = رصيد افتتاحي (مخزون 1400 / رأس مال افتتاحي 3350) */
+function snsAddStockAllowed(product){
+  return !!product&&snsOwnsStock()&&fatShowsInStock(product)&&!product.trackSerial&&!product.trackBatch&&!product.components?.length&&fatBranchList().length>0;
+}
+function snsStockEntryValid(product,qty){
+  return Number.isFinite(qty)&&qty>0&&upholsteryQty(product,qty)===qty&&(!snsWholePurchasedStock(product)||Number.isSafeInteger(qty));
+}
+function snsAddStockPanel(product){
+  if(!snsAddStockAllowed(product))return '';
+  const noStock=!(+product.qty>0);
+  return `<details class="panel" data-add-stock-panel style="margin-top:12px;padding:10px" ${noStock?'open':''}><summary><b>➕ ${L('إضافة رصيد موجود (من غير فاتورة)','Add existing stock (no invoice)')}</b></summary>
+    <p class="hint">${L('للبضاعة اللي عندك أصلًا ولسه مش متسجلة. بتتسجل كرصيد افتتاحي ومش بتأثر على الخزينة ولا حساب المورد. لو اشتريتها دلوقتي من مورد، اعمل فاتورة شراء.','For goods you already own but have not recorded. Posted as opening stock; cash and supplier balances are unchanged. New purchases still need a purchase invoice.')}</p>
+    <form data-add-stock="${esc(product.id)}" onsubmit="event.preventDefault();snsSaveAddStock(this)">
+      <div class="grid2"><label class="field">${L('المخزن','Warehouse')}<select name="warehouse">${snsWarehouseOptions(fatCurBranch())}</select></label>
+      <label class="field">${L('الكمية المضافة','Quantity to add')} (${esc(snsStockQuantityLabel(product,1).replace(/^1\s*/,''))})<input name="qty" required type="number" min="0" step="any" inputmode="decimal"></label>
+      ${noStock?`<label class="field">${L('تكلفة الوحدة','Unit cost')}<input name="cost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(product.cost||'')}"></label>`:''}</div>
+      <button type="submit" class="btn btn-primary btn-sm">${L('إضافة الرصيد','Add stock')}</button></form></details>`;
+}
+function snsSaveAddStock(form){
+  if(!form.closest('#modalBg.open'))return;
+  const product=findProduct(form.dataset.addStock),branch=form.elements.warehouse.value,qty=form.elements.qty.valueAsNumber;
+  if(!snsAddStockAllowed(product)||!fatBranchList().some(row=>row.id===branch))return;
+  if(!snsStockEntryValid(product,qty))return toast(L('راجع الكمية ووحدة الصنف','Check the quantity and unit'),'err');
+  const cost=form.elements.cost?Number(form.elements.cost.value||0):+product.cost||0;
+  if(!Number.isFinite(cost)||cost<0)return toast(L('راجع التكلفة','Check the cost'),'err');
+  if(!snsCanPost(today()))return;
+  if(form.elements.cost)product.cost=r2(cost);
+  snsPostOpeningStock(product,qty,branch,L('إضافة رصيد موجود','Existing stock added'));
+  logAudit(L('إضافة رصيد موجود','Existing stock added'),product.name+' · '+snsStockQuantityLabel(product,qty)+' · '+branchName(branch));
+  form.reset();save();snsRefreshOwnerStock();
+  if(current==='pos')renderPosGrid(document.getElementById('posSearch')?.value||'');
+  else if(current==='products')views.products();
+  toast(L('اتضاف','Added')+' '+snsStockQuantityLabel(product,qty)+' · '+branchName(branch));
+}
+
+function snsNextRollCode(exceptId,reserved=new Set()){
+  const used=new Set(db.products.filter(row=>row.id!==exceptId).flatMap(row=>[row.upholstery?.roll,row.barcode,row.sku]).map(code=>String(code||'').toLowerCase()));
+  let number=1,code;
+  do{code='T-'+String(number++).padStart(4,'0');}while(used.has(code.toLowerCase())||reserved.has(code));
+  return code;
+}
+/* إدخال رصيد مخزن كامل في شاشة واحدة (مثلًا: كل اللي في مخزن البيت) */
+function snsBulkStockRow(){
+  return `<div class="sns-bulk-new">
+    <input data-f="name" placeholder="${L('اسم القماش','Fabric name')}" aria-label="${L('اسم القماش','Fabric name')}">
+    <input data-f="color" placeholder="${L('اللون','Colour')}" aria-label="${L('اللون','Colour')}">
+    <input data-f="qty" type="number" min="0" step="any" inputmode="decimal" placeholder="${L('الأمتار','Metres')}" aria-label="${L('الأمتار','Metres')}">
+    <input data-f="cost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${L('تكلفة المتر','Cost per metre')}" aria-label="${L('تكلفة المتر','Cost per metre')}">
+    <input data-f="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${L('بيع المتر','Price per metre')}" aria-label="${L('بيع المتر','Price per metre')}"></div>`;
+}
+function snsBulkStock(){
+  if(!snsOwnsStock()||!fatBranchList().length)return toast(L('إدخال الرصيد من حساب صاحب المنشأة','Stock entry requires the owner account'),'err');
+  const products=db.products.filter(snsAddStockAllowed).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  openModal(`<div class="modal-h"><h3>📥 ${L('إدخال رصيد مخزن','Warehouse stock entry')}</h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+  <div class="modal-b"><p class="hint">${L('للبضاعة الموجودة عندك ولسه مش متسجلة — من غير فاتورة شراء. اكتب الكمية اللي هتتضاف بس، وسيب الباقي فاضي.','For goods you already own — no purchase invoice. Enter only the quantities to add.')}</p>
+    <label class="field">${L('المخزن','Warehouse')}<select id="snsBulkWarehouse" onchange="snsBulkStockBalances()">${snsWarehouseOptions(fatCurBranch())}</select></label>
+    ${upholsteryActive()?`<h4>${L('أتواب جديدة مش متسجلة','New fabric rolls')}</h4><div id="snsBulkNew">${snsBulkStockRow()}</div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('snsBulkNew').insertAdjacentHTML('beforeend',snsBulkStockRow())">+ ${L('توب تاني','Another roll')}</button>`
+    :`<button type="button" class="btn btn-ghost btn-sm" onclick="closeModal();productForm()">+ ${L('صنف جديد','New item')}</button>`}
+    ${products.length?`<h4>${L('أصناف متسجلة','Existing items')}</h4>
+    <input id="snsBulkSearch" type="search" placeholder="${L('ابحث باسم الصنف أو الكود','Search items')}" aria-label="${L('ابحث','Search')}" oninput="snsBulkStockFilter(this.value)">
+    <div style="overflow:auto"><table class="sns-bulk-table"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('في المخزن ده','In this warehouse')}</th><th>${L('أضف','Add')}</th></tr></thead><tbody>
+    ${products.map(p=>`<tr data-bulk="${esc(p.id)}" data-search="${esc(norm([snsCartonItemName(p),p.sku,p.barcode,p.upholstery?.roll,p.upholstery?.color].join(' ')))}">
+      <td>${esc(snsCartonItemName(p))}</td><td data-balance></td><td><input type="number" min="0" step="any" inputmode="decimal" aria-label="${L('أضف','Add')} ${esc(p.name)}"></td></tr>`).join('')}</tbody></table></div>`:''}
+  </div><div class="modal-f"><button type="button" class="btn btn-primary" id="snsBulkSave" onclick="snsSaveBulkStock()">${L('حفظ الرصيد','Save stock')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);
+  snsBulkStockBalances();
+}
+function snsBulkStockBalances(){
+  const branch=document.getElementById('snsBulkWarehouse')?.value;
+  for(const row of document.querySelectorAll('#modal [data-bulk]')){
+    const product=findProduct(row.dataset.bulk);
+    if(product)row.querySelector('[data-balance]').textContent=snsStockQuantityLabel(product,fatBQOf({...product},branch));
+  }
+}
+function snsBulkStockFilter(query){
+  const term=norm(query).trim();
+  for(const row of document.querySelectorAll('#modal [data-bulk]'))row.hidden=!!term&&!row.dataset.search.includes(term);
+}
+async function snsSaveBulkStock(){
+  const select=document.getElementById('snsBulkWarehouse'),button=document.getElementById('snsBulkSave');
+  if(!select||button.disabled||!snsOwnsStock())return;
+  const branch=select.value,org=CURRENT_ORG,user=CURRENT_UID,additions=[],created=[],codes=new Set();
+  if(!fatBranchList().some(row=>row.id===branch))return;
+  for(const row of document.querySelectorAll('#modal [data-bulk]')){
+    const input=row.querySelector('input');if(input.value===''&&!input.validity.badInput)continue;
+    const product=findProduct(row.dataset.bulk),qty=input.valueAsNumber;
+    if(qty===0)continue;
+    if(!snsAddStockAllowed(product)||!snsStockEntryValid(product,qty)){input.focus();return toast(L('راجع كمية','Check quantity of')+' '+(product?.name||''),'err');}
+    additions.push([product,qty]);
+  }
+  for(const row of document.querySelectorAll('#modal .sns-bulk-new')){
+    const value=key=>row.querySelector(`[data-f="${key}"]`).value.trim();
+    if(!['name','color','qty','cost','price'].some(value))continue;
+    const name=value('name'),qty=Number(value('qty')),cost=Number(value('cost')||0),price=Number(value('price'));
+    const product={id:uid(),name,cat:'أقمشة',sku:'',barcode:'',unit:upholsteryUnit('fabric'),cost:r2(cost),price:r2(price),wholesale:0,min:0,qty:0,
+      itemType:'simple',components:[],variants:[],notes:'',upholstery:{kind:'fabric',color:value('color'),roll:''}};
+    if(!name||!snsStockEntryValid(product,qty)||!Number.isFinite(cost)||cost<0||!(price>0)){
+      row.querySelector('input').focus();return toast(L('كل توب جديد محتاج اسم وأمتار وسعر بيع','Each new roll needs a name, metres and a sale price'),'err');}
+    product.upholstery.roll=snsNextRollCode('',codes);codes.add(product.upholstery.roll);
+    created.push([product,qty]);
+  }
+  const entries=[...additions,...created];
+  if(!entries.length)return toast(L('اكتب كمية لصنف على الأقل','Enter a quantity for at least one item'),'err');
+  const limit=maxProducts();
+  if(limit>=0&&db.products.length+created.length>limit)return toast(L('عدد الأصناف أكبر من حد الباقة','Product limit of your plan exceeded'),'err');
+  const value=r2(entries.reduce((sum,[product,qty])=>sum+r2(qty*(+product.cost||0)),0));
+  button.disabled=true;
+  const accepted=await confirmBox(L('إضافة رصيد لـ','Add stock for')+' '+entries.length+' '+L('صنف في','items in')+' '+branchName(branch)+' · '+L('بقيمة تكلفة','cost value')+' '+money(value));
+  button.disabled=false;
+  if(!accepted||org!==CURRENT_ORG||user!==CURRENT_UID||!select.isConnected||!snsOwnsStock()||!snsCanPost(today()))return;
+  if(created.some(([product])=>db.products.some(row=>String(row.upholstery?.roll||'').toLowerCase()===product.upholstery.roll.toLowerCase())))
+    return toast(L('كود توب اتغير أثناء الحفظ؛ افتح الشاشة تاني','A roll code changed; reopen this screen'),'err');
+  for(const [product] of created)db.products.push(product);
+  if(created.length)_rebuildProdIdx();
+  for(const [product,qty] of entries)snsPostOpeningStock(findProduct(product.id),qty,branch,L('إضافة رصيد موجود','Existing stock added'));
+  logAudit(L('إدخال رصيد مخزن','Warehouse stock entry'),branchName(branch)+' · '+entries.length);
+  save();closeModal();go(current);
+  toast(L('اتسجل رصيد','Stock saved for')+' '+entries.length+' '+L('صنف','items'));
+}
+
+function snsMovementAccount(movement){
+  return movement.acct&&movement.acct!=='cash'?' · '+acctName(movement.acct):'';
+}
+function snsSupplierPayFields(){
+  return [['instapay',L('عنوان أو رقم إنستاباي','InstaPay address')],['wallet',L('رقم فودافون كاش / محفظة','Vodafone Cash / wallet number')],['bank',L('حساب بنكي / IBAN','Bank account / IBAN')]];
+}
+function snsSupplierPayInfoText(party){
+  const rows=snsSupplierPayFields().filter(([key])=>party?.payInfo?.[key]).map(([key,label])=>label+': '+party.payInfo[key]);
+  return rows.length?' — '+rows.join(' · '):'';
+}
+function snsSupplierPayInfoHtml(party){
+  const rows=snsSupplierPayFields().filter(([key])=>party.payInfo?.[key]);
+  return rows.length?`<section class="hint" data-supplier-pay-info><b>${L('بيانات التحويل للمورد','Supplier transfer details')}</b>
+    ${rows.map(([key,label])=>`<div>${label}: <bdi>${esc(party.payInfo[key])}</bdi>
+      <button type="button" class="btn btn-ghost btn-sm no-print" data-copy="${esc(party.payInfo[key])}" onclick="navigator.clipboard?.writeText(this.dataset.copy).then(()=>toast(L('تم النسخ','Copied')))">${L('نسخ','Copy')}</button></div>`).join('')}</section>`:'';
+}
+// «إنستاباي» أو «فودافون كاش» متسجلين كمورد بالغلط: دي وسيلة دفع، مكانها الخزينة
+function snsPaymentNamedSuppliersNotice(){
+  const panel=document.getElementById('snsSupplierList')?.closest('.panel');if(!panel)return;
+  const rows=db.suppliers.filter(row=>/^\s*(حساب\s*)?(ال)?([اإ]نستا|instapay|فودافون ?كاش|vodafone ?cash|[اأ]ورنج ?كاش|اتصالات ?كاش|محفظ[ةه])/i.test(row.name||'')&&
+    !+row.balance&&!db.purchases.some(invoice=>invoice.supplierId===row.id));
+  if(!rows.length)return;
+  panel.insertAdjacentHTML('beforebegin',`<div class="hint" data-payment-supplier>⚠️ ${esc(rows.map(row=>row.name).join('، '))} — ${L('دي شكلها وسيلة دفع مش مورد. سجّلها كحساب في الخزينة عشان تقدر تدفع منها للموردين وتشوف رصيدها.','These look like payment methods, not suppliers. Add them as treasury accounts to pay from them and track balances.')}
+    ${snsViewAccess('treasury')==='open'?`<button type="button" class="btn btn-ghost btn-sm" onclick="go('treasury');bankForm()">${L('إضافة حساب دفع','Add payment account')}</button>`:''}</div>`);
+}
+
 </script>
 </body>
 </html>
