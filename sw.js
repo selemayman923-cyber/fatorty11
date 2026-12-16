@@ -1,5 +1,5 @@
 /* SNS service worker. Prefer revalidated network assets and keep an offline copy. */
-const CACHE = 'sns-production-audit-v82';
+const CACHE = 'sns-production-audit-v83';
 const ASSETS = [
   '/',
   '/assets/public.css',
@@ -9,6 +9,14 @@ const ASSETS = [
   '/assets/sns-share.png',
   '/assets/sns-wide.png',
   '/assets/sns-narrow.png',
+  '/assets/fonts/plex-arabic-arabic-400.woff2',
+  '/assets/fonts/plex-arabic-arabic-500.woff2',
+  '/assets/fonts/plex-arabic-arabic-600.woff2',
+  '/assets/fonts/plex-arabic-arabic-700.woff2',
+  '/assets/fonts/plex-arabic-latin-400.woff2',
+  '/assets/fonts/plex-arabic-latin-500.woff2',
+  '/assets/fonts/plex-arabic-latin-600.woff2',
+  '/assets/fonts/plex-arabic-latin-700.woff2',
   '/offline-license-public.json',
   '/index.html',
   '/wholesale.js',

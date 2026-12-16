@@ -24,6 +24,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null">
+<style id="snsFonts">
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/plex-arabic-arabic-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/plex-arabic-arabic-500.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/plex-arabic-arabic-600.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:700 900;font-display:swap;src:url(/assets/fonts/plex-arabic-arabic-700.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/plex-arabic-latin-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/plex-arabic-latin-500.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/plex-arabic-latin-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'SNS Plex';font-style:normal;font-weight:700 900;font-display:swap;src:url(/assets/fonts/plex-arabic-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
 <!-- الباركود والـQR بقوا بيتحمّلوا عند الحاجة بس (مش وقت الفتح) -->
 <script src="/vendor/supabase.min.js"></script>
@@ -62,7 +72,7 @@ body.dark .pill-tabs,body.dark .modal-h .x{background:#111f38}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'IBM Plex Sans Arabic',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;
   background-image:radial-gradient(circle at 1px 1px,rgba(10,44,86,.04) 1px,transparent 0);background-size:22px 22px;transition:background .2s,color .2s}
-h1,h2,h3,h4{font-family:'Cairo',sans-serif;font-weight:700;line-height:1.3}
+h1,h2,h3,h4{font-family:'SNS Plex','Cairo',sans-serif;font-weight:700;line-height:1.3}
 button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:14px}
 .app{display:flex;min-height:100vh}
@@ -70,7 +80,7 @@ input,select,textarea{font-family:inherit;font-size:14px}
 html[dir=ltr] .sidebar{right:auto;left:0}
 .brand{padding:20px 22px 16px;border-bottom:1px solid rgba(255,255,255,.07)}
 .brand .logo{display:flex;align-items:center;gap:11px}
-.brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--primary),#0a2c56);display:grid;place-items:center;font-family:'Cairo';font-weight:800;color:#fff;font-size:19px;box-shadow:0 4px 12px rgba(10,44,86,.4)}
+.brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--primary),#0a2c56);display:grid;place-items:center;font-family:'SNS Plex','Cairo';font-weight:800;color:#fff;font-size:19px;box-shadow:0 4px 12px rgba(10,44,86,.4)}
 .brand h1{color:#fff;font-size:16px}
 .brand p{color:#768aa8;font-size:11px;font-weight:400}
 .nav{padding:10px 12px;flex:1;overflow-y:auto}
@@ -101,7 +111,7 @@ html[dir=ltr] .main{margin-right:0;margin-left:248px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
 .card .ic-bg{position:absolute;left:-8px;top:-8px;font-size:64px;opacity:.05}
 .card .lbl{color:var(--muted);font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:7px}
-.card .val{font-family:'Cairo';font-size:25px;font-weight:800;margin-top:6px;letter-spacing:-.5px}
+.card .val{font-family:'SNS Plex','Cairo';font-size:25px;font-weight:800;margin-top:6px;letter-spacing:-.5px}
 .card .sub{font-size:11.5px;margin-top:3px;color:var(--muted)}.card .sub.up{color:var(--ok)}.card .sub.down{color:var(--danger)}
 .card.kpi-1{border-top:3px solid var(--primary)}.card.kpi-2{border-top:3px solid var(--accent)}
 .card.kpi-3{border-top:3px solid var(--gold)}.card.kpi-4{border-top:3px solid var(--blue)}
@@ -158,7 +168,7 @@ body:has(#subLock) #toast.show{z-index:10001}
 .inv-totals{margin-top:16px;margin-right:auto;width:320px}
 html[dir=ltr] .inv-totals{margin-right:0;margin-left:auto}
 .inv-totals .row{display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px}
-.inv-totals .row.grand{border-top:2px solid var(--ink);margin-top:6px;padding-top:10px;font-size:18px;font-family:'Cairo';font-weight:800;color:var(--primary-d)}
+.inv-totals .row.grand{border-top:2px solid var(--ink);margin-top:6px;padding-top:10px;font-size:18px;font-family:'SNS Plex','Cairo';font-weight:800;color:var(--primary-d)}
 .search{position:relative}
 .search input{padding:9px 36px 9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);width:240px;color:var(--ink)}
 .search .si{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
@@ -180,11 +190,11 @@ html[dir=ltr] .search .si{right:auto;left:11px}
 .profit-bar .fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--primary),#0a2c56);transition:.4s}
 .progress-ring{width:120px;height:120px;position:relative;display:inline-flex;align-items:center;justify-content:center}
 .progress-ring svg{position:absolute;top:0;left:0;transform:rotate(-90deg)}
-.progress-ring .val{font-family:'Cairo';font-weight:800;font-size:22px;color:var(--primary-d)}
+.progress-ring .val{font-family:'SNS Plex','Cairo';font-weight:800;font-size:22px;color:var(--primary-d)}
 .target-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);text-align:center}
 .kpi-compare{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
 .kpi-compare.up{color:var(--ok)}.kpi-compare.down{color:var(--danger)}
-.emp-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary),#0a2c56);display:inline-flex;align-items:center;justify-content:center;font-family:Cairo;font-weight:700;color:#fff;font-size:14px}
+.emp-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--primary),#0a2c56);display:inline-flex;align-items:center;justify-content:center;font-family:'SNS Plex',Cairo;font-weight:700;color:#fff;font-size:14px}
 .alert-dot{display:inline-block;width:8px;height:8px;background:var(--danger);border-radius:50%;margin-right:4px}
 .cat-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--muted);transition:.15s}
 .cat-chip:hover,.cat-chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
@@ -507,7 +517,7 @@ body.pos-pro .modal .cat-chip.active{background:#0a2c56!important;color:#fff!imp
 .pos-card.out{opacity:.45;pointer-events:none}
 .pos-card:is(.sns-pos-product,.sns-pos-bundle).out{pointer-events:auto}
 .cart{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);position:sticky;top:80px}
-.cart-h{padding:14px 18px;border-bottom:1px solid var(--line);font-family:'Cairo';font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.cart-h{padding:14px 18px;border-bottom:1px solid var(--line);font-family:'SNS Plex','Cairo';font-weight:700;display:flex;justify-content:space-between;align-items:center}
 .cart-items{max-height:40vh;overflow-y:auto}
 .cart-row{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);transition:background .12s}
 .cart-row:hover{background:var(--primary-soft)}
@@ -520,7 +530,7 @@ body.pos-pro .modal .cat-chip.active{background:#0a2c56!important;color:#fff!imp
 .qstep button:active{transform:scale(.88)}
 .qstep span{min-width:22px;text-align:center;font-weight:700}
 .cart-f{padding:16px 18px;border-top:1px solid var(--line)}
-.cart-f .tt{display:flex;justify-content:space-between;font-family:'Cairo';font-weight:800;font-size:20px;color:var(--primary-d);margin-bottom:12px}
+.cart-f .tt{display:flex;justify-content:space-between;font-family:'SNS Plex','Cairo';font-weight:800;font-size:20px;color:var(--primary-d);margin-bottom:12px}
 @media print{
   .sidebar,.topbar,.modal-f,.no-print,.menuBtn,.navOverlay,#pwaInstallBtn,.toast,#fatActivation{display:none!important}
   .main{margin:0}.content{padding:0}
@@ -1405,7 +1415,7 @@ body.nav-open :is(#fatDispFab,#fatCmdFab,#supportFab) {display:none!important}
   box-shadow:var(--shadow);
 }
 .sns-auth-head {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.sns-auth-wordmark {font:800 26px 'Cairo',sans-serif;letter-spacing:0;color:var(--primary)}
+.sns-auth-wordmark {font:800 26px 'SNS Plex','Cairo',sans-serif;letter-spacing:0;color:var(--primary)}
 .sns-auth-environment {background:var(--primary-soft);color:var(--primary-d);font-size:12px;font-weight:700;border-radius:7px;padding:3px 8px}
 .sns-auth-environment[hidden] {display:none}
 #authScreen #authTtl {font-size:23px;margin:14px 0 3px}
@@ -5432,12 +5442,12 @@ function renderPosGrid(q){
     const code=product.sku||product.barcode||product.code||'';
     return `<button type="button" class="pos-card sns-pos-product ${away?.found?'sns-elsewhere':available<=0?'out':''}" data-pid="${esc(product.id)}" onclick="posTap(this.dataset.pid)">
       ${image}${code?`<span class="sns-pos-code"><bdi>${esc(code)}</bdi></span>`:''}
-      <span class="nm">${esc(product.name)}</span>
+      <span class="nm">${snsFabricSwatch(product)}${esc(product.name)}</span>
       ${upholsteryRollLabel(product)||snsCartonLabel(product)?`<span class="q">${esc(upholsteryRollLabel(product)||snsCartonLabel(product))}</span>`:''}
       ${snsLegacyFoamSheet(product)?`<span class="q">${L('بيع ثابت · إعداد تسعير المقاس','Fixed price · Configure dimensions')}</span>`:''}
       <span class="pr">${upholsteryKind(product)==='foamPiece'?snsFoamPieceDisplay(product,effPrice(product)):
-        money(effPrice(product))+(snsFinishedBedding(upholsteryKind(product))?' / '+snsBeddingRateUnit(snsBeddingBasis(upholsteryKind(product),product.upholstery.priceBasis)):product.byWeight?' / '+L('كجم','kg'):'')}</span>
-      <span class="sns-pos-availability ${below?'is-low':''}">${esc(stockLabel)}${product.variants?.length?' · '+L('له اختيارات','Variants'):''}</span>
+        money(effPrice(product))+(snsFinishedBedding(upholsteryKind(product))?' / '+snsBeddingRateUnit(snsBeddingBasis(upholsteryKind(product),product.upholstery.priceBasis)):product.byWeight?' / '+L('كجم','kg'):upholsteryKind(product)&&prodUnit(product)?' / '+prodUnit(product):'')}</span>
+      <span class="sns-pos-availability ${below?'is-low':available>0?'sns-av-ok':''}">${esc(stockLabel)}${product.variants?.length?' · '+L('له اختيارات','Variants'):''}</span>
       ${snsOwnerStockBadge(product,false)}
     </button>`;
   }).join('');
@@ -20387,7 +20397,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.16-r82';
+const SNS_RELEASE_ID='2026.12.16-r83';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -44778,6 +44788,247 @@ function snsPaymentNamedSuppliersNotice(){
   panel.insertAdjacentHTML('beforebegin',`<div class="hint" data-payment-supplier>⚠️ ${esc(rows.map(row=>row.name).join('، '))} — ${L('دي شكلها وسيلة دفع مش مورد. سجّلها كحساب في الخزينة عشان تقدر تدفع منها للموردين وتشوف رصيدها.','These look like payment methods, not suppliers. Add them as treasury accounts to pay from them and track balances.')}
     ${snsViewAccess('treasury')==='open'?`<button type="button" class="btn btn-ghost btn-sm" onclick="go('treasury');bankForm()">${L('إضافة حساب دفع','Add payment account')}</button>`:''}</div>`);
 }
+
+/* ═══════════ r83: التصميم الهادي — طبقة أخيرة فوق كل التنسيقات القديمة ═══════════
+   الهدف: شكل هادي ونظيف من غير ما نشيل أي وظيفة أو زرار شغال.
+   • الطبقة دي بتتحط آخر حاجة في <head> وبترجع آخر تاني بعد أي تنقل، فبتغلب التنسيقات القديمة.
+   • الوضع الليلي متسابش زي ما هو (القواعد كلها تحت body:not(.dark)) إلا الحاجات المحايدة. */
+const SNS_R83_ICONS={
+  dashboard:'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  pos:'M3 6h18l-2 9H5L3 6ZM8 19.5a1 1 0 1 0 0 .01M17 19.5a1 1 0 1 0 0 .01',
+  sales:'M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6',
+  returns:'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  quotes:'M14 3H6v18h12V7l-4-4ZM14 3v4h4M9 13h6M9 17h4',
+  products:'M4 7l8-4 8 4-8 4-8-4ZM4 12l8 4 8-4M4 17l8 4 8-4',
+  branchStock:'M3 10l9-6 9 6v10H3V10ZM9 20v-6h6v6',
+  purchases:'M3 7h13v10H3zM16 10h3l2 3v4h-5',
+  purchaseOrders:'M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4',
+  suppliers:'M3 7h13v10H3zM16 10h3l2 3v4h-5',
+  customers:'M9 8a3.5 3.5 0 1 0 0 .01M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6',
+  treasury:'M3 6h18v13H3zM3 10h18M16 14h2',
+  expenses:'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6',
+  ledger:'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4ZM5 17a3 3 0 0 1 3-3h11',
+  reports:'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  reportshub:'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  shifts:'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
+  settings:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z',
+  employees:'M9 8a3.5 3.5 0 1 0 0 .01M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6',
+  cutJobs:'M6 6a2.5 2.5 0 1 0 0 .01M6 18a2.5 2.5 0 1 0 0 .01M8 7.5 20 18M8 16.5 20 6',
+  stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
+};
+const SNS_R83_CSS=`
+
+/* ── الأساس: خط واحد، ألوان هادية، أرقام متساوية العرض ── */
+html body:not(.dark){--bg:#F5F6F8;--panel:#fff;--card2:#fff;--line:#E3E7ED;--ink:#16202E;--muted:#5B6576;--primary:#1F3A68;--primary-d:#14284A;--primary-soft:#E8EDF5;--ok:#146C3E;--danger:#B42318;background:#F5F6F8}
+html body,html body button,html body input,html body select,html body textarea{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,'Segoe UI',sans-serif}
+html body h1,html body h2,html body h3,html body h4,html body .brand .mark{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,sans-serif!important;letter-spacing:0}
+html body [style*="font-family:Cairo"]{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,sans-serif!important}
+html body .t-num,html body .val,html body .pr,html body [class*="total"],html body .num{font-variant-numeric:tabular-nums}
+html body:not(.dark) .panel,html body:not(.dark) .card{box-shadow:none!important;border:1px solid #E3E7ED!important;border-radius:14px!important}
+html body:not(.dark) .btn{border-radius:10px;box-shadow:none}
+html body:not(.dark) .btn-ghost{background:#fff;border:1px solid #DDE2E9;color:#1F2937}
+html body:not(.dark) .btn-ghost:hover{background:#F5F6F8;border-color:#C9D1DC}
+html body:not(.dark) .btn-primary{background:#1F3A68!important;border-color:#1F3A68!important;color:#fff!important}
+html body:not(.dark) .btn-primary:hover{background:#14284A!important}
+
+/* ── القائمة الجانبية فاتحة وهادية، وأيقونات خطية بدل الإيموجي ── */
+html body:not(.dark) #snsSidebar{background:#fff!important;background-image:none!important;color:#16202E!important;border-inline-start:1px solid #E3E7ED;box-shadow:none!important}
+html body:not(.dark) #snsSidebar .brand{border-bottom:1px solid #EEF1F4!important}
+html body:not(.dark) #snsSidebar .brand h1{color:#16202E!important}
+html body:not(.dark) #snsSidebar .brand p,html body:not(.dark) #snsSidebar .sns-sidebar-footer-note,html body:not(.dark) #snsSidebar .foot{color:#5B6576!important}
+html body:not(.dark) #snsSidebar .brand .mark{background:#1F3A68!important;color:#fff!important}
+html body:not(.dark) #snsSidebar .sns-nav-filter,html body:not(.dark) #snsSidebar .sns-nav-filter input{background:#F5F6F8!important;border-color:#E3E7ED!important;color:#16202E!important}
+html body:not(.dark) #snsSidebar .nav a,html body:not(.dark) #snsSidebar .nav button,html body:not(.dark) #snsSidebar .nav summary{color:#2A3442!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html body:not(.dark) #snsSidebar .nav a:hover,html body:not(.dark) #snsSidebar .nav button:hover,html body:not(.dark) #snsSidebar .nav summary:hover{background:#F2F4F7!important}
+html body:not(.dark) #snsSidebar .nav a.active,html body:not(.dark) #snsSidebar .nav a[aria-current="page"]{background:#E8EDF5!important;color:#1F3A68!important;font-weight:700!important;border-color:transparent!important}
+html body:not(.dark) #snsSidebar .nav *{border-color:#EEF1F4}
+html body #snsSidebar .nav .ic{filter:grayscale(1);opacity:.75}
+html body #snsSidebar .nav a.sns-line-icon>.ic{font-size:0!important;filter:none;opacity:1;width:20px;height:20px;display:inline-block;flex:none;background:currentColor;-webkit-mask:var(--sns-ic) center/20px 20px no-repeat;mask:var(--sns-ic) center/20px 20px no-repeat}
+html body:not(.dark) #snsSidebar .sns-logout{background:transparent!important;color:#B42318!important;border:1px solid #F1C9C5!important;min-height:40px}
+html body:not(.dark) #snsSidebar .sns-logout:hover{background:#FDF2F1!important}
+
+/* ── الهيدر: صف واحد هادي، والإجراءات بتتمرر بدل ما تنزل صفوف ── */
+html body:not(.dark) .topbar{background:#fff!important;border-bottom:1px solid #E3E7ED!important;box-shadow:none!important}
+html body .topbar .acts .iconbtn{width:38px;height:38px;min-width:38px;min-height:38px;border-radius:10px}
+html body:not(.dark) .topbar .acts .iconbtn{background:#fff;border:1px solid #E3E7ED}
+html body #pageTitle{font-size:20px!important;font-weight:700}
+html body #pageSub{font-size:12px!important;color:var(--muted)!important}
+html body #topActions{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:8px!important;padding-bottom:2px}
+html body #topActions::-webkit-scrollbar{display:none}
+html body #topActions>*{flex:none!important}
+@media(max-width:768px){
+ html body .topbar{padding:10px 12px!important;gap:8px!important}
+ html body .topbar .acts{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;justify-content:flex-start!important;gap:6px!important}
+ html body .topbar .acts::-webkit-scrollbar{display:none}
+ html body .topbar .acts>*{flex:none!important}
+ html body .topbar .sns-top-logout{display:none!important}
+ html body #topActions .btn{min-height:40px!important;padding:8px 12px!important;font-size:13px!important}
+}
+
+/* ── الكاشير: كارت واضح (لون القماش، الاسم، سعر المتر، سطر رصيد واحد) ── */
+html body .pos-card.sns-pos-product{text-align:right!important;align-items:stretch!important;padding:12px 12px 10px!important;gap:4px!important;border-radius:14px!important}
+html body:not(.dark) .pos-card.sns-pos-product{background:#fff!important;border:1px solid #E3E7ED!important;box-shadow:none!important}
+html body:not(.dark) .pos-card.sns-pos-product:hover{border-color:#1F3A68!important;transform:none!important;box-shadow:0 2px 10px -4px rgba(16,24,40,.18)!important}
+html body .pos-card.sns-pos-product .nm{display:flex!important;align-items:center;gap:7px;justify-content:flex-start!important;text-align:right!important;font-size:15px!important;font-weight:700!important;min-height:0!important;margin:0!important;padding:0!important}
+html body .pos-card .sns-sw{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.14);display:inline-block;vertical-align:-3px;margin-inline-end:7px}
+html body .pos-card.sns-pos-product .q{justify-content:flex-start!important;padding:0!important;font-size:11.5px!important}
+html body .pos-card.sns-pos-product .sns-pos-code{display:none!important}
+html body .pos-card.sns-pos-product .pr{font-size:20px!important;font-weight:700!important;padding:0!important;margin:4px 0 0!important;text-align:right!important;background:none!important}
+html body:not(.dark) .pos-card.sns-pos-product .pr{color:#16202E!important}
+html body .pos-card.sns-pos-product .sns-pos-stock-text{display:none!important}
+html body .pos-card.sns-pos-product .sns-pos-availability{font-size:12px!important;font-weight:700!important;padding:0!important}
+html body:not(.dark) .pos-card.sns-pos-product .sns-av-ok{color:#146C3E!important}
+html body:not(.dark) .pos-card.sns-pos-product .sns-pos-availability.is-low,html body:not(.dark) .pos-card.sns-elsewhere .sns-pos-availability{color:#A4500B!important}
+html body:not(.dark) .pos-card.sns-pos-product.out .sns-pos-availability{color:#B42318!important}
+html body .pos-card.sns-pos-product.out{opacity:.78!important}
+html body:not(.dark) .pos-card.sns-pos-product.sns-elsewhere{border:1.5px dashed #D8A060!important}
+html body .pos-card.sns-pos-product .sns-pos-thumb{border-radius:10px;max-height:72px;object-fit:cover}
+html body:not(.dark) .sns-pos-where{background:#fff!important;border:1px solid #E3E7ED;font-weight:600}
+html body.dark .cart .cart-f{background:var(--panel)!important}
+/* السلة: زرار الوردية بقى صغير، والدفع ثابت ظاهر طول الوقت */
+html body #shiftStatusBtn{width:auto!important;padding:6px 12px!important;border-radius:999px!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important}
+html body:not(.dark) #shiftStatusBtn{background:#E9F5EE!important;color:#146C3E!important;border:1px solid #C9E7D5!important}
+html body:not(.dark) #shiftStatusBtn.sns-shift-closed{background:#FFF7ED!important;color:#9A4A0B!important;border-color:#F5D9B8!important}
+html body:not(.dark) .cart .cart-f{background:#FBFCFD!important;border-top:1px solid #E3E7ED!important}
+html body #posCheckoutBtn{min-height:54px;border-radius:12px!important}
+html body:not(.dark) .cart{background:#fff!important;border:1px solid #E3E7ED!important;box-shadow:none!important}
+
+html body:not(.dark) #snsSidebar .foot{background:#fff!important;border-top:1px solid #EEF1F4!important}
+html body:not(.dark) #snsSidebar #nav .group[data-fatacc]{color:#5B6576!important;font-weight:600!important;font-size:12px!important}
+html body:not(.dark) #snsSidebar #nav .group[data-fatacc]:hover{background:#F2F4F7!important;color:#16202E!important}
+html body #snsSidebar #nav .sns-group-icon{background:transparent!important;color:#8A94A6!important;box-shadow:none!important;border:0!important;font-size:13px!important;width:20px!important}
+/* أزرار السلة الملونة بقت هادية: أيقونة وكلمة على أبيض، والملوّن بس زرار الدفع */
+html body:not(.dark) .pa-btn{background:#fff!important;color:#2A3442!important;border:1px solid #E3E7ED!important;box-shadow:none!important;font-size:16px!important}
+html body:not(.dark) .pa-btn:hover{background:#F5F6F8!important;border-color:#C9D1DC!important;transform:none!important}
+html body .pa-btn span{font-size:12px!important;font-weight:600!important}
+html body:not(.dark) .pa-btn span,html body:not(.dark) .pa-btn *{color:#2A3442!important;display:block!important}
+html body .sns-metric .val,html body .card .val{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,sans-serif!important;font-weight:700!important;letter-spacing:0!important}
+html body:not(.dark) .sns-metric .val{color:#16202E}
+html body .sns-metric .lbl{font-size:12.5px;color:var(--muted)}
+
+html body td.t-num,html body .t-num{white-space:nowrap}
+html body .sns-metric .ic,html body .card>.ic{filter:grayscale(1);opacity:.55}
+/* ── لوحة المالك ── */
+.sns-setup-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.sns-setup-bar b{font-size:13px}
+.sns-setup-track{flex:1;min-width:120px;max-width:260px;height:6px;border-radius:99px;background:#EEF1F5;overflow:hidden}
+.sns-setup-track span{display:block;height:100%;background:var(--primary)}
+.sns-setup-bar details{flex-basis:100%}
+.sns-setup-bar details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+.sns-setup-bar ol{margin:8px 0 0;padding-inline-start:22px}
+.sns-dash-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sns-attention{margin-bottom:16px}
+.sns-attention .panel-h p{margin:2px 0 0;font-size:12.5px;color:var(--muted);font-weight:400}
+.sns-att-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.sns-att-row:first-child{border-top:0}
+.sns-att-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.sns-att-row div{flex:1;min-width:0}
+.sns-att-row b{display:block;font-size:14px}
+.sns-att-row small{display:block;font-size:12px;color:var(--muted)}
+.sns-att-row .btn{flex:none}
+`;
+function snsCalmStyle(){
+  let el=document.getElementById('snsR83Design');
+  if(!el){el=document.createElement('style');el.id='snsR83Design';el.textContent=SNS_R83_CSS;}
+  if(document.head.lastElementChild!==el)document.head.appendChild(el);
+}
+function snsCalmNavIcons(){
+  for(const link of document.querySelectorAll('#nav a[data-view]')){
+    const path=SNS_R83_ICONS[link.dataset.view];
+    if(!path||link.classList.contains('sns-line-icon'))continue;
+    const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${path}'/></svg>`;
+    link.style.setProperty('--sns-ic',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+    link.classList.add('sns-line-icon');
+  }
+}
+/* لون القماش من اسم اللون — للعرض بس، مش بيتخزن */
+const SNS_R83_COLORS=[['أوف وايت','#F4F1EA'],['اوف وايت','#F4F1EA'],['كحلي','#1E2A4A'],['بيج','#D9C7A7'],['أسود','#1B1B1B'],['اسود','#1B1B1B'],['بني','#6B4A33'],['رصاصي','#8A8F96'],['رمادي','#9AA0A6'],['سكري','#EFE6CF'],
+  ['نبيتي','#6E1F2E'],['زيتي','#5B6B3A'],['زيتوني','#6B7D3A'],['أبيض','#F7F7F5'],['ابيض','#F7F7F5'],['أحمر','#B3261E'],['احمر','#B3261E'],['لبني','#A9C9E8'],['أزرق','#2F5DA8'],['ازرق','#2F5DA8'],['تركواز','#2A9D9B'],
+  ['أخضر','#2E7D4F'],['اخضر','#2E7D4F'],['أصفر','#E2B93B'],['اصفر','#E2B93B'],['ذهبي','#C9A227'],['فضي','#BFC3C8'],['كريمي','#EFE3C8'],['عسلي','#B8823A'],['كافيه','#6F4E37'],['برتقالي','#D9772B'],['مشمشي','#F0B27A'],
+  ['سيمون','#F2A48A'],['بمبي','#E8A3B5'],['وردي','#E8A3B5'],['روز','#E3B3B8'],['موف','#7A5BA6'],['بنفسجي','#6C4A9E'],['فيروزي','#3AA6A0'],['جملي','#C19A6B'],['كاكي','#A89A6A']];
+function snsFabricSwatch(product){
+  const name=String(product?.upholstery?.color||product?.cartonIdentity?.color||'');
+  if(!name)return '';
+  const hit=SNS_R83_COLORS.find(([word])=>name.includes(word));
+  return hit?`<span class="sns-sw" style="background:${hit[1]}" aria-hidden="true"></span>`:'';
+}
+/* لوحة المالك: الأرقام الأول، بعدين «محتاج انتباهك»، والإعداد شريط تقدّم صغير */
+function snsAttentionItems(){
+  const rows=[],stock=snsViewAccess('products')==='open',current=fatCurBranch();
+  const reorder=snsViewAccess('purchaseOrders')==='open'?"go('purchaseOrders')":stock?"go('products')":'';
+  if(stock){
+    const items=db.products.filter(p=>fatShowsInStock(p)&&!p.components?.length);
+    for(const p of items.filter(p=>(+p.qty||0)<=0).slice(0,2))
+      rows.push({tone:'#B42318',title:p.name+' '+L('نفد في كل المخازن','is out in every warehouse'),note:p.upholstery?.color||'',label:L('أمر شراء','Purchase order'),run:reorder});
+    if(current&&current!=='__ALL__'&&!window._fatMyBranch)for(const p of items.filter(p=>snsWarehouseSellable(p,current)<=0&&snsElsewhere(p).length).slice(0,2)){
+      const where=snsElsewhere(p)[0];
+      rows.push({tone:'#D97706',title:p.name+': '+snsStockQuantityLabel(p,where.qty)+' '+L('في','in')+' '+where.name,note:L('وصفر في','and none in')+' '+branchName(current),
+        label:L('حوّل','Transfer'),run:snsCanDirectWarehouseTransfer()?`fatTransferModal(${JSON.stringify(p.id).replace(/"/g,'&quot;')},null,null,${JSON.stringify(where.id).replace(/"/g,'&quot;')})`:''});
+    }
+    for(const p of items.filter(p=>(+p.qty||0)>0&&(+p.min||0)>0&&(+p.qty||0)<=+p.min).slice(0,2))
+      rows.push({tone:'#D97706',title:p.name+' '+L('قرّب يخلص','is running low'),note:L('باقي','Left')+' '+snsStockQuantityLabel(p,p.qty)+' · '+L('حد التنبيه','Reorder point')+' '+snsStockQuantityLabel(p,p.min),label:L('أمر شراء','Purchase order'),run:reorder});
+    if(snsOwnsStock())for(const p of items.filter(p=>snsStuckStock(p)>0).slice(0,2))
+      rows.push({tone:'#D97706',title:p.name+': '+snsStockQuantityLabel(p,snsStuckStock(p))+' '+L('مش متسجلة على مخزن','not assigned to a warehouse'),note:L('الخادم مش هيقبل تعديله لحد ما يتسجل','Sync rejects changes until assigned'),
+        label:L('حدّد المخزن','Assign'),run:`snsShowOwnerStock(db.products.find(x=>x.id===${JSON.stringify(p.id).replace(/"/g,'&quot;')}))`});
+  }
+  if(snsViewAccess('customers')==='open')for(const c of db.customers.filter(c=>(+c.balance||0)>0).sort((a,b)=>b.balance-a.balance).slice(0,2))
+    rows.push({tone:'#1F3A68',title:c.name+' '+L('عليه','owes')+' '+money(c.balance),note:L('حساب العميل','Customer account'),label:L('تحصيل','Collect'),run:`snsSettleParty('sale',${JSON.stringify(c.id).replace(/"/g,'&quot;')})`});
+  if(snsViewAccess('suppliers')==='open'&&snsCanPaySupplier())for(const s of db.suppliers.filter(s=>(+s.balance||0)>0).sort((a,b)=>b.balance-a.balance).slice(0,2))
+    rows.push({tone:'#1F3A68',title:L('مستحق لـ','Payable to')+' '+s.name+' '+money(s.balance),note:L('حساب المورد','Supplier account'),label:L('سداد','Pay'),run:`snsSettleParty('purchase',${JSON.stringify(s.id).replace(/"/g,'&quot;')})`});
+  return rows.slice(0,7);
+}
+function snsCalmDashboard(){
+  const ws=document.querySelector('#content .sns-dashboard-workspace');
+  if(!ws||ws.dataset.calm)return;
+  ws.dataset.calm='1';
+  const onboard=ws.querySelector('#snsOnboardPanel');
+  let anchor=null;
+  if(onboard){
+    const steps=[...onboard.querySelectorAll('[data-shop-step]')];
+    const done=steps.filter(b=>b.textContent.trim().startsWith('✓')).length;
+    const next=steps.find(b=>!b.textContent.trim().startsWith('✓'));
+    const bar=document.createElement('section');
+    bar.id='snsOnboardPanel';bar.className='sns-setup-bar';
+    bar.innerHTML=`<b>${L('إعداد المحل','Shop setup')}</b><span class="sns-setup-track"><span style="width:${steps.length?Math.round(done/steps.length*100):0}%"></span></span>
+      <span class="hint" style="margin:0">${done} ${L('من','of')} ${steps.length}</span>
+      ${next?`<button type="button" class="btn btn-ghost btn-sm" data-shop-step="${esc(next.dataset.shopStep)}" onclick="snsStartShopStep(this.dataset.shopStep)">${L('الخطوة الجاية','Next step')}: ${esc(next.textContent.trim())} ←</button>`:''}
+      <details><summary>${L('كل الخطوات','All steps')}</summary></details>`;
+    const list=onboard.querySelector('ol');if(list)bar.querySelector('details').append(list);
+    onboard.replaceWith(bar);anchor=bar;
+  }
+  const loose=[...ws.children].filter(el=>el.matches('button.btn'));
+  if(loose.length){const row=document.createElement('div');row.className='sns-dash-tools';(anchor||ws.firstChild)&&ws.insertBefore(row,anchor?anchor.nextSibling:ws.firstChild);row.append(...loose);anchor=row;}
+  const metrics=ws.querySelector(':scope > .sns-metrics');
+  if(metrics){ws.insertBefore(metrics,anchor?anchor.nextSibling:ws.firstChild);anchor=metrics;}
+  const items=snsAttentionItems();
+  if(items.length){
+    const panel=document.createElement('section');
+    panel.className='panel sns-attention';
+    panel.innerHTML=`<div class="panel-h"><div><h3>${L('محتاج انتباهك','Needs your attention')}</h3><p>${L('حاجات تعملها النهارده عشان ماتخسرش بيع أو فلوس','Do these today to avoid lost sales or money')}</p></div></div>
+      <div class="panel-b pad">${items.map(row=>`<div class="sns-att-row"><span class="sns-att-dot" style="background:${row.tone}"></span><div><b>${esc(row.title)}</b>${row.note?`<small>${esc(row.note)}</small>`:''}</div>
+        ${row.run?`<button type="button" class="btn btn-ghost btn-sm" onclick="${row.run}">${esc(row.label)}</button>`:''}</div>`).join('')}</div>`;
+    ws.insertBefore(panel,anchor?anchor.nextSibling:ws.firstChild);
+  }
+}
+function snsCalmShiftButton(){
+  const button=document.getElementById('shiftStatusBtn');
+  if(button)button.classList.toggle('sns-shift-closed',!shiftSessionLoad());
+}
+function snsCalmAfterView(){
+  snsCalmStyle();snsCalmNavIcons();
+  if(current==='dashboard')snsCalmDashboard();
+  if(current==='pos')snsCalmShiftButton();
+}
+(function(){
+  const dashboard=views.dashboard;
+  if(typeof dashboard==='function')views.dashboard=function(){const result=dashboard.apply(this,arguments);try{snsCalmDashboard();}catch(_){}return result;};
+  const nav=window.renderNav;
+  if(typeof nav==='function')window.renderNav=function(){const result=nav.apply(this,arguments);try{snsCalmNavIcons();}catch(_){}return result;};
+  const shift=window.renderShiftBtn;
+  if(typeof shift==='function')window.renderShiftBtn=function(){const result=shift.apply(this,arguments);try{snsCalmShiftButton();}catch(_){}return result;};
+  try{fatOn('view:changed',()=>{try{snsCalmAfterView();}catch(_){}});}catch(_){}
+  snsCalmStyle();
+})();
 
 </script>
 </body>
