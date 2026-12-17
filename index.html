@@ -3718,7 +3718,7 @@ function promptBox(message,opts){opts=opts||{};return new Promise(res=>{
 });}
 function closeModal(){snsCaptureInvoiceDraft();if(snsRestoreWarehouseInvoice(false))return;if(snsRestoreStockModal())return;
   if(snsPurchaseItemDraft&&document.getElementById('f_name')&&snsResumePurchaseItem())return;
-  snsPurchaseItemDraft=null;editSaleCtx=null;editPurchaseCtx=null;activePurchaseOrderId=null;document.getElementById('modalBg').classList.remove('open');}
+  snsPurchaseItemDraft=null;editSaleCtx=null;editPurchaseCtx=null;activePurchaseOrderId=null;document.getElementById('modalBg').classList.remove('open');if(snsReturnBranchBack)snsRestoreReturnBranch();}
 document.getElementById('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg')closeModal();});
 
 /* ============ Views ============ */
@@ -9583,7 +9583,8 @@ function snsInvoiceSaleUnit(item){
   if(m?.mode==='weighed_piece')return {amount:m.amount,label:L('كجم','kg')};
   if(['piece','finished','fixed_piece'].includes(m?.mode))return {amount:m.count, label:L('قطعة','pcs')};
   if(['kg_size','kg'].includes(m?.mode))return {amount:m.amount, label:L('كجم','kg')};
-  if(m?.mode==='fabric_cm')return {amount:m.amount,label:L('سم','cm')};
+  // r84: القصّة بالسنتيمتر تتكتب بالمتر في الفاتورة عشان عمود السعر يبقى سعر المتر (140) مش سعر السنتيمتر (1.40)
+  if(m?.mode==='fabric_cm')return {amount:Math.round(Number(m.amount)*10)/1000,label:L('متر','m')};
   if(['fabric_cuts','fabric_roll'].includes(m?.mode))return {amount:item.qty,label:L('متر','m')};
   if(['m','yd'].includes(m?.mode))return {amount:m.amount, label:m.mode==='m'?L('متر','m'):L('ياردة','yd')};
   return {amount:item.qty, label:m?upholsteryUnit('foam'):(item.unit||item.stockUnit||(item.byWeight?L('كجم','kg'):''))};
@@ -12139,6 +12140,7 @@ function snsReturnAvailabilityAtWarehouse(invoice,previous,warehouse){
   return available;
 }
 function returnForm(kind,id,selectedWarehouse){const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
+  snsOpenReturnWarehouse(s);
   if(!isSale&&(s.priceAdjustment||snsReceiptPriceDocument(s.id)))
     return toast(L('مرتجع الكمية بعد تصحيح سعر المورد يحتاج مراجعة محاسبية.','A quantity return after a supplier price adjustment needs accounting review.'),'err');
   const warehouses=isSale?[]:snsPurchaseReturnWarehouses(s);
@@ -12195,6 +12197,26 @@ function calcRet(){
     <div class="row"><span>${isSale?L('تخفيض آجل العميل','Customer balance reduction'):L('تخفيض آجل المورد','Supplier balance reduction')}</span><span data-return-due>${money(settlement.dueReduction)}</span></div>
     <div class="row"><span>${isSale?L('المبلغ اللي هيرجع للعميل','Refund to customer'):L('المبلغ المسترد من المورد','Refund from supplier')}</span><span data-return-cash>${money(settlement.cash)}</span></div>
     <div class="row grand"><span>${L('إجمالي التسوية','Settlement total')}</span><span data-return-total>${money(settlement.refund)}</span></div>`;
+}
+/* r84: المالك كان لازم يغيّر المخزن من فوق بنفسه قبل مرتجع فاتورة مخزن البيت، وإلا «تأكيد» يرفض في الآخر.
+   دلوقتي المرتجع بيفتح مخزن الفاتورة لوحده ويرجع للمخزن اللي كان شغال عليه أول ما الشاشة تتقفل. */
+let snsReturnBranchBack=null;
+function snsOpenReturnWarehouse(invoice){
+  const branch=invoice?.branch,currentBranch=activeBranch();
+  if(window._fatMyBranch||!branch||branch===currentBranch||cart.length||!db.branches.some(row=>row.id===branch))return;
+  const shift=shiftSessionLoad();if(shift?.branch&&shift.branch!==branch)return;
+  snsReturnBranchBack=snsReturnBranchBack||currentBranch;
+  db.settings.activeBranch=branch;save();
+  try{renderBranchSel();}catch(_){}
+  toast(L('المرتجع على','Return recorded on')+' '+branchName(branch));
+}
+function snsRestoreReturnBranch(){
+  const back=snsReturnBranchBack;snsReturnBranchBack=null;
+  if(!back||window._fatMyBranch||cart.length)return;
+  if(back!=='__ALL__'&&!db.branches.some(row=>row.id===back))return;
+  db.settings.activeBranch=back;save();
+  try{renderBranchSel();}catch(_){}
+  try{if(current==='pos')renderPosGrid(document.getElementById('posSearch')?.value||'');}catch(_){}
 }
 function snsReturnBranchAllowed(invoice){
   if(!invoice?.branch&&db.branches.length===1)return true;
@@ -13207,6 +13229,13 @@ async function snsSettleParty(kind,id,{fromPos=false}={}){
   if(!Number.isFinite(value)||value<=0)return;
   const account=await fatAskAccount(action+' '+party.name,'cash');
   if(account===null||findParty(id)!==party||!snsCanPost(today()))return;
+  if(!isSale){
+    // r84: السداد من محفظة/خزينة رصيدها مايكفيش كان بيعدّي ويخلي فودافون كاش بالسالب من غير ما حد ياخد باله
+    const available=account==='cash'?cashBalance():bankBalance(account);
+    const accountName=account==='cash'?L('الخزينة النقدية','Cash drawer'):(db.banks.find(b=>b.id===account)?.name||account);
+    if(value>available+0.009&&!await confirmBox(L(`رصيد ${accountName} ${money(available)} بس، والسداد ${money(value)} هيخليه ${money(r2(available-value))}. لو الفلوس فعلًا في الحساب، سجّل رصيده الافتتاحي أو إيداع الأول. تكمل برضه؟`,`${accountName} holds only ${money(available)}; paying ${money(value)} leaves ${money(r2(available-value))}. Record its opening balance or a deposit first if the money is there. Continue anyway?`)))return;
+    if(findParty(id)!==party||!snsCanPost(today()))return;
+  }
 
   const invoices=(isSale?db.sales:db.purchases).filter(invoice=>!invoice.voided&&invoice.dueAmount>0.009&&
     (isSale?invoice.customerId:invoice.supplierId)===id).sort((a,b)=>a.date.localeCompare(b.date));
@@ -20397,7 +20426,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.16-r83';
+const SNS_RELEASE_ID='2026.12.17-r84';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -44606,9 +44635,31 @@ function snsSellFrom(branch,pid){
   const shift=shiftSessionLoad();
   if(cart.length&&branch!==fatCurBranch()){snsRenderPosWarehouse();return toast(L('كمّل الفاتورة الحالية أو فرّغ السلة قبل تغيير مخزن البيع','Finish or clear the current cart before changing warehouse'),'err');}
   if(shift?.branch&&shift.branch!==branch){snsRenderPosWarehouse();return toast(L('الوردية مفتوحة على مخزن تاني. اقفلها الأول أو حوّل البضاعة.','A shift is open on another warehouse. Close it or transfer the goods.'),'err');}
+  const from=fatCurBranch();
   closeModal();switchBranch(branch);
+  /* r84: «بيع من المخزن ده» لفاتورة واحدة بس — بعد البيع نرجع للمخزن الأصلي عشان العميل اللي بعده مايتخصمش من مخزن البيت من غير ما ناخد بالنا */
+  snsSellFromReturn=from&&from!==branch&&from!=='__ALL__'?{from,to:branch}:null;
   if(pid)posTap(pid);
 }
+let snsSellFromReturn=null;
+function snsReturnAfterSellFrom(){
+  const back=snsSellFromReturn;snsSellFromReturn=null;
+  if(!back||cart.length||fatCurBranch()!==back.to||!fatBranchList().some(row=>row.id===back.from))return;
+  const shift=shiftSessionLoad();if(shift?.branch&&shift.branch!==back.from)return;
+  db.settings.activeBranch=back.from;save();
+  try{renderBranchSel();}catch(_){}
+  if(current==='pos'){try{renderPosGrid(document.getElementById('posSearch')?.value||'');snsRenderPosWarehouse();}catch(_){}}
+  toast(L('رجعنا للبيع من','Back to selling from')+' '+branchName(back.from));
+}
+/* r84: بعد أي بيعة الكاشير يرجع «عميل نقدي» — قبل كده العميل اللي قبله (مثلًا ورشة بالآجل) كان بيفضل مختار والفاتورة الجاية تتسجل عليه */
+function snsResetPosCustomer(){
+  if(cart.length)return;
+  const select=document.getElementById('posCustomer');if(!select||!select.value)return;
+  select.value='';
+  const search=document.getElementById('posCustSearch');if(search&&search.value){search.value='';try{filterPosCustomers('');}catch(_){}}
+  try{renderPosMemberCard();}catch(_){}
+}
+try{fatOn('sale:completed',()=>setTimeout(()=>{snsResetPosCustomer();snsReturnAfterSellFrom();},0));}catch(_){}
 function snsWhereIsStock(pid){
   const product=findProduct(pid);if(!product)return;
   const current=fatCurBranch(),rows=snsElsewhere(product);
@@ -44908,6 +44959,40 @@ html body .sns-metric .lbl{font-size:12.5px;color:var(--muted)}
 
 html body td.t-num,html body .t-num{white-space:nowrap}
 html body .sns-metric .ic,html body .card>.ic{filter:grayscale(1);opacity:.55}
+/* r84: الزرارين العائمين (🔎 وAa) كانوا بيغطوا «إلغاء» و«أضف للسلة» وطريقة الدفع على الموبايل */
+html body:has(#modalBg.open) :is(#fatCmdFab,#fatDispFab){display:none!important}
+@media(max-width:768px){
+ html body:has(#content .sns-pos-workspace) :is(#fatCmdFab,#fatDispFab){display:none!important}
+ html body #fatCmdFab{width:40px!important;height:40px!important;font-size:16px!important;bottom:12px!important;left:12px!important}
+ html body #fatDispFab{width:34px!important;height:34px!important;font-size:12px!important;bottom:60px!important;left:15px!important}
+}
+/* r84: الوضع الليلي — أماكن بيضا قديمة في الكاشير والهيدر والفلاتر */
+html body.dark,html body.dark #content,html body.dark .cart,html body.dark #modal{--card:#1f2f48!important;--card2:#1f2f48!important}
+html body.dark .topbar .acts .btn.btn-ghost,html body.dark #topActions .btn.btn-ghost{background:#1f2f48!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark .btn-ghost{background:#1f2f48!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark #content :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]),html body.dark #modal :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){background:#111d30!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark #content .pos .panel,html body.dark #content .pos-pagination,html body.dark .cart,html body.dark .cart .cart-h{background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark .pos-card.sns-pos-product{background:#1f2f48!important;border-color:var(--line)!important}
+html body.dark .pos-card.sns-pos-product .pr,html body.dark .pos-card.sns-pos-product .nm{color:var(--ink)!important}
+html body.dark .pos-card.sns-pos-product .sns-av-ok{color:#6fd39a!important}
+html body.dark .pa-btn{background:#1f2f48!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+html body.dark .pa-btn *{color:var(--ink)!important}
+html body.dark .main,html body.dark .cart{--card:#1f2f48!important}
+html body.dark .cart :is(span,label,div,b,strong,small,p,.ci-n):not(.sns-av-ok):not(.badge){color:var(--ink)}
+html body.dark .cart :is(label,small){color:var(--muted)!important}
+html body.dark .cart .ci-n,html body.dark .cart .cart-f .tt span,html body.dark .cart-f .row span{color:var(--ink)!important}
+html body.dark .cart button:not(#posCheckoutBtn):not(.btn-primary):not(.btn-danger):not([style*="background"]),html body.dark #content .pos button:not(.pos-card):not(.btn-primary):not([style*="background"]):not(.pa-btn){background:#1f2f48!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark #content button[onclick^="setPosCat"]{background:#1f2f48!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.dark #content button[onclick^="setPosCat"][style*="border:1px solid var(--primary)"]{background:#2b4a80!important;color:#fff!important;border-color:#5b82c9!important}
+html body.dark #posHotBar button[onclick^="posTap"]{background:#1f2f48!important;color:#c9d8f3!important;border-color:#3b5584!important}
+html body.dark #content [style*="background:var(--card)"]{background:#111d30!important}
+html body.dark #content [style*="background:var(--card)"] button:not([style*="var(--primary)"]){background:transparent!important;color:var(--muted)!important}
+html body.dark #fatReviewBtn{color:#c9d8f3!important}
+html body.dark #posKeysHint b,html body.dark .pos [class*="keys"] b{color:#9db8f0!important}
+/* r84: أعمدة الرسوم بلون واحد هادي بدل التدرجات (الأخضر/البرتقالي/الأزرق)؛ عمود السنة اللي فاتت يفضل رمادي للمقارنة */
+html body .bar-chart .bar:not([style*="var(--line)"]){background:#1F3A68!important;border-radius:5px 5px 0 0}
+html body.dark .bar-chart .bar:not([style*="var(--line)"]){background:#6F93D6!important}
+html body .bar-chart .bv{color:var(--ink)!important;font-weight:600}
 /* ── لوحة المالك ── */
 .sns-setup-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .sns-setup-bar b{font-size:13px}
@@ -44973,7 +45058,7 @@ function snsAttentionItems(){
   }
   if(snsViewAccess('customers')==='open')for(const c of db.customers.filter(c=>(+c.balance||0)>0).sort((a,b)=>b.balance-a.balance).slice(0,2))
     rows.push({tone:'#1F3A68',title:c.name+' '+L('عليه','owes')+' '+money(c.balance),note:L('حساب العميل','Customer account'),label:L('تحصيل','Collect'),run:`snsSettleParty('sale',${JSON.stringify(c.id).replace(/"/g,'&quot;')})`});
-  if(snsViewAccess('suppliers')==='open'&&snsCanPaySupplier())for(const s of db.suppliers.filter(s=>(+s.balance||0)>0).sort((a,b)=>b.balance-a.balance).slice(0,2))
+  if(snsViewAccess('suppliers')==='open'&&snsSupplierPaymentsAllowed())for(const s of db.suppliers.filter(s=>(+s.balance||0)>0).sort((a,b)=>b.balance-a.balance).slice(0,2))
     rows.push({tone:'#1F3A68',title:L('مستحق لـ','Payable to')+' '+s.name+' '+money(s.balance),note:L('حساب المورد','Supplier account'),label:L('سداد','Pay'),run:`snsSettleParty('purchase',${JSON.stringify(s.id).replace(/"/g,'&quot;')})`});
   return rows.slice(0,7);
 }
