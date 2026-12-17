@@ -5102,12 +5102,9 @@ function snsPosProductCodes(product){
 }
 function snsPosMatches(product,query,terms=norm(query).trim().split(/\s+/).filter(Boolean)){
   if(!terms.length)return true;
-  const name=norm(snsCartonItemName(product));
-  if(terms.every(term=>name.includes(term)))return true;
-  return snsPosProductCodes(product).some(code=>{
-    const normalized=norm(code);
-    return terms.every(term=>normalized.includes(term));
-  });
+  // r85: «قطيفة بيج» ماكانتش بتلاقي حاجة لأن كل كلمة لازم تبقى في نفس الحقل؛ دلوقتي كل كلمة تتدور في الاسم ورقم التوب واللون مع بعض
+  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product)].map(value=>norm(value)).join(' ');
+  return terms.every(term=>haystack.includes(term));
 }
 const snsPosNameSort=new Intl.Collator('ar');
 
@@ -7720,7 +7717,7 @@ views.products=()=>{
 function renderProductsTab(q){_rowQ.products=q;
   if(prodTab==='moves'){renderStockMoves(q);return;}
   let list=db.products.filter(p=>
-    (matches(snsCartonItemName(p),q)||matches(p.cat,q)||matches(p.sku,q))&&
+    (snsPosMatches(p,q||'')||matches(p.cat,q))&&
     (!prodCatFilter||(p.upholstery?.kind==='fabric'?'أقمشة':snsUpholsteryCategory(p.cat))===prodCatFilter));
   if(prodTab==='list') renderProductsList(list);
   else if(prodTab==='profit') renderProductsProfit(list);
@@ -7833,7 +7830,7 @@ function renderProductsList(list){var _full=list;list=list.slice(0,_cap('product
       const low=fatShowsInStock(p)&&p.qty<=p.min;
       const stockVal=p.cost*p.qty;
       return `<tr>
-        <td><div style="display:flex;align-items:center;gap:9px">${p.img?`<img src="${p.img}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:''}<div><b>${esc(p.name)}</b>${fatItemTypeBadge(p)}${p.byWeight?` <span class="badge info" style="font-size:10.5px">⚖️</span>`:''}${(p.variants&&p.variants.length)?` <span class="badge muted" style="font-size:10.5px">🏷️ ${p.variants.length}</span>`:''}${expiryBadge(p)}<div style="font-size:11px;color:var(--muted)">${esc(prodUnit(p))||''}${snsCartonLabel(p)?' · '+esc(snsCartonLabel(p)):''}${p.location?' · 📍 '+esc(p.location):''}${p.expiry?' · 📅 '+p.expiry:''}${(p.variants&&p.variants.length)?' · '+p.variants.map(v=>esc(v.name)).join('، '):''}</div></div></div></td>
+        <td><div style="display:flex;align-items:center;gap:9px">${p.img?`<img src="${p.img}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:''}<div><b>${esc(p.name)}</b>${fatItemTypeBadge(p)}${p.byWeight?` <span class="badge info" style="font-size:10.5px">⚖️</span>`:''}${(p.variants&&p.variants.length)?` <span class="badge muted" style="font-size:10.5px">🏷️ ${p.variants.length}</span>`:''}${expiryBadge(p)}<div style="font-size:11px;color:var(--muted)">${esc(prodUnit(p))||''}${snsCartonLabel(p)?' · '+esc(snsCartonLabel(p)):''}${upholsteryRollLabel(p)?' · '+esc(upholsteryRollLabel(p)):''}${p.location?' · 📍 '+esc(p.location):''}${p.expiry?' · 📅 '+p.expiry:''}${(p.variants&&p.variants.length)?' · '+p.variants.map(v=>esc(v.name)).join('، '):''}</div></div></div></td>
         <td style="font-size:12px">${esc(p.sku)||'—'}</td>
         <td>${p.cat?`<span class="badge muted">${esc(snsUpholsteryCategory(p.cat))}</span>`:'—'}</td>
         <td class="t-num">${money(p.cost)}${p.byWeight?`<span style="font-size:10px;color:var(--muted)">/${L('كجم','kg')}</span>`:''}</td>
@@ -8258,6 +8255,11 @@ function upholsteryRollLabel(p){
 function snsCartonLabel(p){
   const carton=p?.cartonIdentity;
   return carton?[carton.code,carton.color,carton.contents!==p.name?carton.contents:''].filter(Boolean).join(' · '):'';
+}
+/* r85: في الجرد والتحويل وإدخال الرصيد كان عندنا 15 سطر اسمهم «قطيفة» من غير ما تعرف أنهي توب؛ هنا الاسم + رقم التوب واللون */
+function snsStockItemName(p){
+  const roll=p?upholsteryRollLabel(p):'';
+  return snsCartonItemName(p)+(roll?' · '+roll:'');
 }
 function snsCartonItemName(p){
   const label=snsCartonLabel(p);
@@ -10159,7 +10161,7 @@ function snsWarehouseCountItems(counts,branch){
       actual<snsStockHeld(id,branch))
       return {error:L('راجع وحدة الجرد والكمية المحجوزة للصنف','Check the count unit and reserved quantity')+' · '+snsCartonItemName(product)};
     const diff=upholsteryQty(product,actual-system);
-    if(diff)items.push({pid:id,name:snsCartonItemName(product),system,actual,diff,unitCost:+product.cost||0});
+    if(diff)items.push({pid:id,name:snsStockItemName(product),system,actual,diff,unitCost:+product.cost||0});
   }
   return {items};
 }
@@ -10334,7 +10336,7 @@ function stockCountForm(){
   <table class="inv-items"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('بالنظام','System')}</th><th>${L('الفعلي','Actual')}</th></tr></thead><tbody>
   ${stkProds.map(p=>{
     const qty=snsCountSystemQty(p,branch);
-    return `<tr><td>${esc(snsCartonItemName(p))}</td><td class="t-num">${fmtStock({...p,qty})}</td><td><input type="number" inputmode="decimal" step="${snsCartonBoxes(p)?'1':upholsteryKind(p)?'0.000001':p.byWeight?'0.001':'1'}" id="cnt_${esc(p.id)}" data-sns-count-product="${esc(p.id)}"
+    return `<tr><td>${esc(snsStockItemName(p))}</td><td class="t-num">${fmtStock({...p,qty})}</td><td><input type="number" inputmode="decimal" step="${snsCartonBoxes(p)?'1':upholsteryKind(p)?'0.000001':p.byWeight?'0.001':'1'}" id="cnt_${esc(p.id)}" data-sns-count-product="${esc(p.id)}"
       value="${esc(branch?draft?.counts?.[p.id]??'':qty)}" placeholder="${qty}"></td></tr>`;
   }).join('')}</tbody></table>
   ${branch?`<p id="snsSharedCountStatus" class="hint" role="status"></p><div id="snsStockCountReview" aria-live="polite"></div>`:''}</div>
@@ -10646,7 +10648,7 @@ function snsRenderPurchaseDistribution(){
   if(box.dataset.signature!==key){
     box.dataset.signature=key;
     box.innerHTML=entries.map(({line,i,product})=>`<fieldset class="panel" style="padding:10px;margin:8px 0">
-      <legend>${esc(snsCartonItemName(product))}</legend>
+      <legend>${esc(snsStockItemName(product))}</legend>
       <p class="hint">${L('التوزيع بوحدة المخزون','Allocate in stock units')}: ${esc(prodUnit(product))}${fatUnitFactor(product)!==1?' · '+L('كل وحدة شراء = ','Each purchase unit = ')+fatUnitFactor(product)+' '+esc(prodUnit(product)):''}</p>
       <div class="grid2">${warehouses.map(warehouse=>`<label class="field">${esc(warehouse.name)}
         <input type="number" min="0" step="any" inputmode="decimal" data-receipt-line="${i}" data-receipt-warehouse="${esc(warehouse.id)}"
@@ -18574,7 +18576,7 @@ views.stocktake=()=>{
   prods.map(function(p){
     var e=_stk[p.id];var counted=e!=null;var diff=counted?upholsteryQty(p,e-snsCountSystemQty(p,branch)):null;
     var diffColor=diff==null?'':diff>0?'var(--ok)':diff<0?'var(--danger)':'var(--muted)';
-    return '<tr><td><b>'+esc(snsCartonItemName(p))+'</b></td><td><span class="badge muted" style="font-size:10px">'+esc(p.cat||'—')+'</span></td>'+
+    return '<tr><td><b>'+esc(snsStockItemName(p))+'</b></td><td><span class="badge muted" style="font-size:10px">'+esc(p.cat||'—')+'</span></td>'+
     '<td class="t-num">'+fmt(snsCountSystemQty(p,branch))+'</td>'+
     '<td style="min-width:110px"><input type="number" inputmode="decimal" step="any" min="0" placeholder="—" value="'+(counted?e:'')+'" onchange="stkSet(\''+p.id+'\',this.value)" style="width:100px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)"></td>'+
     '<td class="t-num" style="font-weight:700;color:'+diffColor+'">'+
@@ -20426,7 +20428,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.17-r84';
+const SNS_RELEASE_ID='2026.12.17-r85';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -28207,7 +28209,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
         <label class="field">${L('الصنف','Item')} ${i+1}
           <select onchange="fatTfSet(${i},'pid',this.value)"${locked}>
             <option value="">${L('اختر صنف…','Pick item…')}</option>
-            ${stockable.map(p=>`<option value="${esc(p.id)}" ${row.pid===p.id?'selected':''}>${esc(snsCartonItemName(p))}${p.sku?' · '+esc(p.sku):''}</option>`).join('')}
+            ${stockable.map(p=>`<option value="${esc(p.id)}" ${row.pid===p.id?'selected':''}>${esc(snsStockItemName(p))}${p.sku?' · '+esc(p.sku):''}</option>`).join('')}
           </select></label>
         <div style="display:flex;align-items:end;gap:8px">
           <label class="field" style="flex:1">${L('الكمية','Quantity')}${unit?' · '+esc(unit):''}
@@ -28250,7 +28252,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     preview.innerHTML=items.map(({product,qty})=>{
       const source=fatBQOf({...product},from),destination=fatBQOf({...product},to),available=transferSourceAvailable(product,from);
       const label=n=>esc(transferQtyLabel(product,n));
-      return `<div class="hint" style="margin:8px 0"><b>${esc(snsCartonItemName(product))}</b>
+      return `<div class="hint" style="margin:8px 0"><b>${esc(snsStockItemName(product))}</b>
         <div>${esc(branchName(from))} · ${L('قبل','Before')} ${label(source)}
           · ${L('المحجوز','Reserved')} ${label(snsStockHeld(product.id,from))}
           · ${L('المتاح للنقل','Available to move')} ${label(available)}
@@ -28308,7 +28310,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
       if(fatBatchQty(snapshot,from)<qty||Math.round(qty*1000)/1000!==qty)
         return toast(L('راجع كميات التشغيلات في مخزن الإرسال','Review the lot quantities in the source warehouse')+' · '+product.name,'err');
     }
-    const items=rows.map(({product,qty})=>({pid:product.id,name:snsCartonItemName(product),qty,unitQuantity:transferQtyLabel(product,qty)}));
+    const items=rows.map(({product,qty})=>({pid:product.id,name:snsStockItemName(product),qty,unitQuantity:transferQtyLabel(product,qty)}));
 
     var ref = 'TRF-' + String(uid()).slice(-6).toUpperCase();
     var fromN = branchName(from), toN = branchName(to);
@@ -41399,7 +41401,7 @@ function snsPrepareAppUpdate(){
           var v = window._cycleCounts[p.id];
           var diff = (v === undefined || v === '') ? '' : upholsteryQty(p,(+v||0)-snsCountSystemQty(p,branch));
           var col = diff === '' ? 'var(--muted)' : (diff < 0 ? 'var(--danger)' : diff > 0 ? 'var(--ok)' : 'var(--muted)');
-          return '<tr><td><b>' + esc(snsCartonItemName(p)) + '</b></td><td class="t-num">' + snsCountSystemQty(p,branch) + '</td>' +
+          return '<tr><td><b>' + esc(snsStockItemName(p)) + '</b></td><td class="t-num">' + snsCountSystemQty(p,branch) + '</td>' +
             '<td><input type="number" inputmode="decimal" style="width:80px" value="' + (v === undefined ? '' : esc(String(v))) + '" oninput="fatCycleSetCount(\'' + p.id + '\',this.value)" onchange="views.cyclecount()"></td>' +
             '<td class="t-num" style="color:' + col + '">' + (diff === '' ? '—' : (diff > 0 ? '+' : '') + diff) + '</td></tr>';
         }).join('') + '</tbody></table>' + (_ccFull.length > 300 ? '<div class="hint" style="text-align:center;padding:10px">' + L('بيعرض أول 300 صنف من', 'Showing first 300 of') + ' ' + _ccFull.length + ' — ' + L('استخدم التصنيفات فوق للتصفية', 'use the category filters above') + '</div>' : '')
@@ -44757,7 +44759,7 @@ function snsBulkStock(){
     <input id="snsBulkSearch" type="search" placeholder="${L('ابحث باسم الصنف أو الكود','Search items')}" aria-label="${L('ابحث','Search')}" oninput="snsBulkStockFilter(this.value)">
     <div style="overflow:auto"><table class="sns-bulk-table"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('في المخزن ده','In this warehouse')}</th><th>${L('أضف','Add')}</th></tr></thead><tbody>
     ${products.map(p=>`<tr data-bulk="${esc(p.id)}" data-search="${esc(norm([snsCartonItemName(p),p.sku,p.barcode,p.upholstery?.roll,p.upholstery?.color].join(' ')))}">
-      <td>${esc(snsCartonItemName(p))}</td><td data-balance></td><td><input type="number" min="0" step="any" inputmode="decimal" aria-label="${L('أضف','Add')} ${esc(p.name)}"></td></tr>`).join('')}</tbody></table></div>`:''}
+      <td>${esc(snsStockItemName(p))}</td><td data-balance></td><td><input type="number" min="0" step="any" inputmode="decimal" aria-label="${L('أضف','Add')} ${esc(p.name)}"></td></tr>`).join('')}</tbody></table></div>`:''}
   </div><div class="modal-f"><button type="button" class="btn btn-primary" id="snsBulkSave" onclick="snsSaveBulkStock()">${L('حفظ الرصيد','Save stock')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);
   snsBulkStockBalances();
 }
@@ -44962,10 +44964,12 @@ html body .sns-metric .ic,html body .card>.ic{filter:grayscale(1);opacity:.55}
 /* r84: الزرارين العائمين (🔎 وAa) كانوا بيغطوا «إلغاء» و«أضف للسلة» وطريقة الدفع على الموبايل */
 html body:has(#modalBg.open) :is(#fatCmdFab,#fatDispFab){display:none!important}
 @media(max-width:768px){
- html body:has(#content .sns-pos-workspace) :is(#fatCmdFab,#fatDispFab){display:none!important}
- html body #fatCmdFab{width:40px!important;height:40px!important;font-size:16px!important;bottom:12px!important;left:12px!important}
- html body #fatDispFab{width:34px!important;height:34px!important;font-size:12px!important;bottom:60px!important;left:15px!important}
+ /* r85: على الموبايل الزرارين اتشالوا خالص — كانوا بيغطوا زراير «حوّل/تحصيل» اللي على الشمال في لوحة المالك والجداول.
+    البحث موجود في الهيدر (🔍)، وحجم الخط بقى زرار في آخر القائمة الجانبية */
+ html body :is(#fatCmdFab,#fatDispFab){display:none!important}
+ html body #snsSidebar .sns-zoom-btn{display:flex!important}
 }
+html body #snsSidebar .sns-zoom-btn{display:none;width:100%;justify-content:center;gap:6px;margin-bottom:8px}
 /* r84: الوضع الليلي — أماكن بيضا قديمة في الكاشير والهيدر والفلاتر */
 html body.dark,html body.dark #content,html body.dark .cart,html body.dark #modal{--card:#1f2f48!important;--card2:#1f2f48!important}
 html body.dark .topbar .acts .btn.btn-ghost,html body.dark #topActions .btn.btn-ghost{background:#1f2f48!important;color:var(--ink)!important;border-color:var(--line)!important}
@@ -44993,6 +44997,8 @@ html body.dark #posKeysHint b,html body.dark .pos [class*="keys"] b{color:#9db8f
 html body .bar-chart .bar:not([style*="var(--line)"]){background:#1F3A68!important;border-radius:5px 5px 0 0}
 html body.dark .bar-chart .bar:not([style*="var(--line)"]){background:#6F93D6!important}
 html body .bar-chart .bv{color:var(--ink)!important;font-weight:600}
+/* r85: عنصر عليه hidden كان بيظهر لو عليه كلاس .hint (زي ملاحظة الوزن في شاشة بيع توب قماش) */
+html body [hidden]{display:none!important}
 /* ── لوحة المالك ── */
 .sns-setup-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .sns-setup-bar b{font-size:13px}
@@ -45016,6 +45022,15 @@ function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
   if(!el){el=document.createElement('style');el.id='snsR83Design';el.textContent=SNS_R83_CSS;}
   if(document.head.lastElementChild!==el)document.head.appendChild(el);
+}
+function snsCalmZoomButton(){
+  const foot=document.querySelector('#snsSidebar .foot');
+  if(!foot||foot.querySelector('.sns-zoom-btn')||typeof window.fatDisplayMenu!=='function')return;
+  const button=document.createElement('button');
+  button.type='button';button.className='btn btn-ghost btn-sm sns-zoom-btn';
+  button.textContent='Aa · '+L('حجم الخط','Text size');
+  button.onclick=event=>{event.stopPropagation();window.fatDisplayMenu();};
+  foot.prepend(button);
 }
 function snsCalmNavIcons(){
   for(const link of document.querySelectorAll('#nav a[data-view]')){
@@ -45100,7 +45115,7 @@ function snsCalmShiftButton(){
   if(button)button.classList.toggle('sns-shift-closed',!shiftSessionLoad());
 }
 function snsCalmAfterView(){
-  snsCalmStyle();snsCalmNavIcons();
+  snsCalmStyle();snsCalmNavIcons();snsCalmZoomButton();
   if(current==='dashboard')snsCalmDashboard();
   if(current==='pos')snsCalmShiftButton();
 }
@@ -45108,7 +45123,7 @@ function snsCalmAfterView(){
   const dashboard=views.dashboard;
   if(typeof dashboard==='function')views.dashboard=function(){const result=dashboard.apply(this,arguments);try{snsCalmDashboard();}catch(_){}return result;};
   const nav=window.renderNav;
-  if(typeof nav==='function')window.renderNav=function(){const result=nav.apply(this,arguments);try{snsCalmNavIcons();}catch(_){}return result;};
+  if(typeof nav==='function')window.renderNav=function(){const result=nav.apply(this,arguments);try{snsCalmNavIcons();snsCalmZoomButton();}catch(_){}return result;};
   const shift=window.renderShiftBtn;
   if(typeof shift==='function')window.renderShiftBtn=function(){const result=shift.apply(this,arguments);try{snsCalmShiftButton();}catch(_){}return result;};
   try{fatOn('view:changed',()=>{try{snsCalmAfterView();}catch(_){}});}catch(_){}
