@@ -8550,6 +8550,13 @@ function snsLabelName(p){
   const roll=p?upholsteryRollLabel(p):'';
   return roll?roll+' · '+snsCartonItemName(p):snsCartonItemName(p);
 }
+/* r92: سطر الفاتورة (بيع/شراء/مرتجع/إيصال) بيقول رقم التوب واللون لو اسم السطر مافيهوش — فاتورة المصنع كانت بتقول «قطيفة» بس */
+function snsInvoiceItemName(it){
+  const name=String(it?.name||'');
+  const product=it?.pid?findProduct(it.pid):null;
+  const roll=product&&typeof upholsteryRollLabel==='function'?upholsteryRollLabel(product):'';
+  return roll&&!name.includes(roll)?name+' · '+roll:name;
+}
 function snsStockItemName(p){
   const roll=p?upholsteryRollLabel(p):'';
   return snsCartonItemName(p)+(roll?' · '+roll:'');
@@ -11550,13 +11557,16 @@ async function collectInvoice(kind,id){
   const value=r2(Math.min(+amount||0,invoice.dueAmount));
   if(!Number.isFinite(value)||value<=0)return;
   const receiptStart=db.cash.length,receiptParty=kind==='sale'?findCustomer(invoice.customerId):null,receiptBefore=receiptParty?.balance;
+  const voucherParty=kind==='purchase'?(db.suppliers||[]).find(x=>x.id===invoice.supplierId):null,voucherBefore=voucherParty?.balance;
   snsApplyInvoicePayment(kind,invoice,value,account,action+' #'+invoice.no);
   const receiptNo=receiptParty?snsStampCollectionReceipt(receiptStart,receiptParty,receiptBefore):null;
+  const voucherNo=voucherParty?snsStampPaymentVoucher(receiptStart,voucherParty,voucherBefore):null;
   logAudit(kind==='sale'?L('تحصيل','Collection'):L('سداد','Payment'),`#${invoice.no} — ${money(value)}`);
   save();
   if(reopenPreview)viewInvoice(kind,id);
   else go(kind==='sale'?'sales':'purchases');
   if(receiptNo)snsReceiptToast(receiptNo);
+  else if(voucherNo)snsVoucherToast(voucherNo);
   else toast(CURRENT_ORG&&CURRENT_UID?L('اتسجلت الدفعة على الجهاز. تابع حالة المزامنة.','Payment recorded on this device. Check sync status.'):L('تم تسجيل الدفعة','Payment recorded'));
 }
 function snsReceiptLocationCorrection(button){
@@ -11682,11 +11692,11 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px"><div>${isSale?L('العميل','Customer'):L('المورد','Supplier')}: <b>${esc(isSale?s.customerName:s.supplierName)||L('نقدي','Cash')}</b></div><div>${payBadge(s)}</div></div>${isSale&&s.orderType?`<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${L('نوع الطلب','Order type')}: <b>${orderTypeLabel(s.orderType)}</b>${s.tableNo?` · 🪑 ${L('طاولة','Table')} ${esc(s.tableNo)}`:''}${s.cashier?` · 👤 ${esc(s.cashier)}`:''}</div>`:''}
     ${isSale&&s.operatorCode?`<p class="hint">${L('البائع','Sales operator')} ${esc(s.cashier||'')} · <bdi>${esc(s.operatorCode)}</bdi></p>`:''}
     <table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th></tr></thead><tbody>
-    ${s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td>${esc(it.name)}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style="font-size:10px;color:var(--muted)">📝 ${esc(it.note)}</div>`:''}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${unit.amount} ${unit.label}</td><td class="t-num">${money(it.qty*it.price/(unit.amount||1))}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`;}).join('')}</tbody></table>
+    ${s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td>${esc(snsInvoiceItemName(it))}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style="font-size:10px;color:var(--muted)">📝 ${esc(it.note)}</div>`:''}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${unit.amount} ${unit.label}</td><td class="t-num">${money(it.qty*it.price/(unit.amount||1))}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`;}).join('')}</tbody></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px">
       <div style="text-align:center"><div id="invQR" style="padding:6px;background:#fff;border-radius:8px;display:inline-block"></div><div style="font-size:10px;color:var(--muted);margin-top:4px">${L('امسح للتحقق','Scan to verify')}</div></div>
       <div class="inv-totals" style="margin:0"><div class="row"><span>${L('الإجمالي الفرعي','Subtotal')}</span><span class="t-num">${money(s.sub)}</span></div><div class="row"><span>${L('الخصم','Discount')}</span><span class="t-num">- ${money(s.disc)}</span></div><div class="row"><span>${L('الضريبة','Tax')} (${s.vatP}%)</span><span class="t-num">${money(s.vat)}</span></div>${(s.deliveryFee||0)>0?`<div class="row"><span>🛵 ${L('رسوم التوصيل','Delivery')}</span><span class="t-num">${money(s.deliveryFee)}</span></div>`:''}<div class="row grand"><span>${L('الإجمالي','Total')}</span><span>${s.subKind==='delivery'?money(0):money(s.total)}</span></div>${s.subKind==='delivery'?`<div class="row" style="color:var(--ok);font-size:12.5px"><span>🟢 ${L('قيمة ضمن الاشتراك (مدفوعة مقدمًا)','Subscription value (prepaid)')}</span><span class="t-num">${money(s.prepaidValue||0)}</span></div>`:''}<div class="row"><span>${L('المدفوع','Paid')}</span><span class="t-num">${money(s.paidAmount||0)}</span></div>${s.stockHoldAdvance>0?`<div class="row"><span>${L('منه عربون الحجز','Includes reservation advance')}</span><span class="t-num">${money(s.stockHoldAdvance)}</span></div>`:''}${s.payMethod==='split'?`<div class="row" style="font-size:12px;color:var(--muted)"><span>💵 ${L('نقدي','Cash')}</span><span class="t-num">${money(s.splitCash||0)}</span></div><div class="row" style="font-size:12px;color:var(--muted)"><span>💳 ${L('بطاقة','Card')}</span><span class="t-num">${money(s.splitCard||0)}</span></div>`:''}${(s.received!=null&&s.payMethod==='cash'&&(s.change||0)>0)?`<div class="row"><span>${L('المستلم','Received')}</span><span class="t-num">${money(s.received)}</span></div><div class="row" style="color:var(--primary-d)"><span>${L('الباقي','Change')}</span><span class="t-num">${money(s.change)}</span></div>`:''}${(s.dueAmount||0)>0?`<div class="row" style="color:var(--danger)"><span>${L('المتبقي','Due')}</span><span class="t-num">${money(s.dueAmount)}</span></div>${s.dueDate?`<div class="row" style="color:var(--danger)"><span>${L('تاريخ الاستحقاق','Due date')}</span><span class="t-num">${s.dueDate}</span></div>`:''}`:''}</div></div>
-    ${isSale?snsCreditDocHtml(s):''}
+    ${isSale?snsCreditDocHtml(s):snsInvoiceVouchersHtml(s)}
     ${!isSale&&/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s.invoiceImage||'')?`<details class="no-print"><summary>${L('صورة فاتورة المورد','Supplier invoice attachment')}</summary>
       <img alt="${L('صورة فاتورة المورد','Supplier invoice attachment')}" style="max-width:100%" src="${esc(s.invoiceImage)}"></details>`:''}
     <div style="text-align:center;color:var(--muted);font-size:12px;margin-top:20px">${L('شكرًا لتعاملكم معنا 🌿','Thank you for your business 🌿')}</div></div>
@@ -11748,7 +11758,7 @@ function printThermal(kind,id){const isSale=kind==='sale';const srcArr=kind==='q
   const w=window.open('','_print','width=320,height=600');
   if(!w){toast(L('اسمح بالنوافذ المنبثقة','Allow pop-ups'),'err');return false;}
   const width=st.receiptWidth==='58'?58:80;
-  const rows=s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td style="width:58%;word-break:break-word">${esc(it.name)}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style=\"font-size:10px\">📝 ${esc(it.note)}</div>`:''}</td><td style="text-align:center;width:16%">${unit.amount} ${unit.label}</td><td style="text-align:left;width:26%">${fmt(it.qty*it.price)}</td></tr>`;}).join('');
+  const rows=s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td style="width:58%;word-break:break-word">${esc(snsInvoiceItemName(it))}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style=\"font-size:10px\">📝 ${esc(it.note)}</div>`:''}</td><td style="text-align:center;width:16%">${unit.amount} ${unit.label}</td><td style="text-align:left;width:26%">${fmt(it.qty*it.price)}</td></tr>`;}).join('');
   w.document.write(`<!doctype html><html dir="${LANG==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>Receipt #${s.no}</title>
   <style>@page{margin:0}body{box-sizing:border-box;overflow-wrap:anywhere;width:${width}mm;margin:0;padding:6px ${db.settings.receiptWidth==='58'?'4':'8'}px;font-family:'Courier New',monospace;font-size:${db.settings.receiptWidth==='58'?'11':'12'}px;color:#000}
   h2{text-align:center;margin:2px 0;font-size:15px}.c{text-align:center}.muted{color:#444;font-size:10px}
@@ -12550,7 +12560,7 @@ function returnForm(kind,id,selectedWarehouse){const isSale=kind==='sale';const 
     const unit=isSale?snsSaleReturnUnit(it):'';
     const label=L('كمية المرتجع','Return quantity')+' · '+it.name+(unit?' · '+unit:'');
     const unitLabel=unit?` <span class="muted">${esc(unit)}</span>`:'';
-    return `<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(it.name)}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
+    return `<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(snsInvoiceItemName(it))}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
     `<input type="number" aria-label="${esc(label)}" inputmode="decimal" step="any" min="0" max="${it._maxRet}" value="0" oninput="retLines[${i}].ret=Math.min(${it._maxRet},Math.max(0,+this.value));calcRet()">${unitLabel}`):L('لا يمكن','N/A')}</td></tr>`;}).join('')}</tbody></table>
   <div class="inv-totals" id="retTotals" aria-live="polite"></div></div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveReturn()" ${!hasReturnable?'disabled':''}>✅ ${L('تأكيد','Confirm')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);calcRet();}
@@ -13664,6 +13674,7 @@ function snsCollectionReceipt(no){
   openModal(`<div class="modal-h no-print"><h3>🧾 ${L('إيصال استلام','Payment receipt')} #${+no}</h3><button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
     <div class="modal-b" id="printArea">${html}</div>
     <div class="modal-f">${party?.phone?`<button type="button" class="btn" style="background:#25D366;color:#fff" data-no="${+no}" onclick="snsCollectionReceiptWhatsApp(+this.dataset.no)">📱 ${L('واتساب','WhatsApp')}</button>`:''}
+      <button type="button" class="btn btn-ghost" data-no="${+no}" onclick="snsMoneyDocThermal('receipt',+this.dataset.no)">🧾 ${L('حراري','Thermal')}</button>
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>
       <button type="button" class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
@@ -13677,6 +13688,90 @@ function snsCollectionReceiptWhatsApp(no){
   if(first.receiptBalanceAfter!=null)lines.push(`${L('الرصيد المتبقي عليك','Your remaining balance')}: ${money(first.receiptBalanceAfter)}`);
   lines.push(L('شكرًا لتعاملكم معنا 🌿','Thank you 🌿'));
   waSendMsg(party.phone,lines.join('\n'),{title:L('إيصال استلام','Payment receipt')});
+}
+/* r92: سند صرف نقدية للمورد — نفس فكرة إيصال الاستلام: كل سداد لمورد (من حسابه أو من فاتورة) بياخد رقم سند مسلسل */
+/* r92: إيصال الاستلام وسند الصرف على الطابعة الحرارية (58/80 مم) */
+function snsMoneyDocThermal(kind,no){
+  const moves=kind==='voucher'?snsVoucherMoves(no):snsReceiptMoves(no);if(!moves.length)return false;
+  const first=moves[0],st=db.settings,width=st.receiptWidth==='58'?58:80;
+  const party=kind==='voucher'?(db.suppliers||[]).find(x=>x.id===first.voucherParty):findCustomer(first.receiptParty);
+  const amount=r2(moves.reduce((sum,row)=>sum+(+row.amount||0),0));
+  const before=kind==='voucher'?first.voucherBalanceBefore:first.receiptBalanceBefore,after=kind==='voucher'?first.voucherBalanceAfter:first.receiptBalanceAfter;
+  const list=kind==='voucher'?db.purchases:db.sales;
+  const w=window.open('','_print','width=320,height=600');
+  if(!w){toast(L('اسمح بالنوافذ المنبثقة','Allow pop-ups'),'err');return false;}
+  const row=(a,b,bold)=>`<div class="rowf"${bold?' style="font-weight:bold"':''}><span>${a}</span><span>${b}</span></div>`;
+  w.document.write(`<!doctype html><html dir="${LANG==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${kind==='voucher'?'Voucher':'Receipt'} #${no}</title>
+  <style>@page{margin:0}body{box-sizing:border-box;overflow-wrap:anywhere;width:${width}mm;margin:0;padding:6px ${width===58?4:8}px;font-family:'Courier New',monospace;font-size:${width===58?11:12}px;color:#000}
+  h2{text-align:center;margin:2px 0;font-size:15px}.c{text-align:center}.muted{color:#444;font-size:10px}.line{border-top:1px dashed #000;margin:5px 0}
+  .rowf{display:flex;justify-content:space-between;gap:6px;font-size:11px}.tot{display:flex;justify-content:space-between;font-weight:bold;font-size:16px;padding:5px 2px;border-top:2px solid #000;border-bottom:2px solid #000;margin:4px 0}</style></head><body>
+  <h2>${esc(st.company||'')}</h2>${st.phone?`<div class="c muted">${esc(st.phone)}</div>`:''}
+  <div class="line"></div>
+  <div class="c" style="font-weight:bold">${kind==='voucher'?L('سند صرف نقدية','Payment voucher'):L('إيصال استلام نقدية','Payment receipt')} #${no}</div>
+  <div class="c muted">${esc(dsp(first.date))}</div>
+  <div class="line"></div>
+  <div>${kind==='voucher'?L('صرفنا إلى','Paid to'):L('استلمنا من','Received from')}: <b>${esc(party?.name||'')}</b></div>
+  <div class="tot"><span>${L('المبلغ','Amount')}</span><span>${fmt(amount)} ${cur()}</span></div>
+  <div class="muted">${esc(snsArabicAmountWords(amount))}</div>
+  <div class="line"></div>
+  ${moves.map(m=>{const doc=list.find(x=>x.id===m.ref);return row(doc?L('فاتورة','Invoice')+' '+esc(invNo(doc)):L('على الحساب','On account'),fmt(m.amount));}).join('')}
+  ${before!=null?row(L('الرصيد قبل','Before'),fmt(before))+row(L('الرصيد بعد','After'),fmt(after),true):''}
+  <div class="line"></div>
+  <div style="margin-top:14px">${kind==='voucher'?L('توقيع المستلم','Receiver signature'):L('توقيع المستلم','Received by')}: ____________</div>
+  </body></html>`);
+  w.document.close();
+  setTimeout(()=>{try{w.focus();w.print();}catch(_){}},250);
+  return true;
+}
+function snsStampPaymentVoucher(startIndex,supplier,balanceBefore){
+  const moves=db.cash.slice(startIndex).filter(row=>row.type==='out');
+  if(!moves.length||!supplier)return null;
+  db.seq.voucher=(+db.seq.voucher||0)+1;
+  const no=db.seq.voucher;
+  for(const row of moves)Object.assign(row,{voucherNo:no,voucherParty:supplier.id});
+  Object.assign(moves[0],{voucherBalanceBefore:r2(+balanceBefore||0),voucherBalanceAfter:r2(+supplier.balance||0)});
+  return no;
+}
+function snsVoucherMoves(no){return db.cash.filter(row=>row.voucherNo===no&&row.type==='out');}
+function snsPaymentVoucherHtml(no){
+  const moves=snsVoucherMoves(no);if(!moves.length)return '';
+  const first=moves[0],party=(db.suppliers||[]).find(x=>x.id===first.voucherParty)||{name:'',phone:''};
+  const amount=r2(moves.reduce((sum,row)=>sum+(+row.amount||0),0));
+  const accounts=[...new Set(moves.map(row=>fatAcctName(row.acct)))].join('، ');
+  const lines=moves.map(row=>{const bill=db.purchases.find(x=>x.id===row.ref);
+    return `<div class="sns-credit-row"><span>${bill?L('فاتورة شراء','Purchase')+' '+esc(invNo(bill))+' · '+esc(dsp(bill.date))+(bill.dueAmount>0.009?' · '+L('باقي عليها','still due')+' '+money(bill.dueAmount):' · '+L('اتسددت','settled')):L('دفعة على الحساب','Payment on account')}</span><b class="t-num">${money(row.amount)}</b></div>`;}).join('');
+  const stamp=first.ts?new Date(first.ts):null;
+  const time=stamp&&Number.isFinite(stamp.getTime())?String(stamp.getHours()).padStart(2,'0')+':'+String(stamp.getMinutes()).padStart(2,'0'):'';
+  return `<section class="sns-receipt sns-voucher" data-voucher="${no}">
+    <div class="sns-receipt-top"><div><h2>${esc(db.settings.company||'')}</h2>${db.settings.address?`<small>${esc(db.settings.address)}</small>`:''}${db.settings.phone?`<small><bdi>${esc(db.settings.phone)}</bdi></small>`:''}</div>
+      <div class="sns-receipt-no"><b>${L('سند صرف نقدية','Payment voucher')}</b><span>${L('رقم','No.')} ${no}</span><small><bdi>${esc(dsp(first.date))}${time?' · '+esc(time):''}</bdi></small></div></div>
+    <p class="sns-receipt-line">${L('صرفنا إلى السيد/','Paid to')} <b>${esc(party.name)}</b>${party.phone?' — <bdi>'+esc(party.phone)+'</bdi>':''}</p>
+    <p class="sns-receipt-line">${L('مبلغ وقدره','The sum of')} <b class="sns-receipt-amount">${money(amount)}</b></p>
+    <p class="sns-receipt-words">${esc(snsArabicAmountWords(amount))}</p>
+    <p class="sns-receipt-line">${L('من','From')}: <b>${esc(accounts)}</b></p>
+    <div class="sns-credit-sum"><div class="sns-receipt-for">${L('وذلك عن','For')}:</div>${lines}
+      ${first.voucherBalanceBefore!=null?`<div class="sns-credit-row"><span>${L('المستحق للمورد قبل الدفعة','Owed to supplier before')}</span><b class="t-num">${money(first.voucherBalanceBefore)}</b></div>
+      <div class="sns-credit-row sns-credit-total"><span>${L('المتبقي للمورد بعد الدفعة','Still owed after payment')}</span><b class="t-num">${money(first.voucherBalanceAfter)}</b></div>`:''}</div>
+    <div class="sns-credit-sign"><div><span>${L('استلمت المبلغ — توقيع المورد / مندوبه','Received — supplier signature')}</span><i></i><small>${L('الاسم','Name')}: ..............................</small></div><div><span>${L('صرف بمعرفة','Paid by')}</span><i></i><small>${esc(first.user||'')}</small></div></div>
+  </section>`;
+}
+function snsPaymentVoucher(no){
+  const html=snsPaymentVoucherHtml(+no);if(!html)return toast(L('السند مش موجود','Voucher not found'),'err');
+  openModal(`<div class="modal-h no-print"><h3>🧾 ${L('سند صرف','Payment voucher')} #${+no}</h3><button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+    <div class="modal-b" id="printArea">${html}</div>
+    <div class="modal-f"><button type="button" class="btn btn-ghost" data-no="${+no}" onclick="snsMoneyDocThermal('voucher',+this.dataset.no)">🧾 ${L('حراري','Thermal')}</button>
+      <button type="button" class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>
+      <button type="button" class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
+  document.getElementById('modal').classList.add('sns-invoice-preview');
+}
+function snsInvoiceVouchersHtml(s){
+  const moves=db.cash.filter(row=>row.ref===s.id&&row.type==='out'&&row.voucherNo);
+  if(!moves.length)return '';
+  return `<div class="sns-credit-receipts no-print"><small>${L('سندات الصرف','Payment vouchers')}</small>${moves.map(row=>`<button type="button" class="btn btn-ghost btn-sm" data-no="${row.voucherNo}" onclick="snsPaymentVoucher(+this.dataset.no)">🧾 #${row.voucherNo} · ${esc(dsp(row.date))} · ${money(row.amount)}</button>`).join('')}</div>`;
+}
+function snsVoucherToast(no){
+  if(!no)return;
+  try{toast(L('اتسجل السداد — سند صرف رقم','Payment recorded — voucher no.')+' '+no,'',{actionLabel:'🧾 '+L('اطبع السند','Print voucher'),onAction:()=>snsPaymentVoucher(no)});}catch(_){}
 }
 function snsReceiptToast(no){
   if(!no)return;
@@ -13735,12 +13830,13 @@ async function snsSettleParty(kind,id,{fromPos=false}={}){
     movement.cashPurpose=isSale?'customerReceipt':'supplierPayment';
   }
   const receiptNo=isSale?snsStampCollectionReceipt(receiptStart,party,receiptBefore):null;
+  const voucherNo=isSale?null:snsStampPaymentVoucher(receiptStart,party,receiptBefore);
   logAudit(action,party.name+' — '+money(value));
   save();
   if(fromPos){
     if(current==='pos')renderPosMemberCard();
   }else if(isSale)views.customers();else views.suppliers();
-  if(receiptNo)snsReceiptToast(receiptNo);else toast(L('تم تسجيل الدفعة','Payment recorded'));
+  if(receiptNo)snsReceiptToast(receiptNo);else if(voucherNo)snsVoucherToast(voucherNo);else toast(L('تم تسجيل الدفعة','Payment recorded'));
 }
 function collect(id){return snsSettleParty('sale',id);}
 views.suppliers=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-accent" onclick="partyForm('supplier')">+ ${L('مورد','Supplier')}</button> <button class="btn btn-ghost" onclick="snsImportOptions('suppliers')">📥 ${L('استيراد الموردين CSV','Import suppliers CSV')}</button> <button type="button" class="btn btn-ghost" onclick="snsPBSetup('suppliers')">${L('مطابقة الأرصدة','Reconcile balances')}</button>`;
@@ -13954,9 +14050,9 @@ function snsPartyStatementRows(kind,party){
     rowTs=String(movement.ts||'');
     if(!isCustomer&&movement.supplierFinance?.supplierId===party.id){fromPosting(movement.date,movement.note,movement.postingLines);}
     else if(movement.invoicePayment?.kind===sourceKind&&byId.has(movement.ref)){
-      fromPosting(movement.date,L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:''),movement.postingLines);
+      fromPosting(movement.date,L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:'')+(movement.voucherNo?' · '+L('سند صرف','voucher')+' #'+movement.voucherNo:''),movement.postingLines);
     }else if(movement.ref===party.id&&movement.cashPurpose===(isCustomer?'customerReceipt':'supplierPayment')){
-      fromPosting(movement.date,movement.note+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:''),movement.postingLines);
+      fromPosting(movement.date,movement.note+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:'')+(movement.voucherNo?' · '+L('سند صرف','voucher')+' #'+movement.voucherNo:''),movement.postingLines);
     }
   }
   for(const row of db.returns){
@@ -20975,7 +21071,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.18-r91';
+const SNS_RELEASE_ID='2026.12.19-r92';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -35625,7 +35721,7 @@ function snsPrepareAppUpdate(){
     var sub = sampleItems.reduce(function (a, it) { return a + it.qty * it.price; }, 0);
 
     var rows = sampleItems.map(function (it) {
-      return '<tr><td style="width:58%;word-break:break-word">' + esc(it.name) + '</td>' +
+      return '<tr><td style="width:58%;word-break:break-word">' + esc(snsInvoiceItemName(it)) + '</td>' +
         '<td style="text-align:center;width:16%">' + it.qty + '</td>' +
         '<td style="text-align:left;width:26%">' + fmt(it.qty * it.price) + '</td></tr>';
     }).join('');
@@ -45889,6 +45985,9 @@ html body .qstep .sns-qty-edit{min-width:38px;padding:2px 6px;border:1px dashed 
 .sns-receipt-for{font-size:12px;color:#5B6576;margin-top:6px}
 body.dark .sns-receipt{background:var(--panel);border-color:var(--line);color:var(--ink)}
 body.dark .sns-receipt-words{background:var(--bg)}
+body.dark .sns-receipt-top h2,body.dark .sns-receipt-no b,body.dark .sns-st-open h4{color:#9DB8E6}
+body.dark .sns-receipt-top{border-bottom-color:#9DB8E6}
+body.dark .sns-credit-head b{color:#9DB8E6}
 .sns-st-range{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:0 0 12px}
 .sns-st-range label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#5B6576}
 .sns-st-range input{min-height:34px}
