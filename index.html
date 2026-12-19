@@ -20655,7 +20655,7 @@ function csvParse(text,strict=false){
 }
 /* Arabic column aliases */
 var COL_ALIASES={
-  name:['name','الاسم','اسم','اسم الصنف','اسم العميل','اسم المورد','product'],
+  name:['name','الاسم','اسم','اسم الصنف','الصنف','اسم العميل','اسم المورد','product'],
   sku:['sku','كود','الكود'],
   barcode:['barcode','باركود','الباركود'],
   price:['price','سعر البيع','السعر','سعر','selling price'],
@@ -20792,7 +20792,8 @@ function csvPreview(type,text){
   var label=isProduct?L('أصناف','Products'):(isSupplier?L('موردين','Suppliers'):L('عملاء','Customers'));
   // map columns
   var colMap={};fields.forEach(function(f){colMap[f]=resolveCol(h,f);});
-  if(colMap.name<0)return toast(L('لازم يكون فيه عمود "اسم"','Need a "name" column'),'err');
+  if(isProduct&&snsFileIsStockAddition(parsed))return snsOpenBulkStockWithFile(parsed);
+  if(colMap.name<0)return toast(L('لازم يكون فيه عمود "اسم" أو "الصنف"','Need a "name" or "item" column'),'err');
   window._csvType=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=rows;window._csvColMap=colMap;
   if(isProduct){
     const review=snsReviewOpeningStock(rows,colMap,parsed.lineNumbers);
@@ -21179,7 +21180,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.19-r98';
+const SNS_RELEASE_ID='2026.12.19-r100';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26659,10 +26660,17 @@ document.head.appendChild(css);
   if(_orig){
     views.pos=function(){
       _orig.apply(null,arguments);
+      /* r99: كانت بتنقل المؤشر لبحث الأصناف بعد 120 مللي ثانية مهما المستخدم داس فين —
+         فلو الكاشير فتح البيع وداس على «بحث العميل» وكتب على طول، أول الحروف كانت بتروح في بحث الأصناف.
+         دلوقتي بتسيب المؤشر لو المستخدم اختار خانة تانية */
+      var before=document.activeElement;
       setTimeout(function(){
         try{
           var s=document.getElementById('posSearch');
-          if(s&&!document.querySelector('#modal .modal-h'))s.focus();
+          if(!s||document.querySelector('#modal .modal-h'))return;
+          var now=document.activeElement;
+          if(now&&now!==before&&now!==s&&now.matches?.('input,textarea,select,[contenteditable="true"]')&&now.closest('#content'))return;
+          s.focus();
         }catch(e){}
       },120);
     };
@@ -45833,14 +45841,14 @@ function snsBulkStock(){
   openModal(`<div class="modal-h"><h3>📥 ${L('إدخال رصيد مخزن','Warehouse stock entry')}</h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
   <div class="modal-b"><p class="hint">${L('للبضاعة الموجودة عندك ولسه مش متسجلة — من غير فاتورة شراء. اكتب الكمية اللي هتتضاف بس، وسيب الباقي فاضي.','For goods you already own — no purchase invoice. Enter only the quantities to add.')}</p>
     <label class="field">${L('المخزن','Warehouse')}<select id="snsBulkWarehouse" onchange="snsBulkStockBalances()">${snsWarehouseOptions(fatCurBranch())}</select></label>
+    ${products.length?`<div class="sns-bulk-file"><button type="button" class="btn btn-ghost" id="snsBulkFileBtn" onclick="document.getElementById('snsBulkFile').click()">📄 ${L('املا الكميات من ملف (Excel أو CSV)','Fill quantities from a file (Excel or CSV)')}</button>
+      <input type="file" id="snsBulkFile" accept=".csv,.txt,.xlsx" hidden onchange="snsBulkStockFromFile(this)">
+      <small>${L('أعمدة الملف: «الكود» و«الصنف» و«الكمية». الكميات بتتكتب في الجدول تحت بس، وانت تراجعها وتدوس «حفظ الرصيد».','File columns: Code, Item, Quantity. Quantities only fill the table below; review them, then press Save stock.')}</small>
+      <div id="snsBulkFileSummary" class="hint" aria-live="polite" hidden></div></div>`:''}
     ${upholsteryActive()?`<h4>${L('أتواب جديدة مش متسجلة','New fabric rolls')}</h4><div id="snsBulkNew">${snsBulkStockRow()}</div>
       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('snsBulkNew').insertAdjacentHTML('beforeend',snsBulkStockRow())">+ ${L('توب تاني','Another roll')}</button>`
     :`<button type="button" class="btn btn-ghost btn-sm" onclick="closeModal();productForm()">+ ${L('صنف جديد','New item')}</button>`}
     ${products.length?`<h4>${L('أصناف متسجلة','Existing items')}</h4>
-    <div class="sns-bulk-file"><button type="button" class="btn btn-ghost btn-sm" id="snsBulkFileBtn" onclick="document.getElementById('snsBulkFile').click()">📄 ${L('املا الكميات من ملف (Excel أو CSV)','Fill quantities from a file (Excel or CSV)')}</button>
-      <input type="file" id="snsBulkFile" accept=".csv,.txt,.xlsx" hidden onchange="snsBulkStockFromFile(this)">
-      <small>${L('أعمدة الملف: «الكود» و«الصنف» و«الكمية». الكميات بتتكتب في الجدول تحت بس، وانت تراجعها وتدوس «حفظ الرصيد».','File columns: Code, Item, Quantity. Quantities only fill the table below; review them, then press Save stock.')}</small>
-      <div id="snsBulkFileSummary" class="hint" aria-live="polite" hidden></div></div>
     <input id="snsBulkSearch" type="search" placeholder="${L('ابحث باسم الصنف أو الكود','Search items')}" aria-label="${L('ابحث','Search')}" oninput="snsBulkStockFilter(this.value)">
     <div style="overflow:auto"><table class="sns-bulk-table"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('في المخزن ده','In this warehouse')}</th><th>${L('أضف','Add')}</th></tr></thead><tbody>
     ${products.map(p=>`<tr data-bulk="${esc(p.id)}" data-search="${esc(norm([snsCartonItemName(p),p.sku,p.barcode,p.upholstery?.roll,p.upholstery?.color].join(' ')))}">
@@ -45859,11 +45867,48 @@ async function snsBulkStockFromFile(input){
     parsed=/\.xlsx$/i.test(file.name)?await snsReadProductWorkbook(await file.arrayBuffer()):csvParse(await file.text());
   }catch(_){input.value='';return toast(L('مش قادر أقرا الملف. استخدم Excel (أول ورقة) أو CSV بحد 5 ميجا.','Could not read the file. Use Excel (first sheet) or CSV, up to 5 MB.'),'err');}
   input.value='';
+  snsBulkStockApply(parsed);
+}
+/* r99: ملف «كميات لأصناف موجودة» اتفتح بالغلط من «استيراد الأصناف» (اللي للأصناف الجديدة بس، وكان بيقول «لازم عمود اسم»):
+   لو كل سطر فيه كمية بيطابق صنف موجود بالكود أو بالاسم، نفتح «إدخال رصيد مخزن» ونملاه بنفس الملف */
+function snsStockFileColumns(headers){
+  headers=headers.map(h=>String(h||'').trim().replace(/^\ufeff/,'').toLowerCase());
+  const pick=list=>{for(const name of list){const i=headers.indexOf(name.toLowerCase());if(i>=0)return i;}return -1;};
+  return {name:pick(['الصنف',...COL_ALIASES.name]),sku:pick(COL_ALIASES.sku),barcode:pick(COL_ALIASES.barcode),
+    qty:pick(['الكمية اللي هتتضاف','هيتضاف','أضف','اضف','الكمية',...COL_ALIASES.qty])};
+}
+function snsFileIsStockAddition(parsed){
+  if(!snsOwnsStock()||!fatBranchList().length)return false;
+  const col=snsStockFileColumns(parsed.headers||[]);
+  if(col.qty<0||col.name<0&&col.sku<0)return false;
+  const codes=new Set(),names=new Set();
+  for(const p of db.products){for(const v of [p.sku,p.barcode])if(String(v||'').trim())codes.add(String(v).trim().toLowerCase());names.add(norm(p.name));}
+  let rows=0;
+  for(const cells of parsed.rows||[]){
+    const read=i=>i>=0?String(cells[i]??'').trim():'';
+    if(!read(col.qty))continue;
+    rows++;
+    const code=(read(col.sku)||read(col.barcode)).toLowerCase();
+    if(!(code&&codes.has(code))&&!names.has(norm(read(col.name))))return false;
+  }
+  return rows>0;
+}
+function snsOpenBulkStockWithFile(parsed){
+  closeModal();
+  if(typeof current!=='undefined'&&current!=='products')go('products');
+  snsBulkStock();
+  if(!document.querySelector('#modalBg.open #snsBulkSave'))return;
+  snsBulkStockApply(parsed);
+  const summary=document.getElementById('snsBulkFileSummary');
+  if(summary){const p=document.createElement('p');p.className='sns-bulk-warn';
+    p.textContent=L('الملف ده كميات لأصناف موجودة، فاتفتح هنا بدل «استيراد الأصناف». اختار المخزن الصح من فوق قبل «حفظ الرصيد».','This file holds quantities for existing items, so it opened here instead of Import items. Choose the right warehouse above before Save stock.');
+    summary.prepend(p);}
+  toast(L('اتفتح «إدخال رصيد مخزن» بالملف — اختار المخزن وراجع وبعدين احفظ','Opened Warehouse stock entry with the file — choose the warehouse, review, then save'));
+}
+function snsBulkStockApply(parsed){
   if(!document.querySelector('#modalBg.open #snsBulkSave'))return;
   const headers=parsed.headers.map(h=>String(h||'').trim().replace(/^\ufeff/,''));
-  const pick=list=>{for(const name of list){const i=headers.indexOf(name.toLowerCase());if(i>=0)return i;}return -1;};
-  const col={name:pick(['الصنف',...COL_ALIASES.name]),sku:pick(COL_ALIASES.sku),barcode:pick(COL_ALIASES.barcode),
-    qty:pick(['الكمية اللي هتتضاف','هيتضاف','أضف','اضف','الكمية',...COL_ALIASES.qty])};
+  const col=snsStockFileColumns(headers);
   if(col.qty<0||col.name<0&&col.sku<0)return toast(L('الملف لازم يكون فيه عمود «الكمية» وعمود «الصنف» أو «الكود».','The file needs a Quantity column and an Item or Code column.'),'err');
   const rows=[...document.querySelectorAll('#modal [data-bulk]')];
   const byCode=new Map(),byName=new Map();
@@ -46205,7 +46250,10 @@ body.dark .inv-items>tbody>tr{border-bottom-color:var(--line)}
 body:has(#modalBg.open) .toast{top:72px;bottom:auto;left:50%;right:auto;max-width:calc(100vw - 32px);transform:translate(-50%,-12px)}
 body:has(#modalBg.open) .toast.show{transform:translate(-50%,0)}
 }
-.sns-bulk-file{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.sns-bulk-file{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px dashed #1F3A68;border-radius:12px;background:#F5F6F8}
+#snsBulkFileBtn{border-color:#1F3A68;color:#1F3A68;font-weight:700}
+body.dark .sns-bulk-file{background:var(--panel);border-color:#9DB8E6}
+body.dark #snsBulkFileBtn{color:#9DB8E6;border-color:#9DB8E6}
 .sns-bulk-file small{color:#5B6576;font-size:12px}
 #snsBulkFileSummary p{margin:2px 0}
 .sns-bulk-ok{color:#146C3E;font-weight:600}

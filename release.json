@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.19-r98",
+  "release": "2026.12.19-r100",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r98 fill warehouse stock entry from an Excel or CSV file, not a new Git commit",
-  "parentRelease": "r97",
+  "source": "User-supplied archive; local r100 file button at the top of warehouse stock entry, not a new Git commit",
+  "parentRelease": "r99",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
