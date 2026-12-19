@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.19-r101",
+  "release": "2026.12.19-r103",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r101 repeated item names warning and list, not a new Git commit",
-  "parentRelease": "r100",
+  "source": "User-supplied archive; local r103 owner decisions (foam discount in pounds, half sheets, per-device invoice numbers) and stale cashier sync fix, not a new Git commit",
+  "parentRelease": "r102",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
