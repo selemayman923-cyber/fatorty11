@@ -21180,7 +21180,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.19-r100';
+const SNS_RELEASE_ID='2026.12.19-r101';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -45856,6 +45856,46 @@ function snsBulkStock(){
   </div><div class="modal-f"><button type="button" class="btn btn-primary" id="snsBulkSave" onclick="snsSaveBulkStock()">${L('حفظ الرصيد','Save stock')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);
   snsBulkStockBalances();
 }
+/* r101: أصناف متكررة بنفس الاسم (زي «فوم ريبوند 18 سم | 120×200 | ك70» مرة بكود ومرة من غيره) بتلخبط البيع والجرد وملء الرصيد من ملف.
+   تنبيه في صفحة الأصناف + قايمة بالمجموعات وزرار «تعديل» لكل صنف. مفيش دمج أوتوماتيك عشان الفواتير القديمة مربوطة بكل صنف */
+function snsDuplicateItemGroups(){
+  const groups=new Map();
+  for(const product of db.products||[]){
+    if(product.archived||product.deleted)continue;
+    const key=norm(String(product.name||'').replace(/\s+/g,' ').trim());if(!key)continue;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(product);
+  }
+  return [...groups.values()].filter(list=>list.length>1).sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name),'ar'));
+}
+function snsDuplicateItemsBanner(){
+  document.getElementById('snsDupItemsBanner')?.remove();
+  if(typeof current!=='undefined'&&current!=='products')return;
+  if(!fatCan('editProduct'))return;
+  const groups=snsDuplicateItemGroups();if(!groups.length)return;
+  const host=document.getElementById('content');if(!host)return;
+  const box=document.createElement('div');box.id='snsDupItemsBanner';box.className='sns-dup-banner';
+  box.innerHTML=`<span>⚠️ ${L('فيه','There are')} <b>${groups.length}</b> ${L('اسم متكرر لأكتر من صنف — ده بيلخبط البحث والجرد وملء الرصيد من ملف.','names used by more than one item — this confuses search, stock counts and file filling.')}</span>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="snsDuplicateItems()">${L('اعرضهم','Show them')}</button>`;
+  host.prepend(box);
+}
+function snsDuplicateItems(){
+  const groups=snsDuplicateItemGroups();
+  const branches=fatBranchList();
+  const body=groups.length?groups.map(list=>`<section class="sns-dup-group"><h4>${esc(list[0].name)} <small>(${list.length})</small></h4>
+    <table><thead><tr><th>${L('الكود','Code')}</th><th>${L('الوحدة','Unit')}</th>${branches.map(b=>`<th>${esc(b.name)}</th>`).join('')}<th>${L('فواتير','Invoices')}</th><th></th></tr></thead><tbody>
+    ${list.map(p=>{const used=(db.sales||[]).filter(s=>s.items?.some(it=>it.pid===p.id)).length+(db.purchases||[]).filter(s=>s.items?.some(it=>it.pid===p.id)).length;
+      return `<tr data-dup="${esc(p.id)}"><td><bdi>${esc(p.sku||'—')}</bdi></td><td>${esc(prodUnit(p))}</td>${branches.map(b=>`<td class="t-num">${fmtQty(fatBQOf({...p},b.id))}</td>`).join('')}<td class="t-num">${used}</td>
+      <td><button type="button" class="btn btn-ghost btn-sm" data-id="${esc(p.id)}" onclick="closeModal();productForm(this.dataset.id)">${L('تعديل','Edit')}</button></td></tr>`;}).join('')}</tbody></table></section>`).join('')
+    :`<p class="hint">${L('مفيش أسماء متكررة 👍','No repeated names 👍')}</p>`;
+  openModal(`<div class="modal-h"><h3>⚠️ ${L('أصناف بنفس الاسم','Items with the same name')}</h3><button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+    <div class="modal-b"><p class="hint">${L('لكل اسم متكرر: لو هما نفس البضاعة، انقل رصيد واحد للتاني بالجرد وبعدين أرشف الفاضي. ولو مختلفين، غيّر الاسم (زوّد المقاس أو الماركة) وحط كود لكل واحد.','For each repeated name: if they are the same goods, move one balance into the other with a stock count and archive the empty one. If they differ, rename them (add size or brand) and give each a code.')}</p>${body}</div>
+    <div class="modal-f"><button type="button" class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
+(function(){
+  const original=views.products;if(typeof original!=='function')return;
+  views.products=function(){const result=original.apply(this,arguments);try{snsDuplicateItemsBanner();}catch(_){}return result;};
+})();
 /* r98: «📄 املا الكميات من ملف» في إدخال رصيد المخزن — لصاحب المحل اللي كاتب الجرد في ورقة/Excel.
    الملف بيملا خانات «أضف» بس (بالكود الأول، وبعدين بالاسم بالظبط)، ومفيش أي حفظ لحد ما المالك يراجع ويدوس «حفظ الرصيد».
    الأسطر اللي مالهاش صنف واضح بتتعرض باسمها عشان تتراجع. */
@@ -45943,7 +45983,7 @@ function snsBulkStockApply(parsed){
   const line=(text,cls)=>{const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;summary.append(p);};
   line(L('اتملت كمية','Filled quantities for')+' '+totals.size+' '+L('صنف من الملف — راجعهم في الجدول (متعلّمين بالأزرق) وبعدين دوس «حفظ الرصيد».','items from the file — review them in the table (highlighted), then press Save stock.'),'sns-bulk-ok');
   if(missing.length)line(L('مالقيتش صنف بالاسم ده','No item found for')+' ('+missing.length+'): '+missing.slice(0,30).join('، ')+(missing.length>30?' …':''),'sns-bulk-warn');
-  if(ambiguous.length)line(L('الاسم ده لأكتر من صنف، اكتب الكود في الملف','Name matches several items; add the code')+' ('+ambiguous.length+'): '+ambiguous.slice(0,30).join('، '),'sns-bulk-warn');
+  if(ambiguous.length)line(L('الاسم ده لأكتر من صنف، اكتب الكود في الملف','Name matches several items; add the code')+' ('+ambiguous.length+'): '+ambiguous.slice(0,30).join('، ')+' — '+L('شوف «أصناف بنفس الاسم» في صفحة الأصناف','see «Items with the same name» on the items page'),'sns-bulk-warn');
   if(bad.length)line(L('كمية مش مفهومة في السطور','Unreadable quantity on lines')+': '+bad.slice(0,30).join('، '),'sns-bulk-warn');
   rows.find(row=>totals.has(row))?.scrollIntoView({block:'center'});
 }
@@ -46261,6 +46301,12 @@ body.dark #snsBulkFileBtn{color:#9DB8E6;border-color:#9DB8E6}
 tr.sns-bulk-filled td{background:#EAF0FA}
 tr.sns-bulk-filled input{border-color:#1F3A68;font-weight:700}
 body.dark tr.sns-bulk-filled td{background:rgba(157,184,230,.14)}
+.sns-dup-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid #F3D9B8;background:#FDF3E7;color:#A4500B;border-radius:12px;font-size:13px}
+.sns-dup-group{margin:0 0 14px}
+.sns-dup-group h4{margin:0 0 6px;font-size:14px;color:#16202E}
+.sns-dup-group h4 small{color:#5B6576;font-weight:400}
+body.dark .sns-dup-banner{background:rgba(164,80,11,.15);border-color:rgba(164,80,11,.45);color:#F5C795}
+body.dark .sns-dup-group h4{color:var(--ink)}
 div.sns-inv-cartons{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:4px;font-size:11.5px;color:#5B6576}
 div.sns-inv-cartons label{display:flex;align-items:center;gap:6px}
 div.sns-inv-cartons input{width:72px;min-height:30px}
