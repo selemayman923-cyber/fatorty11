@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.19-r92",
+  "release": "2026.12.19-r98",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r92 supplier payment vouchers, thermal money receipts and roll names on invoices, not a new Git commit",
-  "parentRelease": "r91",
+  "source": "User-supplied archive; local r98 fill warehouse stock entry from an Excel or CSV file, not a new Git commit",
+  "parentRelease": "r97",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
