@@ -3042,6 +3042,38 @@ async function loadSubscription({ensure=true}={}){
   }catch(e){console.warn('read limits',e);}
   return sameWorkspace();
 }
+// r109: أي تعديل من الأدمن (زيادة أو خصم أيام، إيقاف، تفعيل) بيوصل للمحل وهو فاتح التطبيق:
+// بنقرا الاشتراك تاني كل 5 دقايق، ولما التطبيق يرجع قدام المستخدم، ولما النت يرجع. القفل بيتشال أو بيظهر على طول.
+let snsSubscriptionWatchTimer=null,snsSubscriptionRefreshing=null;
+function snsSubscriptionSignature(sub){return sub?[sub.plan||'',sub.status||'',sub.expires_at?Date.parse(sub.expires_at):''].join('|'):'';}
+async function snsRefreshSubscription(reason){
+  if(!sb||!CURRENT_ORG||!CURRENT_UID||!navigator.onLine)return false;
+  if(snsSubscriptionRefreshing)return snsSubscriptionRefreshing;
+  const org=CURRENT_ORG,user=CURRENT_UID,before=SUB?{...SUB}:null,wasLocked=snsSubscriptionLocked();
+  snsSubscriptionRefreshing=(async()=>{
+    try{
+      if(!await loadSubscription({ensure:false}))return false;
+      if(CURRENT_ORG!==org||CURRENT_UID!==user)return false;
+      if(snsSubscriptionSignature(before)===snsSubscriptionSignature(SUB))return false;
+      try{renderPlanPanel();}catch(_){}
+      renderSubBanner();enforceSubLock();
+      const locked=snsSubscriptionLocked(),until=SUB?.expires_at?new Date(SUB.expires_at).toLocaleDateString(LANG==='en'?'en':'ar-EG'):'';
+      const longer=before?.expires_at&&SUB?.expires_at&&Date.parse(SUB.expires_at)>Date.parse(before.expires_at);
+      if(wasLocked&&!locked){toast(L('الاشتراك اتفعّل لحد ','Subscription active until ')+until);setTimeout(save,0);}
+      else if(!wasLocked&&locked)toast(L('الاشتراك بقى غير نشط. العمليات الجديدة والمزامنة اتوقفت.','The subscription is no longer active. New operations and sync are paused.'),'err');
+      else if(!locked&&until)toast((longer?L('مدة الاشتراك اتمدّت لحد ','Subscription extended until '):L('مدة الاشتراك اتعدّلت لحد ','Subscription changed to end on '))+until);
+      return true;
+    }catch(error){console.warn('snsRefreshSubscription',reason,error);return false;}
+    finally{snsSubscriptionRefreshing=null;}
+  })();
+  return snsSubscriptionRefreshing;
+}
+function snsStartSubscriptionWatch(){
+  if(snsSubscriptionWatchTimer)return;
+  snsSubscriptionWatchTimer=setInterval(()=>{if(!document.hidden)snsRefreshSubscription('timer');},5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)snsRefreshSubscription('visible');});
+  window.addEventListener('online',()=>snsRefreshSubscription('online'));
+}
 async function snsCheckSubscriptionRecovery(button){
   const org=CURRENT_ORG,user=CURRENT_UID;
   button.disabled=true;
@@ -3146,6 +3178,7 @@ async function load(){
     if(!navigator.onLine&&await snsBootOffline(uid))return;
     await resolveOrg(uid);                         // figure out my shop + role
     await loadSubscription();                      // trial on first run + read status
+    snsStartSubscriptionWatch();                   // r109: تعديل المدة من الأدمن يوصل من غير إعادة فتح
     const org=CURRENT_ORG;
     snsRememberWorkspace(uid);
     try{
@@ -4105,10 +4138,13 @@ views.admin=async()=>{
     <div class="panel-h"><h3>${L('اشتراكات المنشآت','Shop subscriptions')}</h3>
     <button type="button" class="btn btn-ghost btn-sm" onclick="views.admin()">${L('تحديث','Refresh')}</button></div>
     <div class="panel-b pad" id="snsAdminBookings"></div><div class="panel-b pad" id="adminBody" aria-live="polite">${L('جارٍ التحميل…','Loading…')}</div></section>
-    ${admin?`<section class="panel" style="max-width:1120px;margin-top:16px"><div class="panel-h">
+    ${admin?`<section class="panel sns-admin-log" style="max-width:1120px;margin-top:16px"><div class="panel-h">
+    <h3>${L('سجل تعديلات مدة الاشتراك','Subscription duration log')}</h3></div>
+    <div class="panel-b pad" id="snsAdminLog" aria-live="polite">${L('جارٍ التحميل…','Loading…')}</div></section>
+    <section class="panel" style="max-width:1120px;margin-top:16px"><div class="panel-h">
     <h3>${L('المسوّقين','Affiliates')}</h3><button type="button" class="btn btn-primary btn-sm" onclick="affiliateForm()">${L('مسوّق جديد','New affiliate')}</button></div>
     <div class="panel-b pad" id="affBody" aria-live="polite">${L('جارٍ التحميل…','Loading…')}</div></section>`:''}`;
-  if(admin)renderAffiliates();
+  if(admin){renderAffiliates();snsLoadSubscriptionLog(document.getElementById('snsAdminLog'));}
   snsLoadAdminBookings(document.getElementById('snsAdminBookings'));
   const body=document.getElementById('adminBody');
   try{
@@ -4128,11 +4164,13 @@ views.admin=async()=>{
           ({suspended:L('موقوف','Suspended'),cancelled:L('ملغي','Cancelled'),canceled:L('ملغي','Cancelled')})[shop.status]||
           (!currentPlan?L('غير نشط','Inactive'):shop.status==='trialing'?L('تجربة','Trial'):L('مفعّل','Active'));
         const email=emails?.get(shop.org_id);
-        return `<tr data-org="${esc(shop.org_id)}"><td><b>${esc(shop.name||'—')}</b><div class="hint">
+        const state=!hasPlan?'none':['suspended','cancelled','canceled'].includes(shop.status)?'stopped':!currentPlan?'expired':days!==null&&days<=7?'soon':'active';
+        return `<tr data-org="${esc(shop.org_id)}" data-expires="${esc(shop.expires_at||'')}" data-state="${state}" data-search="${esc(String((shop.name||'')+' '+(email||'')).toLowerCase())}"><td class="sns-a-name"><b>${esc(shop.name||'—')}</b><div class="hint">
           ${esc(hasPlan?PLAN_LABEL[shop.plan]||shop.plan:'')}${days!==null?' · '+new Date(expiry).toLocaleDateString():''}</div></td>
-          ${admin?`<td><bdi>${esc(email||(contactStatus?'—':L('غير مسجّل','Not recorded')))}</bdi></td>`:''}
-          <td><span class="badge ${currentPlan?'ok':'muted'}">${status}${currentPlan&&days!==null?' · '+days+L('ي','d'):''}</span></td>
-          <td><div class="row-acts">
+          ${admin?`<td class="sns-a-mail"><bdi>${esc(email||(contactStatus?'—':L('غير مسجّل','Not recorded')))}</bdi></td>`:''}
+          <td class="sns-admin-exp">${days!==null?`<bdi>${esc(snsAdminDate(shop.expires_at))}</bdi><div class="sns-admin-left ${state==='stopped'?'is-stopped':days<=0?'is-out':days<=7?'is-soon':''}">${days<=0?L('منتهي من ','Expired ')+Math.abs(days)+L(' يوم',' d ago'):L('باقي ','Left ')+days+L(' يوم',' d')}</div>`:'—'}</td>
+          <td class="sns-a-status"><span class="badge ${currentPlan?'ok':'muted'}">${status}${currentPlan&&days!==null?' · '+days+L('ي','d'):''}</span></td>
+          <td class="sns-a-actions"><div class="row-acts">
           <button type="button" class="btn btn-primary btn-sm" onclick="adminTransferForm(this.closest('tr').dataset.org)">${L('مراجعة تحويل','Review transfer')}</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="snsAdminBookingOffer(this)">${L('رابط عرض','Offer link')}</button>
           ${admin&&hasPlan&&days!==null?`<button type="button" class="btn btn-ghost btn-sm" onclick="adminSubscriptionDaysForm(this)">${L('تعديل المدة','Adjust duration')}</button>`:''}
@@ -4142,9 +4180,16 @@ views.admin=async()=>{
       }).join('');
       body.innerHTML=`${admin?fatHealthWidget(fatHealthCompute(shops.map(shop=>({id:shop.org_id})),shops.filter(shop=>shop.plan))):''}
         ${contactStatus?`<p class="hint" id="snsAdminContactStatus">${esc(contactStatus)}</p>`:''}
-        <div class="sns-table-scroll"><table><thead><tr><th>${L('المنشأة','Shop')}</th>
+        <div class="sns-admin-tools"><input type="search" id="snsAdminSearch" aria-label="${L('بحث بالاسم أو البريد','Search by name or email')}" placeholder="${L('ابحث باسم المنشأة أو البريد','Search shop name or email')}" oninput="snsAdminFilter()">
+          <select id="snsAdminState" aria-label="${L('فلترة بالحالة','Filter by status')}" onchange="snsAdminFilter()">
+            <option value="">${L('كل المنشآت','All shops')}</option><option value="active">${L('نشط','Active')}</option>
+            <option value="soon">${L('بينتهي خلال 7 أيام','Ends within 7 days')}</option><option value="expired">${L('منتهي','Expired')}</option>
+            <option value="stopped">${L('موقوف أو ملغي','Suspended or cancelled')}</option><option value="none">${L('بلا اشتراك','No subscription')}</option></select>
+          <span class="hint" id="snsAdminCount"></span></div>
+        <div class="sns-table-scroll"><table class="sns-admin-shops"><thead><tr><th>${L('المنشأة','Shop')}</th>
         ${admin?`<th>${L('بريد صاحب المنشأة','Shop owner email')}</th>`:''}
-        <th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        <th>${L('ينتهي في','Ends on')}</th><th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      snsAdminFilter();
     };
     if(!admin){renderShops(null,'');return;}
     renderShops(null,L('جارٍ تحميل بريد أصحاب المنشآت…','Loading owner emails…'));
@@ -4160,6 +4205,7 @@ views.admin=async()=>{
     const emails=new Map((details?.data||[]).map(row=>[row.org_id,row.owner_email]));
     body.querySelectorAll('tbody tr[data-org]').forEach(row=>{
       row.cells[1].querySelector('bdi').textContent=emails.get(row.dataset.org)||L('غير مسجّل','Not recorded');
+      if(emails.get(row.dataset.org))row.dataset.search+=' '+String(emails.get(row.dataset.org)).toLowerCase();
     });
     body.querySelector('#snsAdminContactStatus')?.remove();
   }catch(error){
@@ -4457,6 +4503,48 @@ async function adminReviewTransfer(form,decision){
     buttons.forEach(button=>button.disabled=false);
   }
 }
+// r109: لوحة الأدمن — تاريخ الانتهاء والمتبقي، بحث وفلترة، وسجل تعديلات المدة من الخادم
+function snsAdminDate(value,withTime){
+  if(!value)return '—';
+  return new Intl.DateTimeFormat(LANG==='en'?'en':'ar-EG',withTime?{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'}:{dateStyle:'medium',timeZone:'Africa/Cairo'}).format(new Date(value));
+}
+function snsAdminFilter(){
+  const body=document.getElementById('adminBody');if(!body)return;
+  const q=String(document.getElementById('snsAdminSearch')?.value||'').trim().toLowerCase(),state=document.getElementById('snsAdminState')?.value||'';
+  let shown=0;const rows=body.querySelectorAll('tbody tr[data-org]');
+  rows.forEach(row=>{const ok=(!q||row.dataset.search.includes(q))&&(!state||row.dataset.state===state);row.hidden=!ok;if(ok)shown++;});
+  const count=document.getElementById('snsAdminCount');if(count)count.textContent=shown===rows.length?L('عدد المنشآت ','Shops ')+rows.length:shown+L(' من ',' of ')+rows.length;
+}
+function snsAdminAdjustText(row){
+  const days=+row.days||0;
+  return row.mode==='add'?'+'+days+L(' يوم',' d'):row.mode==='subtract'?'−'+days+L(' يوم',' d'):L('مدة جديدة ','New duration ')+days+L(' يوم',' d');
+}
+function snsAdminLogRows(rows,withShop){
+  if(!rows.length)return `<p class="hint">${L('لسه مفيش تعديلات على المدة.','No duration changes yet.')}</p>`;
+  return `<div class="sns-table-scroll"><table class="sns-admin-log-table"><thead><tr><th>${L('الوقت','Time')}</th>${withShop?`<th>${L('المنشأة','Shop')}</th>`:''}
+    <th>${L('التعديل','Change')}</th><th>${L('من','From')}</th><th>${L('إلى','To')}</th><th>${L('السبب','Reason')}</th></tr></thead><tbody>${rows.map(row=>`<tr>
+    <td><bdi>${esc(snsAdminDate(row.created_at,true))}</bdi></td>${withShop?`<td>${esc(row.shop||'—')}</td>`:''}
+    <td><b class="${row.mode==='subtract'?'sns-adj-minus':'sns-adj-plus'}">${esc(snsAdminAdjustText(row))}</b></td>
+    <td><bdi>${esc(snsAdminDate(row.previous_expiry))}</bdi></td><td><bdi>${esc(snsAdminDate(row.new_expiry))}</bdi></td>
+    <td>${esc(row.reason||'')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function snsAdminLogError(error){
+  return ['PGRST202','42883'].includes(error?.code)?L('السجل يحتاج تثبيت تحديث قاعدة البيانات r109.','The log needs the r109 database update.'):
+    error?.code==='42501'?L('السجل متاح لمراجع الاشتراكات المخوّل على الخادم.','The log requires a billing reviewer on the server.'):
+    L('تعذّر تحميل السجل. اضغط تحديث.','Could not load the log. Refresh.');
+}
+async function snsLoadSubscriptionLog(target,org){
+  if(!target||!sb)return;
+  const user=CURRENT_UID;
+  try{
+    const {data,error}=await sb.rpc('sns_admin_subscription_log',{p_org:org||null,p_limit:org?10:30});
+    if(error)throw error;
+    if(user!==CURRENT_UID||!target.isConnected)return;
+    target.innerHTML=snsAdminLogRows(data||[],!org);
+  }catch(error){
+    if(user===CURRENT_UID&&target.isConnected)target.innerHTML=`<p class="hint">${esc(snsAdminLogError(error))}</p>`;
+  }
+}
 function adminSubscriptionDaysForm(button){
   const row=button.closest('tr[data-org]');
   if(!IS_ADMIN||!row||current!=='admin')return;
@@ -4465,17 +4553,23 @@ function adminSubscriptionDaysForm(button){
     <button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
     <div class="modal-b">
       <p><b>${esc(row.querySelector('b')?.textContent||'')}</b></p>
+      ${(()=>{const exp=Date.parse(row.dataset.expires||'');if(!Number.isFinite(exp))return '';const left=Math.ceil((exp-Date.now())/86400000);
+        return `<div class="sns-days-now">${L('بينتهي حاليًا','Currently ends')} <b><bdi>${esc(snsAdminDate(row.dataset.expires,true))}</bdi></b> · <span class="sns-admin-left ${left<=0?'is-out':left<=7?'is-soon':''}">${left<=0?L('منتهي من ','Expired ')+Math.abs(left)+L(' يوم',' d ago'):L('باقي ','Left ')+left+L(' يوم',' d')}</span></div>`;})()}
+      <div class="sns-days-quick" role="group" aria-label="${L('تعديل سريع','Quick change')}">
+        ${[['add',7],['add',30],['add',90],['subtract',7]].map(([mode,n])=>`<button type="button" class="btn btn-ghost btn-sm" data-quick-mode="${mode}" data-quick-days="${n}">${mode==='add'?'+':'−'}${n} ${L('يوم','d')}</button>`).join('')}
+      </div>
       <div class="grid2">
         <label class="field">${L('نوع التعديل','Adjustment')}<select name="mode">
           <option value="add">${L('زيادة أيام على تاريخ الانتهاء','Add days to expiry')}</option>
           <option value="subtract">${L('خصم أيام من تاريخ الانتهاء','Subtract days from expiry')}</option>
           <option value="set">${L('تحديد مدة جديدة من النهارده','Set a new duration from today')}</option>
         </select></label>
-        <label class="field">${L('عدد الأيام','Days')}<input name="days" type="number" min="1" max="2147483647" step="1" inputmode="numeric" required></label>
+        <label class="field">${L('عدد الأيام','Days')}<input name="days" type="number" min="1" max="3650" step="1" inputmode="numeric" required></label>
       </div>
       <label class="field">${L('سبب التعديل','Reason')}<textarea name="reason" rows="2" maxlength="500" required></textarea></label>
       <p class="hint">${L('لو الاشتراك موقوف أو ملغي، هيفضل بنفس الحالة بعد تغيير مدته.','A suspended or cancelled subscription keeps its status after a date change.')}</p>
       <p id="snsSubscriptionDaysResult" role="status"></p>
+      <details class="sns-days-history"><summary>${L('آخر تعديلات المدة للمنشأة دي','Recent duration changes for this shop')}</summary><div data-days-log>${L('جارٍ التحميل…','Loading…')}</div></details>
     </div><div class="modal-f">
       <button type="button" class="btn btn-ghost" data-preview>${L('معاينة الانتهاء','Preview expiry')}</button>
       <button type="submit" class="btn btn-primary" data-apply disabled>${L('حفظ مدة الاشتراك','Save duration')}</button>
@@ -4493,8 +4587,9 @@ function adminSubscriptionDaysForm(button){
     if(!isCurrent()||snsAdminPending.has(key)||(save&&!preview))return;
     const values=new FormData(form);
     const days=Number(values.get('days')),reason=String(values.get('reason')).trim();
-    if(!form.reportValidity())return;
-    if(!reason){output.textContent=L('اكتب سبب التعديل.','Enter an adjustment reason.');return;}
+    // r109: المعاينة محتاجة عدد الأيام بس؛ السبب مطلوب وقت الحفظ
+    if(!(save?form.reportValidity():form.elements.days.reportValidity()))return;
+    if(save&&!reason){output.textContent=L('اكتب سبب التعديل.','Enter an adjustment reason.');return;}
     const request={p_org:form.dataset.org,p_mode:values.get('mode'),p_days:days};
     if(save)Object.assign(request,{p_reason:reason,p_expected_expiry:preview.previous_expiry,
       p_expected_status:preview.status,p_preview_at:preview.preview_at});
@@ -4512,9 +4607,10 @@ function adminSubscriptionDaysForm(button){
         views.admin();
       }else if(revision===changes){
         preview=data;
+        const leftAfter=Math.ceil((Date.parse(data.expires_at)-Date.now())/86400000);
         output.textContent=L('الحالي ','Current ')+dateLabel(data.previous_expiry)+' · '+
           L('بعد التعديل ','After adjustment ')+dateLabel(data.expires_at)+
-          (data.expired?' · '+L('المدة هتكون منتهية','The duration will be expired'):'');
+          (data.expired?' · '+L('المدة هتكون منتهية والمحل هيتقفل','The duration will be expired and the shop will be locked'):' · '+L('باقي ','Left ')+leftAfter+L(' يوم',' d'));
       }
     }catch(error){
       if(!isCurrent())return;
@@ -4528,10 +4624,17 @@ function adminSubscriptionDaysForm(button){
       applyButton.disabled=!preview;
     }
   };
-  form.addEventListener('input',()=>{
+  form.addEventListener('input',event=>{
+    if(event.target?.name==='reason')return;   // r109: السبب مابيغيّرش الحساب، فمايلغيش المعاينة
     changes++;preview=null;applyButton.disabled=true;output.textContent='';
   });
   previewButton.addEventListener('click',()=>update(false));
+  form.querySelectorAll('[data-quick-mode]').forEach(chip=>chip.addEventListener('click',()=>{
+    form.elements.mode.value=chip.dataset.quickMode;form.elements.days.value=chip.dataset.quickDays;
+    form.dispatchEvent(new Event('input',{bubbles:true}));update(false);
+  }));
+  const history=form.querySelector('.sns-days-history');
+  history?.addEventListener('toggle',()=>{if(history.open&&!history.dataset.loaded){history.dataset.loaded='1';snsLoadSubscriptionLog(history.querySelector('[data-days-log]'),form.dataset.org);}});
   form.addEventListener('submit',event=>{event.preventDefault();update(true);});
 }
 async function adminBillingStop(button,status){
@@ -5971,6 +6074,14 @@ function snsCartonText(qty,unit,unitName){
 function snsReturnLineName(line,invoice){
   const name=String(line?.name||'');
   const item=(invoice?.items||[])[+line?.lineId]||null;
+  // r106: مرتجع جزء من سطر مقاس (3 م ورجع منهم 1 م) كان بيتسجل باسم السطر الأصلي «— 3 م»
+  const ret=+line?.ret||0;
+  if(item?.measure&&!item.boxStock&&ret>0&&Math.abs(ret-(+item.qty||0))>1e-9){
+    const cut=name.indexOf(' — '),base=cut>0?name.slice(0,cut):name,product=findProduct(item.pid),kind=upholsteryKind(product);
+    const measureUnit=['kg','kg_size'].includes(item.measure.mode)?L('كجم','kg'):(kind==='fabric'||kind==='foam')?upholsteryUnit(kind):(product?.unit||L('قطعة','pcs'));
+    const n=v=>Number((+v).toFixed(3));
+    return base+' — '+L('مرتجع','returned')+' '+n(ret)+' '+measureUnit+' '+L('من','of')+' '+n(item.qty);
+  }
   const unit=+item?.cartonUnitQty;
   if(!item||!(unit>0)||item.byWeight||item.boxStock||!(item.cartons>0)||Math.abs((+line.ret||0)-(+item.qty||0))<1e-9)return name;
   const marker=' · '+item.cartons+' '+L('كرتونة','carton(s)');
@@ -6099,7 +6210,7 @@ if(upholsteryKind(p))return upholsteryPicker(p,editLid);pickProd=p;pickEditLid=e
       </div>
       <small>${L('خانة فارغة تستخدم سعر الصنف مع إضافة اللون. السعر المخصص يشمل اللون بالفعل، والخصم يتحسب بعده.','Leave blank to use the regular price plus the variant surcharge. The custom price includes the variant and is before discount.')}</small>
     </div>`:''}
-    <p id="snsPickerPriceHint" class="hint" aria-live="polite"></p><div id="pickInfo" style="text-align:center;padding:12px;border-radius:12px;background:var(--primary-soft)"></div><div id="snsPickerStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div>
+    ${snsLastPartyPriceHtml(p)}<p id="snsPickerPriceHint" class="hint" aria-live="polite"></p><div id="pickInfo" style="text-align:center;padding:12px;border-radius:12px;background:var(--primary-soft)"></div><div id="snsPickerStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div>
   </div>
   <div class="modal-f"><button class="btn btn-primary" id="snsPickerConfirm" onclick="pickerConfirm()">${editLid?L('تحديث','Update'):L('أضف للسلة','Add to cart')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
   document.getElementById('modal').classList.add('sns-pos-item-picker');
@@ -9702,6 +9813,32 @@ function snsDeleteCutPreset(){
   save();
 }
 
+// r104: «آخر سعر للعميل ده» — الورش بتفاصل، فالبائع يشوف آخر سعر خده نفس العميل في نفس الصنف (للعرض بس، مابيغيّرش الحساب)
+function snsPickerPartyId(){
+  return (document.getElementById('inv_party')?.value||document.getElementById('posCustomer')?.value||'').trim();
+}
+function snsLastPartyPrice(pid,customerId){
+  if(!pid||!customerId)return null;
+  for(let i=(db.sales||[]).length-1;i>=0;i--){
+    const sale=db.sales[i];
+    if(sale.voided||sale.customerId!==customerId)continue;
+    const item=(sale.items||[]).find(it=>(it.pid||it.productId)===pid&&+it.price>0);
+    if(item)return {sale,item};
+  }
+  return null;
+}
+function snsLastPartyPriceHtml(p){
+  const customerId=snsPickerPartyId(),last=snsLastPartyPrice(p?.id,customerId);
+  if(!last)return '';
+  const {sale,item}=last,customer=findCustomer(customerId);
+  const kind=upholsteryKind(p),kg=['kg','kg_size'].includes(item.measure?.mode);
+  const unit=kg?L('كجم','kg'):kind==='fabric'||kind==='foam'?upholsteryUnit(kind):(p.unit||L('قطعة','pc'));
+  const pct=+item.lineDiscPct||(item.itemDiscType==='pct'?+item.itemDisc:0);
+  const disc=item.measure?.discAmount>0?money(item.measure.discAmount):pct>0?Number(pct.toFixed(2))+'%':item.itemDisc>0?money(item.itemDisc):'';
+  return '<div class="hint sns-last-price" id="snsLastPartyPrice"><span class="sns-last-price-h">🕘 '+L('آخر سعر لـ','Last price for ')+'«'+esc(customer?.name||sale.customerName||'')+'» '+L('في الصنف ده','on this item')+'</span>'+
+    '<span><b>'+money(item.price)+'</b> / '+esc(unit)+(disc?' · '+L('خصم','discount')+' '+disc:'')+'</span>'+
+    '<span class="sns-last-price-ref">'+L('فاتورة','Invoice')+' <bdi dir="ltr">'+esc(invNo(sale))+'</bdi> · <bdi dir="ltr">'+esc(sale.date||'')+'</bdi></span></div>';
+}
 // r103: خصم نافذة المقاس بالنسبة أو بالجنيه («ونطرح الخصم» — قرار صاحب المحل). الجنيه بيتحوّل لنسبة جوّه السطر
 // (lineDiscPct) عشان كل الحسابات اللي بعد كده تفضل زي ما هي، والمبلغ نفسه بيتحفظ في measure.discAmount للعرض.
 function snsPickDiscountHtml(line,defaults){
@@ -9763,7 +9900,7 @@ function upholsteryPicker(p,lid,invoiceIndex){
     snsPickDiscountHtml(line,defaults)+
     (p.foamOffcut&&!line?'<p class="hint">'+L('لو هتبيع جزء مستطيل من القطعة وتحتفظ بالباقي، سجّل ناتج القص من الأصناف الأول.','For a smaller rectangular cut, record cutting output in inventory first.')+'</p>':'')+
     '<p class="hint" id="up_pick_weight_hint" hidden>'+L('لو ممكن ترجع قطعة لوحدها، وزّنها وسجّلها في بند مستقل. الوزن الإجمالي يُرتجع كبند كامل.','Weigh and record each piece on a separate line if it may be returned individually. A grouped scale weight is returned as a whole line.')+'</p>'+
-    '<p class="hint sns-sale-preview" id="up_pick_info" aria-live="polite"></p>'+
+    '<p class="hint sns-sale-preview" id="up_pick_info" aria-live="polite"></p>'+snsLastPartyPriceHtml(p)+
     (!inInvoice&&!lid&&u.kind==='foam'?'<div id="snsSaleOffcutTools" hidden><button type="button" class="btn btn-ghost btn-sm" onclick="snsSearchSaleOffcuts()">'+
       L('دور على باقي إسفنج بنفس المقاس','Find offcuts for this measurement')+'</button><div id="snsSaleOffcutMatches" aria-live="polite"></div></div>':'')+
     (fabric&&!inInvoice&&!lid?'<button type="button" id="snsFindAlternativeRoll" class="btn btn-ghost btn-sm" hidden onclick="snsFindAlternativeRoll()">'+
@@ -11017,12 +11154,12 @@ function snsRenderInvoiceList(collection){
   summary.innerHTML=metrics.map(([label,value])=>`<div class="card"><div class="lbl">${label}</div><div class="val">${value}</div></div>`).join('');
   const subTag=invoice=>invoice.source==='subscription'? ` <span class="badge ok">${invoice.subKind==='renew'?L('تجديد اشتراك','Subscription renewal'):L('اشتراك','Subscription')}</span>`:'';
   target.innerHTML=list.length?`<div class="sns-table-scroll" tabindex="0" role="region" aria-label="${sale?L('نتائج البيع','Sales results'):L('نتائج الشراء','Purchase results')}">
-    <table><thead><tr><th>#</th><th>${L('التاريخ','Date')}</th><th>${sale?L('العميل','Customer'):L('المورد','Supplier')}</th><th>${L('الإجمالي','Total')}</th>${sale?`<th>${L('الربح','Profit')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
+    <table class="sns-inv-cards"><thead><tr><th>#</th><th>${L('التاريخ','Date')}</th><th>${sale?L('العميل','Customer'):L('المورد','Supplier')}</th><th>${L('الإجمالي','Total')}</th>${sale?`<th>${L('الربح','Profit')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
     <tbody>${list.slice(0,_cap(collection)).map(invoice=>`<tr>
-      <td><b>${invNo(invoice)}</b>${sale?subTag(invoice):''} ${snsInvoiceSyncBadge(invoice,collection)}</td>
-      <td>${dsp(invoice.date)}</td><td>${esc(sale?invoice.customerName:invoice.supplierName)||(sale?L('نقدي','Cash'):'—')}</td>
-      <td class="t-num">${money(invoice.total)}</td>${sale?`<td class="t-num">${invoice.voided?'—':money(invoice.profit)}</td>`:''}
-      <td>${payBadge(invoice)}</td><td>${snsInvoiceRowButtons(kind,invoice.id)}</td></tr>`).join('')}</tbody></table></div>${_moreBtn(collection,list.length)}`:
+      <td class="sns-i-no"><b><bdi>${invNo(invoice)}</bdi></b>${sale?subTag(invoice):''} ${snsInvoiceSyncBadge(invoice,collection)}</td>
+      <td class="sns-i-date"><bdi>${dsp(invoice.date)}</bdi></td><td class="sns-i-party">${esc(sale?invoice.customerName:invoice.supplierName)||(sale?L('نقدي','Cash'):'—')}</td>
+      <td class="t-num sns-i-total">${money(invoice.total)}</td>${sale?`<td class="t-num sns-i-profit" data-label="${L('الربح','Profit')}">${invoice.voided?'—':money(invoice.profit)}</td>`:''}
+      <td class="sns-i-status">${payBadge(invoice)}</td><td class="sns-i-actions">${snsInvoiceRowButtons(kind,invoice.id)}</td></tr>`).join('')}</tbody></table></div>${_moreBtn(collection,list.length)}`:
     `<div class="empty">${L('مفيش فواتير مطابقة للبحث والفترة والفرع','No invoices match the search, dates and branch')}</div>`;
 }
 
@@ -11197,7 +11334,7 @@ function invoiceForm(kind,fromQuote,preSupplierId){
   <div class="modal-b"><div class="grid3"><div class="field"><label>${isSale?L('العميل','Customer'):L('المورد','Supplier')}</label>
     <div style="display:flex;gap:6px"><input list="inv_party_list" id="inv_party_search" placeholder="${isSale?L('ابحث بالاسم أو الهاتف...','Search name or phone...'):L('ابحث عن مورد...','Search supplier...')}" oninput="invPartyPick(this.value)" ${partyLocked?'readonly':''} value="${preCust?esc((parties.find(function(x){return x.id===preCust;})||{}).name||''):''}" style="flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)"><datalist id="inv_party_list">${parties.map(p=>`<option data-id="${p.id}" value="${esc(p.name)}${p.phone?(' — '+esc(p.phone)):''}${parties.filter(x=>x.name===p.name).length>1?' — '+esc(snsPartyCode(isSale?'customer':'supplier',p.id)):''}">`).join('')}</datalist><button type="button" ${partyLocked?'hidden':''} onclick="invQuickAddParty(${isSale?'true':'false'})" title="${isSale?L('عميل جديد','New customer'):L('مورد جديد','New supplier')}" style="padding:8px 12px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer;white-space:nowrap">+ ${isSale?L('عميل','Cust'):L('مورد','Supp')}</button></div><input type="hidden" id="inv_party" value="${preCust||''}"></div>
     <div class="field"><label>${L('التاريخ','Date')}</label><input id="inv_date" type="date" value="${today()}" onchange="snsInvoiceDateHint()"><small id="snsInvoiceDateHint"></small></div><div class="field">${!isSale?`<div class="field" style="margin-bottom:10px"><label>${L('مرفق صورة الفاتورة (اختياري)','Attach invoice image (optional)')}</label><input id="snsPurchaseAttachment" type="file" accept="image/*" onchange="invPickImg(this)"><span id="inv_imgok" style="font-size:11px;color:var(--ok)"></span></div>`:''}
-    ${isSale&&kind!=='quote'?`<label>${L('قناة البيع','Sales channel')}</label><select id="inv_channel"><option value="dinein" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='dinein'?'selected':''}>🍽️ ${L('صالة','Dine-in')}</option><option value="takeaway" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='takeaway'?'selected':''}>🥡 ${L('تيك أواي','Takeaway')}</option><option value="delivery" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='delivery'?'selected':''}>🛵 ${L('دليفري','Delivery')}</option></select>`:''}
+    ${isSale&&kind!=='quote'?`<label>${L('قناة البيع','Sales channel')}</label><select id="inv_channel"><option value="dinein" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='dinein'?'selected':''}>${snsChannelLabel('dinein').join(' ')}</option><option value="takeaway" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='takeaway'?'selected':''}>${snsChannelLabel('takeaway').join(' ')}</option><option value="delivery" ${editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType==='delivery'?'selected':''}>${snsChannelLabel('delivery').join(' ')}</option></select>`:''}
     ${isSale&&kind!=='quote'&&!editSaleCtx?.posted&&(db.promoters||[]).length?`<div class="field"><label>🤝 ${L('كود مسوّق','Promo code')}</label><input id="inv_promo" placeholder="${L('اختياري','optional')}" style="font-family:monospace;text-transform:uppercase"></div>`:''}</div></div>
     ${!isSale?snsPurchaseWarehouseField()+purchExtraHtml(editPurchaseCtx):''}
     ${!isSale?`<button type="button" class="btn btn-ghost btn-sm" onclick="showInvPriceAlerts()">${L('راجع أسعار الشراء السابقة','Compare previous purchase prices')}</button>
@@ -11861,7 +11998,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     ${s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td>${esc(snsInvoiceItemName(it))}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style="font-size:10px;color:var(--muted)">📝 ${esc(it.note)}</div>`:''}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${unit.amount} ${unit.label}</td><td class="t-num">${money(it.qty*it.price/(unit.amount||1))}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`;}).join('')}</tbody></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px">
       <div style="text-align:center"><div id="invQR" style="padding:6px;background:#fff;border-radius:8px;display:inline-block"></div><div style="font-size:10px;color:var(--muted);margin-top:4px">${L('امسح للتحقق','Scan to verify')}</div></div>
-      <div class="inv-totals" style="margin:0"><div class="row"><span>${L('الإجمالي الفرعي','Subtotal')}</span><span class="t-num">${money(s.sub)}</span></div><div class="row"><span>${L('الخصم','Discount')}</span><span class="t-num">- ${money(s.disc)}</span></div><div class="row"><span>${L('الضريبة','Tax')} (${s.vatP}%)</span><span class="t-num">${money(s.vat)}</span></div>${(s.deliveryFee||0)>0?`<div class="row"><span>🛵 ${L('رسوم التوصيل','Delivery')}</span><span class="t-num">${money(s.deliveryFee)}</span></div>`:''}<div class="row grand"><span>${L('الإجمالي','Total')}</span><span>${s.subKind==='delivery'?money(0):money(s.total)}</span></div>${s.subKind==='delivery'?`<div class="row" style="color:var(--ok);font-size:12.5px"><span>🟢 ${L('قيمة ضمن الاشتراك (مدفوعة مقدمًا)','Subscription value (prepaid)')}</span><span class="t-num">${money(s.prepaidValue||0)}</span></div>`:''}<div class="row"><span>${L('المدفوع','Paid')}</span><span class="t-num">${money(s.paidAmount||0)}</span></div>${s.stockHoldAdvance>0?`<div class="row"><span>${L('منه عربون الحجز','Includes reservation advance')}</span><span class="t-num">${money(s.stockHoldAdvance)}</span></div>`:''}${s.payMethod==='split'?`<div class="row" style="font-size:12px;color:var(--muted)"><span>💵 ${L('نقدي','Cash')}</span><span class="t-num">${money(s.splitCash||0)}</span></div><div class="row" style="font-size:12px;color:var(--muted)"><span>💳 ${L('بطاقة','Card')}</span><span class="t-num">${money(s.splitCard||0)}</span></div>`:''}${(s.received!=null&&s.payMethod==='cash'&&(s.change||0)>0)?`<div class="row"><span>${L('المستلم','Received')}</span><span class="t-num">${money(s.received)}</span></div><div class="row" style="color:var(--primary-d)"><span>${L('الباقي','Change')}</span><span class="t-num">${money(s.change)}</span></div>`:''}${(s.dueAmount||0)>0?`<div class="row" style="color:var(--danger)"><span>${L('المتبقي','Due')}</span><span class="t-num">${money(s.dueAmount)}</span></div>${s.dueDate?`<div class="row" style="color:var(--danger)"><span>${L('تاريخ الاستحقاق','Due date')}</span><span class="t-num">${s.dueDate}</span></div>`:''}`:''}</div></div>
+      <div class="inv-totals" style="margin:0"><div class="row"><span>${L('الإجمالي الفرعي','Subtotal')}</span><span class="t-num">${money(s.sub)}</span></div><div class="row"><span>${L('الخصم','Discount')}</span><span class="t-num">- ${money(s.disc)}</span></div><div class="row"><span>${L('الضريبة','Tax')} (${+s.vatP||0}%)</span><span class="t-num">${money(s.vat)}</span></div>${(s.deliveryFee||0)>0?`<div class="row"><span>🛵 ${L('رسوم التوصيل','Delivery')}</span><span class="t-num">${money(s.deliveryFee)}</span></div>`:''}<div class="row grand"><span>${L('الإجمالي','Total')}</span><span>${s.subKind==='delivery'?money(0):money(s.total)}</span></div>${s.subKind==='delivery'?`<div class="row" style="color:var(--ok);font-size:12.5px"><span>🟢 ${L('قيمة ضمن الاشتراك (مدفوعة مقدمًا)','Subscription value (prepaid)')}</span><span class="t-num">${money(s.prepaidValue||0)}</span></div>`:''}<div class="row"><span>${L('المدفوع','Paid')}</span><span class="t-num">${money(s.paidAmount||0)}</span></div>${s.stockHoldAdvance>0?`<div class="row"><span>${L('منه عربون الحجز','Includes reservation advance')}</span><span class="t-num">${money(s.stockHoldAdvance)}</span></div>`:''}${s.payMethod==='split'?`<div class="row" style="font-size:12px;color:var(--muted)"><span>💵 ${L('نقدي','Cash')}</span><span class="t-num">${money(s.splitCash||0)}</span></div><div class="row" style="font-size:12px;color:var(--muted)"><span>💳 ${L('بطاقة','Card')}</span><span class="t-num">${money(s.splitCard||0)}</span></div>`:''}${(s.received!=null&&s.payMethod==='cash'&&(s.change||0)>0)?`<div class="row"><span>${L('المستلم','Received')}</span><span class="t-num">${money(s.received)}</span></div><div class="row" style="color:var(--primary-d)"><span>${L('الباقي','Change')}</span><span class="t-num">${money(s.change)}</span></div>`:''}${(s.dueAmount||0)>0?`<div class="row" style="color:var(--danger)"><span>${L('المتبقي','Due')}</span><span class="t-num">${money(s.dueAmount)}</span></div>${s.dueDate?`<div class="row" style="color:var(--danger)"><span>${L('تاريخ الاستحقاق','Due date')}</span><span class="t-num">${s.dueDate}</span></div>`:''}`:''}</div></div>
     ${isSale?snsCreditDocHtml(s):snsInvoiceVouchersHtml(s)}
     ${!isSale&&/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s.invoiceImage||'')?`<details class="no-print"><summary>${L('صورة فاتورة المورد','Supplier invoice attachment')}</summary>
       <img alt="${L('صورة فاتورة المورد','Supplier invoice attachment')}" style="max-width:100%" src="${esc(s.invoiceImage)}"></details>`:''}
@@ -11943,7 +12080,7 @@ ${st.logo?('<div style="text-align:center;margin-bottom:4px"><img src="'+esc(st.
   <div class="line"></div>
   <div class="rowf"><span>${L('الإجمالي الفرعي','Subtotal')}</span><span>${fmt(s.sub)}</span></div>
   ${s.disc?`<div class="rowf"><span>${L('خصم','Disc')}</span><span>-${fmt(s.disc)}</span></div>`:''}
-  ${s.vat?`<div class="rowf"><span>${L('ضريبة','Tax')} ${s.vatP}%</span><span>${fmt(s.vat)}</span></div>`:''}
+  ${s.vat?`<div class="rowf"><span>${L('ضريبة','Tax')} ${+s.vatP||0}%</span><span>${fmt(s.vat)}</span></div>`:''}
   <div class="line"></div>
   <div class="tot"><span>${L('الإجمالي','TOTAL')}</span><span>${fmt(s.total)} ${cur()}</span></div>
   <div class="rowf"><span>${L('المدفوع','Paid')}</span><span>${fmt(s.paidAmount||0)}</span></div>
@@ -13334,7 +13471,7 @@ function snsPartyBalanceColumns(){
 }
 function snsPartyBalanceCells(p,isCustomer){
   const {due,credit,net}=snsPartyBalanceSides(p,isCustomer);
-  return `<td class="t-num">${money(due)}</td><td class="t-num">${money(credit)}</td><td class="t-num">${money(Math.abs(net))} <small>${net>0?L('عليه','Due'):net<0?L('له','Credit'):''}</small></td>`;
+  return `<td class="t-num sns-pb-due">${money(due)}</td><td class="t-num sns-pb-credit">${money(credit)}</td><td class="t-num sns-pb-net">${money(Math.abs(net))} <small>${net>0?L('عليه','Due'):net<0?L('له','Credit'):''}</small></td>`;
 }
 function snsPBPartyHistory(kind,id){
   return (db.partyBalanceHistory||[]).filter(batch=>batch.kind===kind).flatMap(batch=>
@@ -13689,20 +13826,20 @@ function renderCustomersList(){
     button.setAttribute('aria-pressed',String(active));
   });
   document.getElementById('snsCustomersList').innerHTML=list.length
-    ?`<table><thead><tr><th>${L('الاسم','Name')}</th><th>${L('الهاتف','Phone')}</th>${snsPartyBalanceColumns()}${loyOn?`<th>${L('النقاط','Points')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
+    ?`<table class="sns-cust-table"><thead><tr><th>${L('الاسم','Name')}</th><th>${L('الهاتف','Phone')}</th>${snsPartyBalanceColumns()}${loyOn?`<th>${L('النقاط','Points')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
     <tbody>${list.slice(0,_cap('customers')).map(c=>{
       const balance=+c.balance||0;
       const [status,style]=c.creditLimit>0&&balance>=c.creditLimit?[L('تخطى الحد','Over limit'),'danger']
         :balance>0?[L('مدين لك','Owes you'),'warn']:balance<0?[L('دفع مقدمًا','Prepaid'),'info']:[L('صفر','Zero'),'ok'];
       return `<tr>
-        <td><b>${esc(c.name)}</b>${tierBadge(c)}<div class="hint"><bdi>${esc(snsPartyCode('customer',c.id))}</bdi></div>
+        <td class="sns-c-name"><b>${esc(c.name)}</b>${tierBadge(c)}<div class="hint"><bdi>${esc(snsPartyCode('customer',c.id))}</bdi></div>
           ${isSubscriber(c.id)?` <span class="badge ok">${L('مشترك','Subscriber')}</span>`:''}
           ${c.bday&&c.bday.slice(5)===today().slice(5)?` <span class="badge warn">${L('عيد ميلاد اليوم','Birthday today')}</span>`:''}
           ${c.creditLimit>0?`<div class="muted">${L('حد الائتمان','Credit limit')} ${money(c.creditLimit)}</div>`:''}
         </td>
-        <td>${esc(c.phone)||'—'}</td>${snsPartyBalanceCells(c,true)}
-        ${loyOn?`<td class="t-num">${c.points||0}</td>`:''}<td><span class="badge ${style}">${status}</span></td>
-        <td><div class="sns-record-controls" data-id="${esc(c.id)}">
+        <td class="sns-c-phone"><bdi>${esc(c.phone)||'—'}</bdi></td>${snsPartyBalanceCells(c,true)}
+        ${loyOn?`<td class="t-num sns-c-points">${c.points||0}</td>`:''}<td class="sns-c-status"><span class="badge ${style}">${status}</span></td>
+        <td class="sns-c-actions"><div class="sns-record-controls" data-id="${esc(c.id)}">
           <button type="button" class="btn btn-ghost btn-sm" onclick="fatCustProfile(this.parentElement.dataset.id)">${L('عرض','View')}</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="snsPartyOverview('customer',this.parentElement.dataset.id)">${L('السنوي والاستحقاقات','Annual activity & dues')}</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="statement('customer',this.parentElement.dataset.id)">${L('كشف حساب','Statement')}</button>
@@ -14017,8 +14154,8 @@ function renderSuppliers(query){
   _rowQ.suppliers=query;
   const list=db.suppliers.filter(supplier=>matches([supplier.name,supplier.phone,snsPartyCode('supplier',supplier.id)].join(' '),query));
   document.getElementById('snsSupplierList').innerHTML=`
-    ${list.length?`<table><thead><tr><th>${L('الاسم','Name')}</th><th>${L('الهاتف','Phone')}</th>${snsPartyBalanceColumns()}<th>${L('الحالة','Status')}</th><th></th></tr></thead><tbody>
-    ${list.slice(0,_cap('suppliers')).map(c=>`<tr><td><b>${esc(c.name)}</b><div class="hint"><bdi>${esc(snsPartyCode('supplier',c.id))}</bdi></div></td><td>${esc(c.phone)||'—'}</td>${snsPartyBalanceCells(c,false)}<td>${c.balance>0?`<span class="badge danger">${L('مستحق عليك','You owe')}</span>`:c.balance<0?`<span class="badge info">${L('رصيد مقدّم للمورد','Supplier advance')}</span>`:`<span class="badge ok">${L('مسدد','Settled')}</span>`}</td><td><div class="row-acts" data-supplier="${esc(c.id)}"><button type="button" class="btn btn-ghost btn-sm" onclick="snsPartyOverview('supplier',this.parentElement.dataset.supplier)">${L('السنوي والاستحقاقات','Annual activity & dues')}</button><button type="button" class="btn btn-ghost btn-sm" onclick="statement('supplier','${c.id}')">${L('كشف حساب','Statement')}</button>${c.balance>0&&snsSupplierPaymentsAllowed()?`<button class="btn btn-ghost btn-sm" onclick="payy('${c.id}')">${L('سداد','Pay')}</button>`:''}<button class="iconbtn" onclick="partyForm('supplier','${c.id}')">✏️</button><button class="iconbtn del" onclick="delParty('supplier','${c.id}')">🗑️</button></div></td></tr>`).join('')}</tbody></table>${_moreBtn('suppliers',list.length)}`:`<div class="empty"><span class="big">🚚</span>${L('مفيش موردين مطابقين','No matching suppliers')}</div>`}`;
+    ${list.length?`<table class="sns-party-cards"><thead><tr><th>${L('الاسم','Name')}</th><th>${L('الهاتف','Phone')}</th>${snsPartyBalanceColumns()}<th>${L('الحالة','Status')}</th><th></th></tr></thead><tbody>
+    ${list.slice(0,_cap('suppliers')).map(c=>`<tr><td class="sns-c-name"><b>${esc(c.name)}</b><div class="hint"><bdi>${esc(snsPartyCode('supplier',c.id))}</bdi></div></td><td class="sns-c-phone"><bdi>${esc(c.phone)||'—'}</bdi></td>${snsPartyBalanceCells(c,false)}<td class="sns-c-status">${c.balance>0?`<span class="badge danger">${L('مستحق عليك','You owe')}</span>`:c.balance<0?`<span class="badge info">${L('رصيد مقدّم للمورد','Supplier advance')}</span>`:`<span class="badge ok">${L('مسدد','Settled')}</span>`}</td><td class="sns-c-actions"><div class="row-acts" data-supplier="${esc(c.id)}"><button type="button" class="btn btn-ghost btn-sm" onclick="snsPartyOverview('supplier',this.parentElement.dataset.supplier)">${L('السنوي والاستحقاقات','Annual activity & dues')}</button><button type="button" class="btn btn-ghost btn-sm" onclick="statement('supplier','${c.id}')">${L('كشف حساب','Statement')}</button>${c.balance>0&&snsSupplierPaymentsAllowed()?`<button class="btn btn-ghost btn-sm" onclick="payy('${c.id}')">${L('سداد','Pay')}</button>`:''}<button class="iconbtn" onclick="partyForm('supplier','${c.id}')">✏️</button><button class="iconbtn del" onclick="delParty('supplier','${c.id}')">🗑️</button></div></td></tr>`).join('')}</tbody></table>${_moreBtn('suppliers',list.length)}`:`<div class="empty"><span class="big">🚚</span>${L('مفيش موردين مطابقين','No matching suppliers')}</div>`}`;
 }
 
 function payy(id){return snsSettleParty('purchase',id);}
@@ -19234,10 +19371,42 @@ views.recipes=()=>{
 /* ===== NEW BATCH: EOD WA + Customer History + Price Alert + Category P&L + Shift Compare ===== */
 
 /* 1) EOD WhatsApp Report to Owner */
+// r105: ملخص التنجيد في تقرير المالك اليومي — أمتار القماش، الإسفنج الخام بالمتر المكعب، والقطع، وفلوس الورش اللي برة.
+// قراءة بس من الفواتير والأرصدة الموجودة، مابيغيّرش أي حساب.
+function snsUpholsteryDaySummary(date){
+  const day=date||today(),sold={fabric:0,foam:0,pieces:0};
+  for(const sale of bf(db.sales||[])){
+    if(sale.date!==day)continue;
+    for(const item of sale.items||[]){
+      const p=findProduct(item.pid||item.productId),kind=upholsteryKind(p),qty=+item.qty||0;
+      if(kind==='fabric')sold.fabric+=qty;else if(kind==='foam')sold.foam+=qty;
+      else if(['foamPiece','pillow','mattress'].includes(kind)||(p&&snsUpholsteryCategory(p.cat)==='إسفنج'))sold.pieces+=qty;
+    }
+  }
+  const owing=(db.customers||[]).filter(c=>(+c.balance||0)>0.009).sort((a,b)=>b.balance-a.balance);
+  const round=n=>Number((Math.round(n*1000)/1000).toFixed(3));
+  return {fabric:round(sold.fabric),foam:round(sold.foam),pieces:round(sold.pieces),
+    owingTotal:r2(owing.reduce((sum,c)=>sum+(+c.balance||0),0)),owingCount:owing.length,top:owing.slice(0,3).map(c=>({name:c.name,balance:r2(c.balance)}))};
+}
+function snsUpholsteryDayLines(date){
+  if(!upholsteryActive())return '';
+  const u=snsUpholsteryDaySummary(date);let msg='';
+  if(u.fabric||u.foam||u.pieces){
+    msg+='\n\n🧵 *'+L('التنجيد النهارده','Upholstery today')+'*';
+    if(u.fabric)msg+='\n  '+L('قماش متباع','Fabric sold')+': '+u.fabric+' '+L('م','m');
+    if(u.foam)msg+='\n  '+L('إسفنج خام متباع','Raw foam sold')+': '+u.foam+' '+L('م³','m³');
+    if(u.pieces)msg+='\n  '+L('ألواح ومخدات ومراتب','Boards, pillows & mattresses')+': '+u.pieces+' '+L('قطعة','pcs');
+  }
+  if(u.owingCount){
+    msg+='\n\n📒 *'+L('فلوس برة عند الورش والعملاء','Owed by workshops & customers')+'*: '+money(u.owingTotal)+' ('+u.owingCount+')';
+    msg+='\n  '+u.top.map(c=>c.name+' '+money(c.balance)).join(' | ');
+  }
+  return msg;
+}
 function eodWaReport(date){var r=computeShift(date||today());var st=db.settings;
   if(!st.ownerPhone)return toast(L('حدِّد رقم هاتف المالك في الإعدادات','Set owner phone in Settings'),'err');
   var fcColor=r.foodCost<=30?'🟢':r.foodCost<=40?'🟡':'🔴';
-  var msg='📊 *'+L('تقرير يوم','Daily report')+' — '+esc(st.company)+'*\n';
+  var msg='📊 *'+L('تقرير يوم','Daily report')+' — '+String(st.company||'')+'*\n';
   msg+='📅 '+(date||today())+'\n\n';
   msg+='💰 *'+L('المبيعات','Sales')+'*\n';
   msg+='  '+L('إجمالي','Total')+': '+money(r.gross)+' ('+r.count+' '+L('فاتورة','inv')+')';
@@ -19252,12 +19421,13 @@ function eodWaReport(date){var r=computeShift(date||today());var st=db.settings;
     if(r.moneyDocs.out.count) msg+='\n  '+L('سداد للموردين','Paid to suppliers')+': '+money(r.moneyDocs.out.total)+' ('+r.moneyDocs.out.count+' '+L('سند','vouchers')+')';
   }
   msg+='\n\n📦 *'+L('التكاليف','Costs')+'*\n';
-  msg+='  COGS: '+money(r.cogs)+' | '+fcColor+' FC: '+r.foodCost+'%\n';
+  msg+=(['restaurant','cafe','bakery'].includes(typeof snsActivityType==='function'?snsActivityType():db.settings.businessType)?'  COGS: '+money(r.cogs)+' | '+fcColor+' FC: '+r.foodCost+'%\n':'  '+L('تكلفة البضاعة المباعة','Cost of goods sold')+': '+money(r.cogs)+'\n');
   msg+='  '+L('مصاريف','Expenses')+': '+money(r.expTotal);
   if(r.wasteV) msg+='\n  🗑️ '+L('هدر','Waste')+': '+money(r.wasteV);
   msg+='\n\n'+(r.netDay>=0?'✅':'❌')+' *'+L('صافي ربح اليوم','Net profit')+': '+money(r.netDay)+'*';
   msg+=' ('+r.margin+'%)\n';
-  if(r.topItems&&r.topItems.length){msg+='\n🏆 '+L('أكتر 3 أصناف','Top 3')+': ';msg+=r.topItems.slice(0,3).map(function(t){return esc(t.name)+' ×'+t.q;}).join(' | ');}
+  if(r.topItems&&r.topItems.length){msg+='\n🏆 '+L('أكتر 3 أصناف','Top 3')+': ';msg+=r.topItems.slice(0,3).map(function(t){return String(t.name||'')+' ×'+t.q;}).join(' | ');}
+  msg+=snsUpholsteryDayLines(date);
   waSendMsg(st.ownerPhone,msg,{title:L('تقرير اليوم','Daily report')});}
 
 /* 2) Customer Order History at POS */
@@ -19319,6 +19489,13 @@ function showInvPriceAlerts(){
     '<div style="text-align:left;font-weight:800;color:'+(up?'var(--danger)':'var(--ok)')+'">'+money(a.now)+' <span style="font-size:11px">'+(up?'▲':'▼')+Math.abs(a.chg)+'%</span></div></div>';}).join('');
   target.innerHTML=html;}
 
+/* r108: FC% (تكلفة الأكل) للمطاعم والكافيهات والمخابز بس — باقي الأنشطة (زي محل الأقمشة) تشوف هامش الربح % */
+function snsFoodBiz(){try{return ['restaurant','cafe','bakery'].includes(typeof snsActivityType==='function'?snsActivityType():db.settings.businessType);}catch(e){return false;}}
+function snsRatioCell(cost,revenue){
+  if(snsFoodBiz()){const fc=revenue>0?Math.round(cost/revenue*1000)/10:0;return {head:'FC%',value:fc,color:fc<=30?'var(--ok)':fc<=40?'var(--gold)':'var(--danger)'};}
+  const margin=revenue>0?Math.round((revenue-cost)/revenue*1000)/10:0;
+  return {head:L('هامش الربح','Margin')+' %',value:margin,color:margin>=30?'var(--ok)':margin>=15?'var(--gold)':'var(--danger)'};
+}
 /* 4) Category P&L Report */
 function catPLPanel(from,to){
   var sales=bf(db.sales).filter(function(s){return inRange(s.date,from,to)&&s.subKind!=='delivery';});
@@ -19329,10 +19506,10 @@ function catPLPanel(from,to){
     cats[cat].cost+=r2((it.cost||0)*(it.qty||0));
     cats[cat].count+=(it.qty||0);});});
   var rows=Object.keys(cats).map(function(c){var o=cats[c];var gp=r2(o.rev-o.cost);var fc=o.rev>0?Math.round(o.cost/o.rev*1000)/10:0;var fcColor=fc<=30?'var(--ok)':fc<=40?'var(--gold)':'var(--danger)';
-    return {cat:c,rev:o.rev,cost:o.cost,gp:gp,fc:fc,fcColor:fcColor,count:o.count};}).sort(function(a,b){return b.gp-a.gp;});
+    var ratio=snsRatioCell(o.cost,o.rev);return {cat:c,rev:o.rev,cost:o.cost,gp:gp,fc:ratio.value,fcColor:ratio.color,count:o.count};}).sort(function(a,b){return b.gp-a.gp;});
   if(!rows.length)return '';
   return '<div class="panel"><div class="panel-h"><h3>🏷️ '+L('ربحية التصنيفات','Category P&L')+'</h3></div><div class="panel-b">'+
-  '<table><thead><tr><th>'+L('التصنيف','Category')+'</th><th>'+L('الكمية','Qty')+'</th><th>'+L('الإيراد','Revenue')+'</th><th>'+L('التكلفة','Cost')+'</th><th>'+L('إجمالي الربح','Gross profit')+'</th><th>FC%</th></tr></thead><tbody>'+
+  '<table><thead><tr><th>'+L('التصنيف','Category')+'</th><th>'+L('الكمية','Qty')+'</th><th>'+L('الإيراد','Revenue')+'</th><th>'+L('التكلفة','Cost')+'</th><th>'+L('إجمالي الربح','Gross profit')+'</th><th>'+snsRatioCell(0,0).head+'</th></tr></thead><tbody>'+
   rows.map(function(r){return '<tr><td><b>'+esc(r.cat)+'</b></td><td class="t-num">'+fmt(r.count)+'</td><td class="t-num">'+money(r.rev)+'</td><td class="t-num">'+money(r.cost)+'</td><td class="t-num" style="color:var(--ok);font-weight:700">'+money(r.gp)+'</td><td class="t-num" style="color:'+r.fcColor+';font-weight:700">'+r.fc+'%</td></tr>';}).join('')+
   '</tbody></table></div></div>';}
 
@@ -19342,11 +19519,11 @@ function shiftComparePanel(from,to){
   var parts={};
   sales.forEach(function(s){var p=dayPart(s.ts);if(!p)return;if(!parts[p])parts[p]={n:0,v:0,cost:0};parts[p].n++;parts[p].v+=s.total;parts[p].cost+=s.cost||0;});
   var order=[L('صباحي','Morning'),L('مسائي','Evening'),L('ليلي','Night')];
-  var rows=order.filter(function(k){return parts[k];}).map(function(k){var o=parts[k];var avg=o.n?r2(o.v/o.n):0;var fc=o.v>0?Math.round(o.cost/o.v*1000)/10:0;var fcColor=fc<=30?'var(--ok)':fc<=40?'var(--gold)':'var(--danger)';
+  var rows=order.filter(function(k){return parts[k];}).map(function(k){var o=parts[k];var avg=o.n?r2(o.v/o.n):0;var ratio=snsRatioCell(o.cost,o.v);var fc=ratio.value;var fcColor=ratio.color;
     return '<tr><td style="font-weight:700">'+k+'</td><td class="t-num">'+o.n+'</td><td class="t-num">'+money(o.v)+'</td><td class="t-num">'+money(avg)+'</td><td class="t-num" style="color:'+fcColor+'">'+fc+'%</td></tr>';}).join('');
   if(!rows)return '';
   return '<div class="panel"><div class="panel-h"><h3>🔄 '+L('مقارنة الشيفتات','Shift comparison')+'</h3></div><div class="panel-b">'+
-  '<table><thead><tr><th>'+L('الفترة','Shift')+'</th><th>'+L('فواتير','Inv.')+'</th><th>'+L('مبيعات','Sales')+'</th><th>'+L('متوسط','Avg')+'</th><th>FC%</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';}
+  '<table><thead><tr><th>'+L('الفترة','Shift')+'</th><th>'+L('فواتير','Inv.')+'</th><th>'+L('مبيعات','Sales')+'</th><th>'+L('متوسط','Avg')+'</th><th>'+snsRatioCell(0,0).head+'</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';}
 
 /* Owner phone setting helper */
 function ownerPhoneSetting(){return '<div class="field"><label>📱 '+L('رقم هاتف المالك (لتقرير اليوم)','Owner phone (for EOD report)')+'</label><input id="bz_owner" value="'+esc(db.settings.ownerPhone||'')+'" inputmode="tel" placeholder="+2010..."></div>';}
@@ -21261,7 +21438,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.19-r103';
+const SNS_RELEASE_ID='2026.12.20-r109';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -46375,6 +46552,94 @@ body:has(#modalBg.open) .toast.show{transform:translate(-50%,0)}
 .sns-bulk-file{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px dashed #1F3A68;border-radius:12px;background:#F5F6F8}
 #snsBulkFileBtn{border-color:#1F3A68;color:#1F3A68;font-weight:700}
 body.dark .sns-bulk-file{background:var(--panel);border-color:#9DB8E6}
+/* r104: عمود اسم الصنف كان بيتزنق لحد ~80px لأن تفصيل الرصيد في «المتاح» مابيلفّش. بنوزّع العرض من غير ما الجدول يكبر */
+@media (min-width:741px){#prodTable tbody td:first-child{min-width:180px}
+#prodTable .sns-stock-inline small{display:block;white-space:normal;max-width:170px;margin-inline-start:auto;line-height:1.5}}
+/* r107/r108: العملاء والموردين على الموبايل كروت — الاسم والصافي فوق، والأزرار تحت (الجدول كان 1154px والرصيد بيتقص) */
+@media (max-width:740px){
+  #content table:is(.sns-cust-table,.sns-party-cards) thead{display:none!important}
+  #content table:is(.sns-cust-table,.sns-party-cards),#content table:is(.sns-cust-table,.sns-party-cards) tbody{display:block!important;width:100%!important;min-width:0!important}
+  #content table:is(.sns-cust-table,.sns-party-cards) tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;border:1px solid #E3E7ED;border-radius:12px;padding:12px;margin:0 0 10px;background:#fff}
+  #content table:is(.sns-cust-table,.sns-party-cards) td{display:block!important;border:0!important;padding:0!important;min-width:0!important;white-space:normal!important}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-name{grid-column:1;grid-row:1}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-pb-net{grid-column:2;grid-row:1;text-align:end;font-weight:700;color:#16202E;white-space:nowrap!important}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-pb-due,#content table:is(.sns-cust-table,.sns-party-cards) td.sns-pb-credit,#content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-points{display:none!important}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-phone{grid-column:1;grid-row:2;color:#5B6576}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-status{grid-column:2;grid-row:2;text-align:end}
+  #content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-actions{grid-column:1/-1;grid-row:3}
+  #content table:is(.sns-cust-table,.sns-party-cards) :is(.sns-record-controls,.row-acts){display:flex;flex-wrap:wrap;gap:6px}
+  body.dark #content table:is(.sns-cust-table,.sns-party-cards) tr{background:var(--panel);border-color:var(--line)}
+  body.dark #content table:is(.sns-cust-table,.sns-party-cards) td.sns-pb-net{color:var(--ink)}
+}
+@media (min-width:741px){#content table:is(.sns-cust-table,.sns-party-cards) td.sns-c-name{min-width:170px}
+  #content table:is(.sns-cust-table,.sns-party-cards) :is(.sns-record-controls,.row-acts){display:flex;flex-wrap:wrap;gap:6px;max-width:300px}}
+/* r109: لوحة الأدمن — أدوات البحث، تاريخ الانتهاء والمتبقي، التعديل السريع، والسجل */
+.sns-admin-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.sns-admin-tools input,.sns-admin-tools select{height:40px;border:1px solid #E3E7ED;border-radius:10px;padding:0 12px;background:#fff;color:#16202E;font:inherit;font-size:14px}
+.sns-admin-tools input{flex:1 1 220px;min-width:0}
+.sns-admin-tools select{flex:0 1 210px}
+.sns-admin-tools input:focus,.sns-admin-tools select:focus{outline:2px solid #1F3A68;outline-offset:1px}
+body.dark .sns-admin-tools input,body.dark .sns-admin-tools select{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.sns-admin-left.is-stopped{color:#5B6576}
+@media (max-width:740px){
+  #content table.sns-admin-shops thead{display:none!important}
+  #content table.sns-admin-shops,#content table.sns-admin-shops tbody{display:block!important;width:100%!important;min-width:0!important}
+  #content table.sns-admin-shops tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:start;border:1px solid #E3E7ED;border-radius:12px;padding:12px;margin:0 0 10px;background:#fff}
+  #content table.sns-admin-shops tr[hidden]{display:none!important}
+  #content table.sns-admin-shops td{display:block!important;border:0!important;padding:0!important;min-width:0!important;white-space:normal!important}
+  #content table.sns-admin-shops td.sns-a-name{grid-column:1;grid-row:1}
+  #content table.sns-admin-shops td.sns-a-status{grid-column:2;grid-row:1;text-align:end}
+  #content table.sns-admin-shops td.sns-a-mail{grid-column:1/-1;grid-row:2;color:#5B6576;font-size:13px;overflow-wrap:anywhere}
+  #content table.sns-admin-shops td.sns-admin-exp{grid-column:1/-1;grid-row:3;display:flex!important;gap:8px;align-items:baseline}
+  #content table.sns-admin-shops td.sns-a-actions{grid-column:1/-1;grid-row:4}
+  #content table.sns-admin-shops .row-acts{display:flex;flex-wrap:wrap;gap:6px}
+  body.dark #content table.sns-admin-shops tr{background:var(--panel);border-color:var(--line)}
+}
+body.dark .sns-admin-left.is-stopped{color:#9FB0C8}
+.sns-admin-left{font-size:12px;color:#146C3E;font-weight:600}
+.sns-admin-left.is-soon{color:#A4500B}
+.sns-admin-left.is-out{color:#B42318}
+.sns-days-now{padding:8px 10px;border:1px solid #E3E7ED;border-radius:10px;background:#F5F6F8;margin-bottom:10px}
+.sns-days-quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sns-days-history{margin-top:10px}
+.sns-days-history summary{cursor:pointer;color:#1F3A68;font-weight:600}
+.sns-adj-plus{color:#146C3E}
+.sns-adj-minus{color:#B42318}
+body.dark .sns-days-now{background:var(--panel);border-color:var(--line)}
+body.dark .sns-admin-left{color:#7FD3A6}
+body.dark .sns-admin-left.is-soon{color:#F2B47A}
+body.dark .sns-admin-left.is-out,body.dark .sns-adj-minus{color:#F6ABA2}
+body.dark .sns-adj-plus{color:#7FD3A6}
+body.dark .sns-days-history summary{color:#A9C8F0}
+/* r108: شارات الحالة في الوضع الليلي كانت باهتة («مدفوعة/مسدد» أزرق غامق على أزرق غامق) */
+body.dark .badge.ok{background:rgba(120,160,230,.18);color:#BFD3F5}
+body.dark .badge.info{background:rgba(59,127,201,.2);color:#A9C8F0}
+body.dark .badge.danger{background:rgba(220,70,55,.2);color:#F6ABA2}
+/* r108: قايمة فواتير البيع والشراء على الموبايل كروت: الرقم والإجمالي فوق، العميل والحالة، التاريخ والربح، وبعدين الأزرار */
+@media (max-width:740px){
+  #content table.sns-inv-cards thead{display:none!important}
+  #content table.sns-inv-cards,#content table.sns-inv-cards tbody{display:block!important;width:100%!important;min-width:0!important}
+  #content table.sns-inv-cards tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1px solid #E3E7ED;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+  #content table.sns-inv-cards td{display:block!important;border:0!important;padding:0!important;min-width:0!important;white-space:normal!important}
+  #content table.sns-inv-cards td.sns-i-no{grid-column:1;grid-row:1}
+  #content table.sns-inv-cards td.sns-i-total{grid-column:2;grid-row:1;text-align:end;font-weight:700;font-size:15px;color:#16202E}
+  #content table.sns-inv-cards td.sns-i-party{grid-column:1;grid-row:2;font-weight:600}
+  #content table.sns-inv-cards td.sns-i-status{grid-column:2;grid-row:2;text-align:end}
+  #content table.sns-inv-cards td.sns-i-date{grid-column:1;grid-row:3;color:#5B6576;font-size:12.5px}
+  #content table.sns-inv-cards td.sns-i-profit{grid-column:2;grid-row:3;text-align:end;color:#5B6576;font-size:12.5px}
+  #content table.sns-inv-cards td.sns-i-profit::before{content:attr(data-label) ' '}
+  #content table.sns-inv-cards td.sns-i-actions{grid-column:1/-1;grid-row:4;margin-top:4px}
+  #content table.sns-inv-cards .sns-record-controls{display:flex;flex-wrap:wrap;gap:6px}
+  body.dark #content table.sns-inv-cards tr{background:var(--panel);border-color:var(--line)}
+  body.dark #content table.sns-inv-cards td.sns-i-total{color:var(--ink)}
+}
+.sns-last-price{margin:6px 0 8px;padding:8px 10px;border:1px solid #E3E7ED;border-radius:10px;background:#F5F6F8;color:#16202E}
+.sns-last-price b{color:#1F3A68}
+.sns-last-price{display:flex;flex-direction:column;gap:2px}
+.sns-last-price-h{font-weight:600}
+.sns-last-price-ref{font-size:11.5px;color:#5B6576}
+body.dark .sns-last-price{background:var(--panel);border-color:var(--line);color:var(--ink)}
+body.dark .sns-last-price b{color:#9DB8E6}
 /* r103: خصم نافذة المقاس — الرقم ونوعه جنب بعض */
 .sns-pick-disc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .sns-pick-disc .field{margin-bottom:0}
