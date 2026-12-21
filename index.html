@@ -2044,7 +2044,23 @@ const V2_KINDS=['products','categories','employees','purchaseOrders','targets','
 const V2_SETTINGS_KEYS=['settings','seq'];
 const LEGACY_KEY='hesaby_db';           // old shared row (for one-time import only)
 const LEGACY_TABLE='app_data';
-const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
+// r119: أي طلب بيانات للخادم مالوش رد خلال دقيقة بيتقطع، بدل ما الجهاز يفضل مستني ويقفل المزامنة.
+// الطلب المقطوع بيترجع خطأ عادي، والعمليات بتفضل محفوظة على الجهاز وبتتبعت تاني لما الخادم يرد.
+const SNS_REQUEST_TIMEOUT_MS=60000;
+function snsFetchWithTimeout(input,init){
+  init=init||{};
+  const url=String(input&&input.url||input||'');
+  if(!/\/rest\/v1\//.test(url)||typeof AbortController==='undefined')return fetch(input,init);
+  const control=new AbortController(),outer=init.signal;
+  const timer=setTimeout(()=>control.abort(),window.__snsRequestTimeoutMs||SNS_REQUEST_TIMEOUT_MS);
+  if(outer){if(outer.aborted)control.abort();else outer.addEventListener('abort',()=>control.abort(),{once:true});}
+  return fetch(input,{...init,signal:control.signal}).catch(error=>{
+    if(control.signal.aborted&&!(outer&&outer.aborted))throw Object.assign(new Error('SNS_REQUEST_TIMEOUT'),{code:'SNS_REQUEST_TIMEOUT'});
+    throw error;
+  }).finally(()=>clearTimeout(timer));
+}
+window.snsFetchWithTimeout=snsFetchWithTimeout;
+const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPA_URL, SUPA_KEY, {global:{fetch:(input,init)=>snsFetchWithTimeout(input,init)}}) : null;
 let CURRENT_UID=null, APP_STARTED=false, AUTH_MODE='signin', snsAuthPending=false;
 const SNS_AUTH_STAGING=new URL(SUPA_URL).hostname==='pycurwyugnhwhfdcthub.supabase.co';
 let CURRENT_ORG=null, CURRENT_ROLE='manager';
@@ -2405,6 +2421,18 @@ let V2_SNAP={};                 // last-synced map: kind -> { recId: jsonString 
 let V2_IDMAP={};                // kind -> { localId -> rowUuid }
 let V2_PENDING_BATCH=null;
 let V2_CONFLICT_ORG=null;
+// r119: لو المزامنة التلقائية فشلت بسبب الخادم أو الشبكة، الجهاز يستنى أطول كل مرة (١، ٢، ٥، ١٠، ١٥ دقيقة)
+// بدل ما يرجع يضغط على خادم واقع كل دقيقة. الضغط على نقطة المزامنة أو رجوع النت بيجرّب فورًا.
+const SNS_SYNC_BACKOFF_MS=[60000,120000,300000,600000,900000];
+const snsSyncBackoff={fails:0,until:0};
+function snsSyncBackingOff(){return snsSyncBackoff.until>Date.now();}
+function snsSyncFailed(){
+  const wait=SNS_SYNC_BACKOFF_MS[Math.min(snsSyncBackoff.fails,SNS_SYNC_BACKOFF_MS.length-1)];
+  snsSyncBackoff.fails++;snsSyncBackoff.until=Date.now()+wait;return wait;
+}
+function snsSyncSucceeded(){snsSyncBackoff.fails=0;snsSyncBackoff.until=0;}
+function snsSyncRetryNow(){snsSyncBackoff.until=0;}
+window.snsSyncBackoff=snsSyncBackoff;
 let snsSubscriptionBlockedOrg=null;
 let V2_SYNC_RECOVERING=false;
 let V2_READY=false;             // true once this account is on v2 storage
@@ -2495,7 +2523,7 @@ function snsSyncReview(){
   if(!CURRENT_UID||!CURRENT_ORG)return toast(L('حالة تخزين البيانات على الجهاز','Data storage status on this device'));
   if(V2_CONFLICT_ORG!==CURRENT_ORG){
     if(!navigator.onLine)return toast(L('المزامنة تستكمل لما يرجع الاتصال','Sync resumes when the connection returns'));
-    if(V2_READY)void save();
+    if(V2_READY){snsSyncRetryNow();void save();}
     return;
   }
   const key=snsOutboxKey();
@@ -2600,7 +2628,7 @@ async function save(){
     if(!navigator.onLine){setSyncStatus('offline');return;}
     if(window._syncLock){window._syncPending=true;return;}window._syncLock=true;setSyncStatus('syncing');
     const user=CURRENT_UID,org=CURRENT_ORG;
-    try{await syncV2();setSyncStatus('ok');
+    try{await syncV2();setSyncStatus('ok');snsSyncSucceeded();
       if(current==='sales'||current==='purchases')snsRenderInvoiceList(current);
     }catch(e){
       if(CURRENT_UID!==user||CURRENT_ORG!==org)return;
@@ -2653,6 +2681,8 @@ async function save(){
           `"${short.name}" was oversold by two offline devices (${branchName(short.branch)}, short ${short.missing}). This device's sales are kept here and waiting — ask the manager to review stock.`),'err');
         else toast(L('فيه تغيير من جهاز تاني. راجع المزامنة قبل ما تعيد العملية.','Another device made changes. Review sync before repeating this operation.'),'err');
       }
+      // r119: فشل مش تعارض ولا اشتراك (خادم واقع، شبكة، طلب اتقطع) → المحاولة التلقائية الجاية تستنى أطول
+      if(V2_CONFLICT_ORG!==org&&e.message!=='SUB_EXPIRED')snsSyncFailed();
       console.warn('sync error',e);
     }finally{window._syncLock=false;if(window._syncPending){window._syncPending=false;setTimeout(save,500);}}
   }catch(e){
@@ -4646,7 +4676,7 @@ function adminSubscriptionDaysForm(button){
       }
     }catch(error){
       if(!isCurrent())return;
-      output.textContent=error?.code==='40001'?L('الاشتراك اتغيّر أو المعاينة انتهت. اعمل معاينة جديدة.','Subscription changed or preview expired. Preview again.'):
+      output.textContent=(error?.code==='40001'||/SNS_BILLING_(PREVIEW_STALE|CHANGED)/.test(String(error?.message||'')))?L('الاشتراك اتغيّر أو المعاينة انتهت. اعمل معاينة جديدة.','Subscription changed or preview expired. Preview again.'):
         ['PGRST202','42883'].includes(error?.code)?L('تعديل المدة يحتاج تثبيت تحديث قاعدة البيانات.','Install the database update to adjust subscription days.'):
         error?.code==='42501'?L('تعديل المدة متاح لأدمن النظام المخوّل.','Duration changes require a platform administrator.'):
         L('تعذّر تعديل المدة. راجع العدد والاشتراك أو جرّب مرة تانية.','Could not adjust the duration. Check the value and subscription or retry.');
@@ -21895,7 +21925,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.21-r118';
+const SNS_RELEASE_ID='2026.12.21-r119';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26112,6 +26142,21 @@ window.fatMergeKind=function(localArr,cloudArr,snap){
 
 /* ───────── 3) السحب التلقائي كل دقيقة ───────── */
 let snsLastAutoPull=0;
+// r119: علامة تغيير خفيفة (عدد السجلات + آخر تعديل + آخر تعديل للإعدادات) بدل سحب كل البيانات كل دقيقة
+let snsPullMark=null,snsPullMarkOrg=null,snsLastFullPull=0;
+const SNS_FULL_PULL_MS=10*60000;
+async function snsRemoteChangeMark(org){
+  const records=await sb.from(V2_RECORDS).select('updated_at',{count:'exact'}).eq('org_id',org)
+    .order('updated_at',{ascending:false}).limit(1);
+  if(records.error)throw records.error;
+  const settings=await sb.from(V2_SETTINGS).select('updated_at').eq('org_id',org).maybeSingle();
+  if(settings.error)throw settings.error;
+  if(typeof records.count!=='number')return null;   // من غير عدد مانقدرش نحكم → سحب كامل
+  return JSON.stringify([records.count,records.data?.[0]?.updated_at||null,settings.data?.updated_at||null]);
+}
+window.snsRemoteChangeMark=snsRemoteChangeMark;
+window.snsAutoPullState={get lastPull(){return snsLastAutoPull;},set lastPull(v){snsLastAutoPull=v;},
+  get lastFullPull(){return snsLastFullPull;},set lastFullPull(v){snsLastFullPull=v;}};
 function snsStockSignature(){
   try{return (db.products||[]).map(p=>p.id+':'+(+p.qty||0)+':'+JSON.stringify(p.bq||{})).join('|')+'#'+(db.stockHolds||db.reservations||[]).length;}catch(_){return '';}
 }
@@ -26133,6 +26178,7 @@ window.fatAutoPull=async function(force){
     if(typeof V2_READY==='undefined'||!V2_READY)return;
     if(!navigator.onLine)return;
     if(window._syncLock||V2_CONFLICT_ORG===CURRENT_ORG)return;
+    if(force)snsSyncRetryNow();else if(snsSyncBackingOff())return;   // r119: الخادم لسه رافض → استنى
     if(V2_PENDING_BATCH||snsReadOutbox()){await save();return;}
     if(document.hidden&&!force)return;
     var mb=document.getElementById('modalBg');
@@ -26142,10 +26188,19 @@ window.fatAutoPull=async function(force){
     const now=Date.now();
     if(!force&&now-snsLastAutoPull<30000)return;
     snsLastAutoPull=now;
+    const org=CURRENT_ORG;
+    // r119: قبل ما نسحب كل بيانات المحل نسأل الخادم سؤال صغير: فيه حاجة اتغيرت من آخر سحب؟
+    // لو لأ نوفّر السحب الكامل (ده كان أتقل حاجة على الخادم كل دقيقة من كل جهاز). سحب كامل مضمون كل ١٠ دقايق.
+    let mark=null;
+    try{mark=await snsRemoteChangeMark(org);}catch(error){snsSyncFailed();return;}
+    if(org!==CURRENT_ORG)return;
+    if(!force&&mark&&mark===snsPullMark&&org===snsPullMarkOrg&&now-snsLastFullPull<SNS_FULL_PULL_MS){snsSyncSucceeded();return;}
     var before='';try{before=JSON.stringify({s:db.sales.length,p:db.purchases.length,c:db.customers.length,pr:db.products.length,e:(db.expenses||[]).length,j:(db.journal||[]).length});}catch(e){}
     var stockBefore=snsStockSignature();
     window._syncLock=true;
-    try{ await pullV2({quiet:true}); }finally{
+    try{ await pullV2({quiet:true});snsSyncSucceeded();snsPullMark=mark;snsPullMarkOrg=org;snsLastFullPull=now; }
+    catch(error){snsSyncFailed();throw error;}
+    finally{
       window._syncLock=false;
       if(window._syncPending){window._syncPending=false;void save();}
     }
@@ -26165,7 +26220,7 @@ setInterval(function(){fatAutoPull();},60000);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)void fatAutoPull();
 });
-window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY)void save();});
+window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){snsSyncRetryNow();void save();}});
 
 /* ───────── 4) قيود تلقائية: سلف + عمولات + راتب إجمالي ───────── */
 // حسابا سلف الموظفين وعمولات التسويق في الشجرة (إضافة مباشرة وآمنة)
