@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.21-r116",
+  "release": "2026.12.21-r118",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r116 round: settle supplier and workshop accounts without an invoice over sns_apply_party_balances, workshop advance and refund, open invoices net the credit, not a new Git commit",
-  "parentRelease": "r115",
+  "source": "User-supplied archive; local r118 round: owner decisions — return without invoice, exchange, supplier return without invoice, all-workshop statements; safe product merge (no history edits, weighted cost); supplier credit-note guidance; count draft verified, not a new Git commit",
+  "parentRelease": "r117",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

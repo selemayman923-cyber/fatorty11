@@ -2336,6 +2336,20 @@ function snsCacheKey(uid){
   const user=uid||CURRENT_UID;
   return user&&CURRENT_ORG?'hesaby_cache_'+user+':'+CURRENT_ORG:null;
 }
+// r117: نسخ زيادة في localStorage ممكن تتشال بأمان: نسخ حسابات تانية على الجهاز (بياناتها على الخادم، وبتنزل تاني عند الدخول)،
+// ونسخة الأوفلاين الاحتياطية «_bak» (IndexedDB فيها نسخة كاملة). مابنلمسش الطابور ولا المسودات ولا الإعدادات ولا نسخة الحساب الحالي.
+function snsTidyLocalStorage(currentKey){
+  let freed=0;
+  try{
+    const keys=[];for(let i=0;i<localStorage.length;i++)keys.push(localStorage.key(i));
+    for(const k of keys){
+      if(!k||k===currentKey)continue;
+      const other=/^hesaby_cache_[^:]+:[^:]+$/.test(k)&&!/::/.test(k);
+      if(other||k==='hesaby_cache_offline_bak'&&typeof indexedDB!=='undefined'){freed+=(localStorage.getItem(k)||'').length;localStorage.removeItem(k);}
+    }
+  }catch(_){}
+  return freed;
+}
 function cacheLocal(uid){
   const key=snsCacheKey(uid);
   if(!key)return;
@@ -2356,6 +2370,10 @@ function cacheLocal(uid){
     window._storageCritical=false;
   }
   catch(e){if(e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||/quota/i.test(e.message||''))){
+    // r117 (بلاغ العميل «المساحة اتملت 100%»): قبل أي حاجة نشيل النسخ الزيادة (حسابات تانية متخزنة على الخادم، ونسخة الأوفلاين الاحتياطية — IndexedDB فيها نسخة كاملة) ونجرّب تاني
+    if(snsTidyLocalStorage(key)>0){try{localStorage.setItem(key,JSON.stringify(db));window._storageCritical=false;return;}catch(_){}}
+    // r117: في وضع الأوفلاين كمان كل حفظ بيتكتب نسخة كاملة في IndexedDB (مرآة cacheLocal)؛ الرسالة المخيفة بتظهر بس لو IndexedDB نفسها فشلت
+    if(key==='hesaby_cache_offline'&&typeof indexedDB!=='undefined'){window._snsLsQuotaHit=true;return;}
     // r89: في الحساب الأونلاين النسخة الكاملة بتتحفظ في IndexedDB (والخادم)، فـlocalStorage المليان مش خطر:
     // نشيل النسخة القديمة منه عشان دفعة المزامنة تلاقي مكان، ومن غير رسالة «الذاكرة ممتلئة تمامًا» المخيفة.
     if(key!=='hesaby_cache_offline'&&typeof indexedDB!=='undefined'){
@@ -4891,7 +4909,7 @@ function snsOwnerMarginRows(from,to,branch){
     const items=(row.items||[]).map(item=>{
       const line=original?.items?.find((line,i)=>(line.lineId||String(i))===item.lineId)||
         original?.items?.find(line=>line.pid===item.pid);
-      return {...item,reportCost:line?.cost};
+      return {...item,reportCost:line?.cost??item.cost};
     });
     add(row,'returns',items.length?items:[{}],-(+row.total||0),-(+row.cost||0));
   }
@@ -6494,7 +6512,8 @@ function posUpdateTotals(){const di=document.getElementById('posDisc');if(!di)re
   const advanceHint=document.getElementById('snsAdvanceHint');
   const advance=snsAdvanceForCart(T.total,T.tip);
   if(advanceHint)advanceHint.innerHTML=advance?`<div class="tt"><span>${L('عربون مستخدم','Advance applied')}</span><b>${money(advance)}</b></div>
-    <div class="tt"><span>${L('المستحق الآن بعد العربون','Due now after advance')}</span><b>${money(r2(T.total-advance))}</b></div>`:'';
+    <div class="tt"><span>${L('المستحق الآن بعد العربون','Due now after advance')}</span><b>${money(r2(T.total-advance))}</b></div>`:''
+  if(advanceHint)advanceHint.innerHTML+=snsExchangeHintHtml(T.total);
 
   // الربح الحي — للمدير فقط + عند تفعيل الإعداد (عرض فقط، لا يمس منطق البيع)
   try{var pr2=document.getElementById('posProfitRow');
@@ -7130,6 +7149,7 @@ function posCheckout(){
       return toast(L('اختار تاريخ استحقاق من اليوم أو بعده','Choose a due date of today or later'),'err');
     if(dueNow>0){if(!cid)return toast(L('اختر عميلًا مسجّلًا للبيع الآجل','Select a registered customer for credit'),'err');
       const _cp=findCustomer(cid);if(!_cp)return toast(L('اختر عميلًا مسجّلًا للبيع الآجل','Select a registered customer for credit'),'err');
+      if(_cp.creditStop)return toast(`${L('البيع بالأجل موقوف للعميل ده','Credit is suspended for this customer')} (${_cp.name}). ${L('ادفع كاش، أو المالك يشيل الإيقاف من «تعديل البيانات».','Pay now, or the owner can lift it from Edit details.')}`,'err');
       if(_cp.creditLimit>0&&((_cp.balance||0)+dueNow)>_cp.creditLimit&&!(window._snsCreditLimitOverride&&isManager()))return toast(`${L('تجاوز حد الائتمان','Credit limit exceeded')} — ${L('الحد','Limit')}: ${money(_cp.creditLimit)} · ${L('عليه حاليًا','Current balance')}: ${money(_cp.balance||0)}`,'err');}
     const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
     const cost=items.reduce((s,i)=>s+i.cost*i.qty,0);const party=cid?findCustomer(cid):null;let _ptsU=0,_ptsV=0;if(window.posPointsUse&&party&&posPointsUse.cid===party.id&&(T.ptsVal||0)>0){_ptsV=T.ptsVal;const pv=db.settings.loyaltyValue||0.1;_ptsU=Math.min(party.points||0,Math.ceil(_ptsV/pv));}let _wal=(T.walVal||0),_wel=(T.welVal||0);
@@ -7145,7 +7165,7 @@ function posCheckout(){
       reservation.depositApplied=r2((reservation.depositApplied||0)+advance);
       if(!shipment.stock.length)reservation.status='sold';
     }
-    snsPostInvoice(rec,'sale');db.sales.push(rec);sourceQuotes.forEach(q=>{q.status='converted';});try{typeof fatEmit==='function'&&fatEmit('sale:completed',rec);}catch(_e){}saleStockOut(items,`بيع #${rec.no}`,rec.id);if(payMethod==='split'){if(splitCash>0)addCash('in',splitCash,`POS #${rec.no} · نقدي`,rec.id,'cash');if(splitCard>0)addCash('in',splitCard,`POS #${rec.no} · بطاقة`,rec.id,_splitAcct);}else if(paidNow>0){addCash('in',paidNow,`POS #${rec.no}`,rec.id,_payAcct);}if(dueNow>0&&party){rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=r2(rec.balanceBefore+dueNow);party.balance=(party.balance||0)+dueNow;}
+    snsPostInvoice(rec,'sale');db.sales.push(rec);window._snsExchange=null;/* r118: الاستبدال خلص */sourceQuotes.forEach(q=>{q.status='converted';});try{typeof fatEmit==='function'&&fatEmit('sale:completed',rec);}catch(_e){}saleStockOut(items,`بيع #${rec.no}`,rec.id);if(payMethod==='split'){if(splitCash>0)addCash('in',splitCash,`POS #${rec.no} · نقدي`,rec.id,'cash');if(splitCard>0)addCash('in',splitCard,`POS #${rec.no} · بطاقة`,rec.id,_splitAcct);}else if(paidNow>0){addCash('in',paidNow,`POS #${rec.no}`,rec.id,_payAcct);}if(dueNow>0&&party){rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=r2(rec.balanceBefore+dueNow);party.balance=(party.balance||0)+dueNow;}
     if(_wal>0&&party){walletPush(party,'use',_wal,L('استخدام في فاتورة','Used on sale')+' #'+rec.no,rec.id);}
     if(_ptsU>0&&party){party.points=Math.max(0,(party.points||0)-_ptsU);}if(party)awardPoints(party,T.total);refProcess(party,rec);bumpOps();
     logAudit(L('بيع كاشير','POS sale'),`${invNo(rec)} — ${money(T.total)}`);try{if(typeof fatTrackEvent==='function')fatTrackEvent('sale',money(T.total));}catch(_e){}const savedSale=save();
@@ -10610,6 +10630,13 @@ function saveProduct(id,allowDuplicateSku=false){
   const byWeight=document.getElementById('f_byweight').checked;
   const presets=g('f_presets').split(',').map(x=>Math.round(+x.trim())).filter(x=>x>0);
   const variants=prodVariants.map(v=>({name:(v.name||'').trim(),extra:+v.extra||0})).filter(v=>v.name);
+  // r117 (خريطة #21): تغيير وحدة صنف عليه رصيد بيغيّر الاسم بس — 30 متر هتبقى «30 ياردة» من غير تحويل. نوضّح قبل الحفظ
+  {const old=id&&db.products.find(x=>x.id===id),field=document.getElementById('f_unit'),next=(field?.value||'').trim();
+    if(old&&field&&field.offsetParent&&!window.__snsUnitOk&&next&&(old.unit||'')&&next!==old.unit&&Math.abs(+old.qty||0)>0){
+      confirmBox(L('الرصيد الحالي','Current stock')+' '+fmtQty(old.qty)+' '+old.unit+' '+L('هيتكتب','will read')+' '+fmtQty(old.qty)+' '+next+' — '+
+        L('الكمية مش بتتحوّل لوحدها. لو الوحدة الجديدة مقاسها مختلف (زي متر وياردة)، اعمل جرد للصنف بعد الحفظ. أكمّل؟','The quantity is not converted. If the new unit differs in size, count this item after saving. Continue?'))
+        .then(ok=>{if(!ok)return;window.__snsUnitOk=1;try{saveProduct(id,allowDuplicateSku);}finally{window.__snsUnitOk=0;}});
+      return;}}
   const components=(window._compEdit||[]).filter(function(c){return c.pid&&(+c.qty||0)>0;}).map(function(c){return {pid:c.pid,qty:+c.qty};});
   var _selType=g('f_itemType')||'simple';
   // تنبيه لطيف: وجبة من غير مكونات
@@ -11677,6 +11704,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
     if(!posStockAvailable(lines,branch,original?.items||[]))return;
     const cost=items.reduce((s,i)=>s+i.cost*i.qty,0);const party=partyId?findCustomer(partyId):null;if(due>0&&!party)return toast(L('اختر عميلًا للآجل','Select a customer for credit'),'err');
     const origDue=editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.customerId===partyId?(editSaleCtx.orig.dueAmount||0):0;
+    if(due>origDue&&party&&party.creditStop)return toast(`${L('البيع بالأجل موقوف للعميل ده','Credit is suspended for this customer')} (${party.name}). ${L('سجّلها مدفوعة، أو المالك يشيل الإيقاف من «تعديل البيانات».','Record it as paid, or the owner can lift it from Edit details.')}`,'err');
     if(due>0&&party&&party.creditLimit>0&&(party.balance-origDue+due)>party.creditLimit)return toast(`${L('تجاوز حد الائتمان','Credit limit exceeded')} (${money(party.creditLimit)})`,'err');
     let saleId=uid(),src=original?.source||'invoice',saleNo;
     if(correction){
@@ -12286,7 +12314,7 @@ function snsReceiptPriceSource(invoice){
     return deny('تصحيح السعر للمالك من مخزن الاستلام.','The owner must correct the price from the receiving warehouse.');
   if(!invoice.posting||invoice.priceAdjustment||snsReceiptPriceDocument(invoice.id)||snsInvoiceReturns(invoice,'purchase').length||
     !findSupplier(invoice.supplierId)||+invoice.vat!==0||invoice.items.length!==1)
-    return deny('المسار ده لفاتورة صنف واحد بدون ضريبة أو مرتجع أو تصحيح سابق.','This path supports a single-item receipt with no tax, return or prior adjustment.');
+    return deny('المسار ده لفاتورة صنف واحد بدون ضريبة أو مرتجع أو تصحيح سابق.'+' لأي إشعار خصم أو فرق سعر تاني من المورد: كشف حساب المورد ← «⚖️ تصفية / تسوية الحساب» ← «خصم من المورد على اللي عليك».','This path supports a single-item receipt with no tax, return or prior adjustment.');
   if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||V2_CONFLICT_ORG===CURRENT_ORG||
     window._syncLock||V2_PENDING_BATCH||V2_SNAP.purchases?.[invoice.id]!==snapStr(invoice)))
     return deny('كمّل مزامنة الفاتورة قبل التصحيح.','Sync the receipt before correcting it.');
@@ -12294,7 +12322,7 @@ function snsReceiptPriceSource(invoice){
   if(!product||product.trackBatch||product.trackSerial||product.byWeight||upholsteryKind(product)||
     product.components?.length||line.stockFactor!==1||invoice.receiptCostBefore?.[line.pid]?.qty!==0||
     !Number.isSafeInteger(qty)||qty<=0||!(line.netAmount>0)||r2(line.netAmount)!==r2(invoice.total))
-    return deny('يلزم استلام موثّق لصنف بالقطعة بدأ من رصيد صفر.','The receipt must document a piece-count item starting from zero stock.');
+    return deny('يلزم استلام موثّق لصنف بالقطعة بدأ من رصيد صفر.'+' لأي إشعار خصم أو فرق سعر تاني من المورد: كشف حساب المورد ← «⚖️ تصفية / تسوية الحساب» ← «خصم من المورد على اللي عليك».','The receipt must document a piece-count item starting from zero stock.');
   const trace=snsTraceReceiptStock(invoice,product,line);
   if(!trace)return deny('حركة الصنف مش قابلة للمطابقة بالكامل مع الاستلام. راجع الجرد أو المرتجعات أو التكلفة مع المحاسب.',
     'The stock history does not reconcile completely to this receipt. Review counts, returns or cost with accounting.');
@@ -12373,7 +12401,9 @@ function snsReceiptPricePreview(form){
   const amount=r2(rate*source.qty-source.oldTotal);
   if(!Number.isFinite(amount)||!amount){target.textContent=L('مفيش فرق سعر للتسجيل.','There is no price difference.');return null;}
   if(amount<0&&!(Number(invoice.dueAmount)>=Math.abs(amount))){
-    target.textContent=L('التخفيض أكبر من المتبقي على الفاتورة. الحالة تحتاج إشعار دائن أو استرداد مستقل.','The decrease exceeds the invoice balance and needs a separate credit or cash refund.');
+    // r118 (خريطة #16): الرسالة بقت بتقول يروح فين — أغلب إشعارات الخصم بتيجي بعد ما الفاتورة اتدفعت
+    target.textContent=L('الفاتورة اتدفعت (أو الباقي عليها أقل من التخفيض)، فمش هينفع يتخصم منها. سجّل إشعار الخصم من كشف حساب المورد ← «⚖️ تصفية / تسوية الحساب» ← «خصم من المورد على اللي عليك».',
+      'The invoice is paid (or its balance is below the decrease). Record the credit note from the supplier statement → Settle account → Supplier discount.');
     return null;
   }
   const inventory=r2((rate-source.oldRate)*source.remaining);
@@ -13109,12 +13139,184 @@ function saveReturn(){
   }
   retCtx=null;
   save();closeModal();go('returns');toast(L('تم تسجيل المرتجع','Return recorded'));}
+// ===== r118 (قرارات أ وب وج): مرتجع من غير فاتورة — للمالك بس، بسبب إلزامي، والتكلفة بمتوسط التكلفة الحالي =====
+// البيع: الصنف بيرجع المخزن (القماش بيرجع «قصّة مرتجعة» لوحده زي مرتجع الفاتورة)، والفلوس ترجع من حساب أو تتخصم من حساب الورشة.
+// المورد: البضاعة بتطلع من المخزن، والمورد يخصمها من حسابه أو يرجّع فلوس.
+let snsFreeRet=null;
+function snsFreeReturnAllowed(){return isManager()&&(typeof fatCan!=='function'||fatCan('refund'));}
+function snsFreeReturnForm(kind,opts){
+  kind=kind==='purchase'?'purchase':'sale';opts=opts||{};
+  if(!snsFreeReturnAllowed())return toast(kind==='sale'
+    ?L('المرتجع من غير فاتورة للمالك بس. اعمل المرتجع من الفاتورة، أو اطلبه من صاحب المحل.','Returns without an invoice are owner-only. Return from the invoice, or ask the owner.')
+    :L('مرتجع المورد من غير فاتورة للمالك بس.','Supplier returns without an invoice are owner-only.'),'err');
+  if(!snsCanPost(today()))return;
+  if(kind==='purchase'&&!(db.suppliers||[]).length)return toast(L('ضيف المورد الأول من شاشة الموردين.','Add the supplier first.'),'err');
+  const isSale=kind==='sale';
+  snsFreeRet={kind,lines:[],exchange:!!opts.exchange&&isSale,q:''};
+  const branches=(db.branches||[]).length?db.branches:[{id:activeBranch(),name:L('المخزن','Warehouse')}];
+  const parties=(isSale?db.customers:db.suppliers).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  const accts=[['cash',L('الخزينة النقدية','Cash drawer')],...(db.banks||[]).map(b=>[b.id,b.name])];
+  openModal(`<div class="modal-h"><h3>${snsFreeRet.exchange?'🔄 '+L('استبدال','Exchange'):isSale?'↩️ '+L('مرتجع من غير فاتورة','Return without invoice'):'↪️ '+L('مرتجع للمورد من غير فاتورة','Supplier return without invoice')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <div class="modal-b" data-free-return="${kind}">
+    <div class="hint">${snsFreeRet.exchange?L('سجّل اللي الزبون رجّعه هنا. بعد الحفظ هتروح للكاشير تبيعله الجديد، والشاشة هتقولك الفرق بس.','Record what the customer brought back. Then sell the new items; the till shows only the difference.')
+      :isSale?L('زبون رجّع حاجة والفاتورة مش معاه. الصنف بيرجع المخزن بمتوسط التكلفة الحالي، والقماش بيرجع «قصّة مرتجعة» لوحده.','A customer returned goods without the invoice. Stock comes back at the current average cost; fabric comes back as a separate returned cut.')
+      :L('بضاعة راجعة للمورد من غير فاتورة شراء. بتطلع من المخزن بمتوسط التكلفة الحالي.','Goods going back to the supplier without a purchase invoice. They leave stock at the current average cost.')}</div>
+    <div class="grid2">
+      <label class="field">${isSale?L('الزبون أو الورشة','Customer or workshop'):L('المورد','Supplier')}<select id="fr_party" onchange="snsFreeRetRender()">
+        ${isSale?`<option value="">${L('زبون نقدي','Walk-in customer')}</option>`:''}${parties.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+      <label class="field">${isSale?L('يرجع على مخزن','Back to warehouse'):L('يطلع من مخزن','From warehouse')}<select id="fr_wh" onchange="snsFreeRetRender()">
+        ${branches.map(b=>`<option value="${esc(b.id)}"${b.id===activeBranch()?' selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
+    </div>
+    <label class="field">${L('ابحث عن الصنف','Find the item')}<input id="fr_q" autocomplete="off" placeholder="${L('اكتب اسم الصنف أو الكود','Type the item name or code')}" oninput="snsFreeRet.q=this.value;snsFreeRetFinder()"></label>
+    <div id="fr_finder" class="sns-free-ret-finder"></div>
+    <div id="fr_lines"></div>
+    <label class="field">${isSale?L('الفلوس','Money'):L('حساب المورد','Supplier account')}<select id="fr_mode" onchange="snsFreeRetRender()">
+      ${isSale?`<option value="refund">${L('ترجع للزبون من','Refund from')}…</option><option value="credit">${L('تتخصم من حساب الورشة','Deduct from the workshop account')}</option>`
+        :`<option value="credit">${L('المورد يخصمها من حسابه','Supplier deducts it from the account')}</option><option value="refund">${L('المورد رجّع فلوس في','Supplier refunded into')}…</option>`}</select></label>
+    <label class="field" id="fr_acct_wrap">${L('الحساب','Account')}<select id="fr_acct">${accts.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>
+    <label class="field">${L('السبب (إلزامي)','Reason (required)')}<input id="fr_reason" placeholder="${isSale?L('مثال: الزبون رجّع لون غلط ومعاهوش الفاتورة','e.g. wrong colour, no receipt'):L('مثال: بضاعة معيبة رجعت للمورد','e.g. defective goods sent back')}"></label>
+    <div id="fr_total" class="inv-totals"></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-primary" id="fr_save" onclick="snsSaveFreeReturn()">${snsFreeRet.exchange?L('سجّل المرتجع وكمّل البيع','Record and continue to sale'):L('تسجيل المرتجع','Record return')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
+  if(opts.customerId){const s=document.getElementById('fr_party');if(s)s.value=opts.customerId;}
+  snsFreeRetFinder();snsFreeRetRender();
+}
+function snsFreeRetProductProblem(p,kind){
+  if(!p)return L('الصنف مش موجود','Item not found');
+  if(p.trackBatch||p.trackSerial)return L('الصنف ده بتشغيلات أو سيريال. اعمل المرتجع من فاتورته.','This item is tracked by batch or serial. Return it from its invoice.');
+  if(kind==='purchase'&&p.components&&p.components.length)return L('الصنف المجمّع مابيرجعش للمورد. رجّع مكوّناته.','Bundles cannot go back to the supplier. Return the components.');
+  return '';
+}
+function snsFreeRetWhole(p){const kind=upholsteryKind(p);
+  if(snsFinishedBedding(kind)||snsCartonBoxes(p)||p.components?.length)return true;   // مخدات ومراتب وقطع فوم وكراتين ومجمّع: بالعدد
+  if(kind||p.byWeight)return false;                                                   // قماش وإسفنج بالمتر، والوزن: بكسور
+  return !snsAllowsFraction(p);}
+function snsFreeRetFinder(){
+  const box=document.getElementById('fr_finder');if(!box||!snsFreeRet)return;
+  const q=String(snsFreeRet.q||'').trim();
+  if(!q){box.innerHTML='';return;}
+  const key=window.snsPartyDupKey||(s=>String(s||'').toLowerCase());
+  const hits=db.products.filter(p=>!p.archived&&(key(p.name).includes(key(q))||String(p.sku||'')===q||String(p.barcode||'')===q)).slice(0,8);
+  box.innerHTML=hits.length?hits.map(p=>`<button type="button" class="btn btn-ghost sns-free-ret-hit" data-pid="${esc(p.id)}" onclick="snsFreeRetAdd(this.dataset.pid)">${esc(p.name)} <small>· ${fmtQty(p.qty)} ${esc(p.unit||'')}</small></button>`).join('')
+    :`<div class="hint">${L('مفيش صنف بالاسم ده','No matching item')}</div>`;
+}
+function snsFreeRetAdd(pid){
+  const p=findProduct(pid),problem=snsFreeRetProductProblem(p,snsFreeRet.kind);
+  if(problem)return toast(problem,'err');
+  if(!snsFreeRet.lines.some(l=>l.pid===pid))snsFreeRet.lines.push({pid,qty:1,price:r2(snsFreeRet.kind==='sale'?(+p.price||0):(+p.cost||0))});
+  snsFreeRet.q='';const q=document.getElementById('fr_q');if(q)q.value='';
+  snsFreeRetFinder();snsFreeRetRender();
+}
+function snsFreeRetSet(i,key,value){const l=snsFreeRet&&snsFreeRet.lines[i];if(!l)return;l[key]=snsNum(value);snsFreeRetRender(true);}
+function snsFreeRetDel(i){snsFreeRet.lines.splice(i,1);snsFreeRetRender();}
+function snsNum(v){const n=parseFloat(snsNormalizeNumberText?snsNormalizeNumberText(String(v)):String(v));return Number.isFinite(n)?n:0;}
+function snsFreeRetLineCost(p,qty){
+  if(p.components&&p.components.length)return r2(p.components.reduce((s,c)=>s+(+c.qty||0)*(+findProduct(c.pid)?.cost||0),0)*qty);
+  return r2((+p.cost||0)*qty);
+}
+function snsFreeRetRender(keepLines){
+  if(!snsFreeRet)return;
+  const isSale=snsFreeRet.kind==='sale';
+  const mode=document.getElementById('fr_mode'),party=document.getElementById('fr_party')?.value||'';
+  if(isSale&&mode){const credit=mode.querySelector('option[value="credit"]');credit.disabled=!party;if(!party&&mode.value==='credit')mode.value='refund';}
+  const wrap=document.getElementById('fr_acct_wrap');if(wrap)wrap.hidden=mode?.value!=='refund';
+  const total=r2(snsFreeRet.lines.reduce((s,l)=>s+l.qty*l.price,0));
+  if(!keepLines){const box=document.getElementById('fr_lines');if(box)box.innerHTML=snsFreeRet.lines.length?`<table class="sns-free-ret-lines"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الكمية','Qty')}</th><th>${isSale?L('سعر الرد','Refund price'):L('سعر الخصم من المورد','Supplier credit price')}</th><th></th></tr></thead><tbody>
+    ${snsFreeRet.lines.map((l,i)=>{const p=findProduct(l.pid);return `<tr><td data-label="${L('الصنف','Item')}">${esc(p?.name||'')}${snsFreeRetWhole(p)?`<small class="hint"> · ${L('بالعدد','whole units')}</small>`:''}</td>
+      <td data-label="${L('الكمية','Qty')}"><input type="text" inputmode="decimal" aria-label="${L('الكمية','Qty')}" value="${l.qty}" oninput="snsFreeRetSet(${i},'qty',this.value)"> ${esc(p?.unit||'')}</td>
+      <td data-label="${L('السعر','Price')}"><input type="text" inputmode="decimal" aria-label="${L('السعر','Price')}" value="${l.price}" oninput="snsFreeRetSet(${i},'price',this.value)"></td>
+      <td><button type="button" class="iconbtn" aria-label="${L('شيل الصنف','Remove item')}" onclick="snsFreeRetDel(${i})">🗑️</button></td></tr>`;}).join('')}</tbody></table>`
+    :`<div class="hint">${L('ابحث فوق وضيف الأصناف اللي راجعة.','Search above and add the returned items.')}</div>`;}
+  const t=document.getElementById('fr_total');
+  if(t)t.innerHTML=`<div class="row grand"><span>${isSale?(mode?.value==='credit'?L('هيتخصم من حساب الورشة','Deducted from workshop'):L('هترجع للزبون','Refund to customer')):(mode?.value==='credit'?L('هيتخصم من حساب المورد','Deducted from supplier'):L('المورد هيرجّع','Supplier refunds'))}</span><span>${money(total)}</span></div>`;
+}
+async function snsSaveFreeReturn(){
+  const ctx=snsFreeRet;if(!ctx||!snsFreeReturnAllowed())return;
+  if(!snsCanPost(today()))return;
+  const isSale=ctx.kind==='sale';
+  const partyId=document.getElementById('fr_party').value,wh=document.getElementById('fr_wh').value,mode=document.getElementById('fr_mode').value;
+  const acct=document.getElementById('fr_acct').value||'cash',reason=document.getElementById('fr_reason').value.trim();
+  const party=partyId?(isSale?findCustomer(partyId):findSupplier(partyId)):null;
+  if(!ctx.lines.length)return toast(L('ضيف صنف واحد على الأقل.','Add at least one item.'),'err');
+  if(!reason){document.getElementById('fr_reason').focus();return toast(L('اكتب سبب المرتجع — إلزامي عشان يبان في المراجعة.','Enter the reason — it is required for review.'),'err');}
+  if(!isSale&&!party)return toast(L('اختار المورد.','Choose the supplier.'),'err');
+  if(mode==='credit'&&!party)return toast(L('اختار الورشة اللي هيتخصم من حسابها، أو خلّيها «ترجع للزبون».','Choose the workshop, or refund the customer.'),'err');
+  if(!(db.branches||[]).some(b=>b.id===wh)&&(db.branches||[]).length)return toast(L('اختار المخزن.','Choose the warehouse.'),'err');
+  const need={};
+  for(const l of ctx.lines){
+    const p=findProduct(l.pid),problem=snsFreeRetProductProblem(p,ctx.kind);
+    if(problem)return toast(problem,'err');
+    if(!(l.qty>0))return toast(L('اكتب كمية أكبر من صفر لـ','Enter a quantity above zero for')+' '+p.name,'err');
+    if(!(l.price>=0))return toast(L('السعر مايبقاش سالب','Price cannot be negative')+' — '+p.name,'err');
+    if(snsFreeRetWhole(p)&&!Number.isSafeInteger(l.qty))return toast(p.name+': '+L('بيرجع بالعدد الصحيح بس (من غير كسور).','returns in whole units only.'),'err');
+    need[l.pid]=(need[l.pid]||0)+l.qty;
+  }
+  if(!isSale)for(const [pid,qty] of Object.entries(need)){const p=findProduct(pid);const have=snsWarehouseSellable(p,wh);
+    if(qty>have+1e-8)return toast(`${p.name}: ${L('المخزن فيه','the warehouse has')} ${fmtQty(have)} ${p.unit||''} ${L('بس. قلّل الكمية أو اختار المخزن التاني.','only. Lower the quantity or pick the other warehouse.')}`,'err');}
+  const total=r2(ctx.lines.reduce((s,l)=>s+l.qty*l.price,0));
+  const cost=r2(ctx.lines.reduce((s,l)=>s+snsFreeRetLineCost(findProduct(l.pid),l.qty),0));
+  if(isSale&&mode==='refund'){const have=acct==='cash'?cashBalance():bankBalance(acct);
+    if(total>have+1e-8)return toast(`${L('الحساب ده فيه','This account has')} ${money(have)} ${L('بس. اختار حساب تاني أو خلّيها تتخصم من حساب الورشة.','only. Pick another account or deduct it from the workshop.')}`,'err');}
+  const ok=await confirmBox(`${isSale?L('مرتجع من غير فاتورة','Return without invoice'):L('مرتجع للمورد من غير فاتورة','Supplier return without invoice')}${party?' — '+party.name:''}\n`+
+    ctx.lines.map(l=>{const p=findProduct(l.pid);return `• ${p.name}: ${fmtQty(l.qty)} ${p.unit||''} × ${money(l.price)}`;}).join('\n')+
+    `\n${L('الإجمالي','Total')}: ${money(total)}\n${L('السبب','Reason')}: ${reason}`);
+  if(!ok||snsFreeRet!==ctx)return;
+  const branch=(db.branches||[]).length?wh:activeBranch();
+  const rec={id:uid(),no:db.seq.ret++,date:today(),ts:new Date().toISOString(),branch,type:ctx.kind,noInvoice:true,refNo:'',refId:null,reason,
+    mode,...(mode==='refund'?{refundAcct:acct}:{}),...(party?{partyId:party.id}:{}),
+    partyName:party?party.name:L('نقدي','Cash'),...(ctx.exchange?{exchange:true}:{}),
+    items:ctx.lines.map((l,i)=>{const p=findProduct(l.pid);return {name:p.name,qty:l.qty,price:l.price,pid:l.pid,lineId:'f'+i,cost:+p.cost||0};}),
+    total,cost,vat:0,user:currentUserName()};
+  const cashBefore=db.cash.length;
+  db.returns.push(rec);
+  if(isSale){
+    const note=`مرتجع من غير فاتورة #${rec.no}`;
+    const cuts=[],plain=[];
+    rec.items.forEach(item=>{const p=findProduct(item.pid);if(upholsteryKind(p)==='fabric')cuts.push({line:{lineId:item.lineId,cost:+p.cost||0},source:p,length:item.qty,count:1});else plain.push({pid:item.pid,qty:item.qty});});
+    fatWithSaleBranch({branch},()=>{saleStockIn(plain,note,rec.id);if(cuts.length)snsReceiveFabricCuts(cuts,rec,note);});
+    if(mode==='credit')party.balance=r2((+party.balance||0)-total);
+    else addCash('out',total,`رد مرتجع من غير فاتورة #${rec.no}`,rec.id,acct);
+  }else{
+    rec.items.forEach(item=>fatWithSaleBranch({branch},()=>moveStock(item.pid,-item.qty,'out',`مرتجع للمورد من غير فاتورة #${rec.no}`,rec.id)));
+    if(mode==='credit')party.balance=r2((+party.balance||0)-total);
+    else addCash('in',total,`استرداد من المورد #${rec.no}`,rec.id,acct);
+  }
+  const cashLines=db.cash.slice(cashBefore).map(m=>snsPostingLine(snsCashAccount(m.acct),m.type==='in'?m.amount:-m.amount));
+  const lines=isSale?[snsPostingLine('4300',total),...(mode==='credit'?[snsPostingLine('1300',-total)]:cashLines),snsPostingLine('1400',cost),snsPostingLine('5100',-cost)]
+    :[snsPostingLine('1400',-cost),...(mode==='credit'?[snsPostingLine('2100',total)]:cashLines),snsPostingLine('5260',r2(cost-total))];
+  rec.posting={date:rec.date,lines:lines.filter(line=>line.debit||line.credit)};
+  logAudit(isSale?L('مرتجع من غير فاتورة','Return without invoice'):L('مرتجع للمورد من غير فاتورة','Supplier return without invoice'),`#${rec.no} — ${money(total)} — ${reason}`);
+  snsFreeRet=null;
+  if(ctx.exchange){
+    window._snsExchange={retId:rec.id,no:rec.no,amount:total,mode,customerId:party?.id||'',salesAt:db.sales.length};
+    save();closeModal();go('pos');
+    if(party){const s=document.getElementById('posCustomer');if(s){s.value=party.id;s.dispatchEvent(new Event('change',{bubbles:true}));}}
+    toast(L('اتسجّل المرتجع. ضيف الأصناف الجديدة، والشاشة هتقولك الفرق.','Return recorded. Add the new items; the till shows the difference.'));
+    return rec;
+  }
+  save();closeModal();go('returns');toast(L('تم تسجيل المرتجع','Return recorded')+' #'+rec.no);
+  return rec;
+}
+// ج) الاستبدال: سطر في سلة الكاشير بيقول الفرق بس
+function snsExchangeHintHtml(total){
+  const ex=window._snsExchange;if(!ex)return '';
+  if(db.sales.length>ex.salesAt){window._snsExchange=null;return '';}
+  const diff=r2(total-ex.amount);
+  const credit=ex.mode==='credit';
+  return `<div class="sns-exchange-hint" data-exchange="${esc(ex.retId)}"><div class="tt"><span>🔄 ${L('استبدال','Exchange')} · ${L('مرتجع','return')} #${ex.no}</span><b>${money(ex.amount)}</b></div>
+    <div class="tt grand-diff"><span>${credit?L('اتخصم من حساب الورشة. البيع الجديد يتسجّل عادي.','Already deducted from the workshop account.'):diff>=0?L('الزبون يدفع الفرق','Customer pays the difference'):L('ترجع للزبون الفرق','Give the customer back')}</span><b>${credit?'':money(Math.abs(diff))}</b></div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="window._snsExchange=null;posUpdateTotals&&posUpdateTotals()">${L('إخفاء','Hide')}</button></div>`;
+}
 views.returns=()=>{const sR=db.returns.filter(r=>r.type==='sale').reduce((s,r)=>s+r.total,0),pR=db.returns.filter(r=>r.type==='purchase').reduce((s,r)=>s+r.total,0);
-  document.getElementById('content').innerHTML=`<div class="hint">↩️ ${L('سجّل مرتجعًا من زر «↩️» بجانب أي فاتورة.','Create a return from the ↩️ button next to any invoice.')}</div>
+  // r118: مرتجع من غير فاتورة (بيع ومورد) والاستبدال — للمالك بس، والكاشير بيشوف ليه مقفول
+  document.getElementById('topActions').innerHTML=snsFreeReturnAllowed()
+    ?`<button class="btn btn-primary" onclick="snsFreeReturnForm('sale')">↩️ ${L('مرتجع من غير فاتورة','Return without invoice')}</button><button class="btn btn-blue" onclick="snsFreeReturnForm('sale',{exchange:true})">🔄 ${L('استبدال','Exchange')}</button><button class="btn btn-ghost" onclick="snsFreeReturnForm('purchase')">↪️ ${L('مرتجع للمورد من غير فاتورة','Supplier return without invoice')}</button>`
+    :`<button class="btn btn-ghost" onclick="snsFreeReturnForm('sale')" aria-disabled="true">↩️ ${L('مرتجع من غير فاتورة','Return without invoice')} · ${L('للمالك بس','owner only')}</button>`;
+  document.getElementById('content').innerHTML=`<div class="hint">↩️ ${L('سجّل مرتجعًا من زر «↩️» بجانب أي فاتورة. ولو الفاتورة مش موجودة، المالك يستخدم «مرتجع من غير فاتورة».','Create a return from the ↩️ button next to any invoice. Without an invoice, the owner uses Return without invoice.')}</div>
     <div class="cards" style="grid-template-columns:repeat(2,1fr)"><div class="card kpi-2"><div class="lbl">${L('مرتجعات البيع','Sales Returns')}</div><div class="val" style="font-size:21px;color:var(--accent)">${money(sR)}</div></div><div class="card kpi-1"><div class="lbl">${L('مرتجعات الشراء','Purchase Returns')}</div><div class="val" style="font-size:21px">${money(pR)}</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${L('سجل المرتجعات','Returns Log')}</h3></div><div class="panel-b">
     ${db.returns.length?`<table class="sns-ret-cards"><thead><tr><th>#</th><th>${L('النوع','Type')}</th><th>${L('التاريخ','Date')}</th><th>${L('الأصلية','Ref')}</th><th>${L('الطرف','Party')}</th><th>${L('القيمة','Value')}</th></tr></thead><tbody>
-    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">#${r.refNo}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
+    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">${r.noInvoice?`<span class="badge warn">${r.exchange?L('استبدال','Exchange'):L('من غير فاتورة','No invoice')}</span> <small>${esc(r.reason||'')}</small>`:'#'+r.refNo}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
 
 /* Quotes */
 views.quotes=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="invoiceForm('quote')">+ ${L('عرض سعر','Quotation')}</button>`;
@@ -13777,14 +13979,14 @@ async function snsPBApply(button){
   button.disabled=true;
   try{
     if(!await snsPBAllowed()||!active())throw new Error(L('صلاحية الأرصدة غير متاحة','Balance management permission unavailable'));
-    await save();
+    await snsWaitForSync(org); // r117: كان بيعمل save() ويرفض لو المزامنة لسه شغالة
     if(!active()||window._syncLock||snsReadOutbox()||V2_CONFLICT_ORG===org)
       throw new Error(L('أكمل مزامنة العمليات السابقة ثم أعد المعاينة','Finish syncing earlier changes and preview again'));
     if(rows.some(entry=>entry.party&&!db[session.kind].some(p=>p.id===entry.payload.id&&
       r2(+p.balance||0)===entry.payload.expected&&(p.partyBalance?.ref||'')===entry.payload.expectedRef)))
       throw new Error(L('الرصيد اتغير بعد المعاينة. أعد المعاينة.','Balance changed after preview. Preview again.'));
-    const response=await sb.rpc('sns_apply_party_balances',{p_org:org,p_kind:session.kind,p_date:date,p_reference:reference,
-      p_mode:mode,p_counterpart:counterpart,p_rows:rows.map(entry=>entry.payload)});
+    const response=await snsPartyBalancesRpc({p_org:org,p_kind:session.kind,p_reference:reference,
+      p_mode:mode,p_counterpart:counterpart,p_rows:rows.map(entry=>entry.payload)},date);
     if(response.error){
       const code=response.error.message;
       const messages={
@@ -13889,6 +14091,25 @@ async function snsSettleAccount(kind,id){
   </div><div class="modal-f"><button type="submit" class="btn btn-primary">${L('سجّل التسوية','Post settlement')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
   snsSettlePreview(document.querySelector('[data-settle-account]'));
 }
+// r116/r117: قبل أي قيد أرصدة على الخادم نستنى المزامنة اللي شغالة تخلص (لحد ~10 ثواني)، عشان الخادم يقارن بالرصيد الصح
+async function snsWaitForSync(org){
+  for(let i=0;i<50;i++){
+    if(!window._syncLock&&!snsReadOutbox()&&!V2_PENDING_BATCH)break;
+    if(window._syncLock)await new Promise(r=>setTimeout(r,200));else await save();
+    if(V2_CONFLICT_ORG===org)break;
+  }
+  if(!window._syncLock)await save();
+}
+// r117: نداء sns_apply_party_balances بتاريخ القاهرة، ولو الخادم لسه بالـUTC القديم بنعيد بتاريخه
+async function snsPartyBalancesRpc(args,date){
+  const day=date||today(),utcDay=new Date().toISOString().slice(0,10);
+  let response=await sb.rpc('sns_apply_party_balances',{...args,p_date:day});
+  if(response.error&&/SNS_BALANCE_INVALID/.test(response.error.message||'')&&day>utcDay){
+    response=await sb.rpc('sns_apply_party_balances',{...args,p_date:utcDay});
+    if(!response.error)window._snsServerDateLag=true;
+  }
+  return response;
+}
 async function snsSaveSettleAccount(form){
   if(form.dataset.busy)return;
   const plan=snsSettlePlan(form);if(!plan||plan.error)return toast(plan?.error||L('راجع البيانات','Review the form'),'err');
@@ -13917,19 +14138,14 @@ async function snsSaveSettleAccount(form){
     if(Math.abs(change)>=0.005){
       window.fatEnsureAccounts?.();
       // السداد اللي فوق بيبدأ مزامنة — نستنى تخلص (لحد ~10 ثواني) قبل قيد التسوية، عشان الخادم يقارن بالرصيد الصح
-      for(let i=0;i<50;i++){
-        if(!window._syncLock&&!snsReadOutbox()&&!V2_PENDING_BATCH)break;
-        if(window._syncLock)await new Promise(r=>setTimeout(r,200));else await save();
-        if(V2_CONFLICT_ORG===org)break;
-      }
-      if(!window._syncLock)await save();
+      await snsWaitForSync(org);
       if(org!==CURRENT_ORG||user!==CURRENT_UID)return;
       if(window._syncLock||snsReadOutbox()||V2_CONFLICT_ORG===org)throw new Error(L('كمّل مزامنة العمليات اللي قبلها وجرّب تاني.','Finish syncing earlier changes and try again.'));
       const target=snsSettleTarget(kind,plan.after);
       const ref=(reason.replace(/\s+/g,' ').slice(0,70)+' · '+(isC?'C':'S')+'-'+today().replace(/-/g,'')+'-'+uid().slice(-5)).slice(0,100);
-      // دالة الخادم بترفض تاريخ بعد current_date بتاعها (UTC): بين 12 و2 الفجر بتوقيت القاهرة تاريخنا قدّامه بيوم، فبنبعت تاريخ الخادم
-      const utcDay=new Date().toISOString().slice(0,10),postDate=today()>utcDay?utcDay:today();
-      const response=await sb.rpc('sns_apply_party_balances',{p_org:org,p_kind:kind,p_date:postDate,p_reference:ref,p_mode:'replace',
+      // r117: بنبعت تاريخ النهارده بتوقيت القاهرة. خادم من غير sns-r117-cairo-date.sql بيقارن بـUTC فبيرفضه بين 12 و2 الفجر،
+      // ساعتها بس بنعيد بتاريخ الخادم (نفس حل r116) — فالشاشة شغالة قبل وبعد تركيب الـSQL.
+      const response=await snsPartyBalancesRpc({p_org:org,p_kind:kind,p_reference:ref,p_mode:'replace',
         p_counterpart:SNS_SETTLE_COUNTER[kind][change<0?'down':'up'],
         p_rows:[{id,due:target.due,credit:target.credit,expected:r2(+fresh.balance||0),expectedRef:fresh.partyBalance?.ref||''}]});
       if(response.error){const code=response.error.message;
@@ -13951,6 +14167,7 @@ views.customers=()=>{
   document.getElementById('topActions').innerHTML=`
     <button type="button" class="btn btn-primary" onclick="partyForm('customer')">+ ${L('عميل جديد','New customer')}</button>
     <button type="button" class="btn btn-ghost" onclick="receivablesAging()">${L('ذمم العملاء','Receivables')}</button>
+    <button type="button" class="btn btn-ghost" onclick="snsAllStatements()">📑 ${L('كشوف الورش','All statements')}</button>
     <button type="button" class="btn btn-ghost" onclick="snsImportOptions('customers')">${L('استيراد العملاء','Import customers')}</button>
     <button type="button" class="btn btn-ghost" onclick="snsPBSetup('customers')">${L('مطابقة الأرصدة','Reconcile balances')}</button>
     <button type="button" class="btn btn-ghost" onclick="snsCustomerTools(this)">${L('أدوات العملاء','Customer tools')}</button>`;
@@ -13990,7 +14207,7 @@ function renderCustomersList(){
     ?`<table class="sns-cust-table"><thead><tr><th>${L('الاسم','Name')}</th><th>${L('الهاتف','Phone')}</th>${snsPartyBalanceColumns()}${loyOn?`<th>${L('النقاط','Points')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
     <tbody>${list.slice(0,_cap('customers')).map(c=>{
       const balance=+c.balance||0;
-      const [status,style]=c.creditLimit>0&&balance>=c.creditLimit?[L('تخطى الحد','Over limit'),'danger']
+      const [status,style]=c.creditStop?[L('آجل موقوف','Credit suspended'),'danger']:c.creditLimit>0&&balance>=c.creditLimit?[L('تخطى الحد','Over limit'),'danger']
         :balance>0?[L('مدين لك','Owes you'),'warn']:balance<0?[L('دفع مقدمًا','Prepaid'),'info']:[L('صفر','Zero'),'ok'];
       return `<tr>
         <td class="sns-c-name"><b>${esc(c.name)}</b>${tierBadge(c)}<div class="hint"><bdi>${esc(snsPartyCode('customer',c.id))}</bdi></div>
@@ -14332,6 +14549,7 @@ function partyForm(kind,id){const isC=kind==='customer';const list=isC?db.custom
     <span title="${isC?L('موجب: العميل مدين لك. سالب: للعميل رصيد عندك.','Positive: customer owes you. Negative: customer credit.'):L('موجب: عليك للمورد. سالب: مبلغ مقدّم عند المورد.','Positive: payable to supplier. Negative: supplier advance.')}" style="cursor:help;color:var(--primary);font-size:11px;font-weight:400;margin-right:4px">ℹ️ ${isC?L('(+ عليه / - له)','(+ owes / - credit)'):L('(+ عليك للمورد / - مقدّم عند المورد)','(+ supplier payable / - supplier advance)')}</span>
     </label><input id="p_bal" ${id?'readonly':''} type="number" inputmode="decimal" value="${p.balance||0}" placeholder="0"></div>
   ${isC?`<div class="field"><label>${L('حد الائتمان (0 = بدون حد)','Credit limit (0 = none)')}</label><input id="p_climit" type="number" inputmode="decimal" value="${p.creditLimit||0}"></div>`:'<div class="field"></div>'}</div>
+  ${isC?`<label class="sns-pos-tick" style="display:flex;gap:8px;align-items:center;min-height:44px"><input id="p_cstop" type="checkbox" ${p.creditStop?'checked':''} ${isManager()?'':'disabled'}> ${L('إيقاف البيع بالأجل للعميل ده (يشتري كاش بس)','Suspend credit sales (cash only)')}${isManager()?'':' · '+L('للمالك بس','owner only')}</label>`:''}
   ${isC?`<div class="grid2"><div class="field"><label>${L('التصنيف','Category')}</label><select id="p_tier" aria-label="${L('تصنيف العميل','Customer category')}">
     ${snsCustomerGroups().map(([tier,label])=>`<option value="${tier}" ${(p.tier||'')===tier?'selected':''}>${esc(label)}</option>`).join('')}
     ${p.tier&&!snsCustomerGroups().some(([tier])=>tier===p.tier)?`<option value="${esc(p.tier)}" selected>${esc(p.tier)}</option>`:''}</select></div>
@@ -14348,7 +14566,7 @@ function snsMarkOpeningParty(party){
 }
 async function saveParty(kind,id){const name=document.getElementById('p_name').value.trim();if(!name)return toast(L('اكتب الاسم','Enter name'),'err');
   const d={name,phone:document.getElementById('p_phone').value.trim(),phone2:((document.getElementById('p_phone2')||{}).value||'').trim(),address:document.getElementById('p_addr').value.trim(),address2:((document.getElementById('p_addr2')||{}).value||'').trim(),balance:+document.getElementById('p_bal').value||0};
-  if(kind==='customer'){d.creditLimit=+document.getElementById('p_climit').value||0;d.tier=document.getElementById('p_tier').value||'';d.bday=document.getElementById('p_bday').value||'';}
+  if(kind==='customer'){d.creditLimit=+document.getElementById('p_climit').value||0;if(isManager())d.creditStop=!!document.getElementById('p_cstop')?.checked;d.tier=document.getElementById('p_tier').value||'';d.bday=document.getElementById('p_bday').value||'';}
   const discountInput=document.getElementById('p_invoiceDiscount');
   if(kind==='customer'&&discountInput&&isManager()){
     const pct=r2(+discountInput.value);
@@ -14524,8 +14742,8 @@ function snsPartyStatementRows(kind,party){
   }
   for(const row of db.returns){
     rowTs=String(row.ts||row.date+'T23:59:59');
-    if(row.type===sourceKind&&byId.has(row.refId)){
-      fromPosting(row.date,(row.priceAdjustment?L('إشعار دائن لفرق سعر شراء','Purchase price credit'):L('مرتجع','Return'))+
+    if(row.type===sourceKind&&(byId.has(row.refId)||row.noInvoice&&row.partyId===party.id)){
+      fromPosting(row.date,(row.priceAdjustment?L('إشعار دائن لفرق سعر شراء','Purchase price credit'):row.noInvoice?L('مرتجع من غير فاتورة','Return without invoice'):L('مرتجع','Return'))+
         ' #'+row.no,row.posting?.lines);
     }
   }
@@ -14638,6 +14856,51 @@ function statement(kind,id){
   document.getElementById('modal').classList.add('sns-invoice-preview');
 }
 
+// ===== r118 (قرار د): كشوف حساب كل الورش اللي عليها فلوس — طباعة واحدة (كل ورشة في صفحة) وواتساب جنب كل ورشة =====
+function snsDebtorWorkshops(){return db.customers.filter(c=>r2(+c.balance||0)>0).sort((a,b)=>(+b.balance||0)-(+a.balance||0));}
+function snsStatementSheetHtml(c){
+  let bal=0;
+  const rows=snsPartyStatementRows('customer',c).map(r=>{bal=r2(bal+(+r.debit||0)-(+r.credit||0));
+    return `<tr><td>${dsp(r.date)}</td><td>${esc(r.desc)}</td><td class="t-num">${+r.debit?money(r.debit):''}</td><td class="t-num">${+r.credit?money(r.credit):''}</td><td class="t-num">${money(bal)}</td></tr>`;}).join('');
+  return `<section class="sns-all-st-sheet"><div class="sns-all-st-head"><h2>${esc(db.settings.company||'')}</h2>
+      <div>${L('كشف حساب','Statement')}: <b>${esc(c.name)}</b>${c.phone?' · <bdi>'+esc(c.phone)+'</bdi>':''}</div>
+      <div class="hint">${L('تاريخ الكشف','Statement date')} <bdi>${esc(dsp(today()))}</bdi></div></div>
+    <table class="sns-st-table"><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('البيان','Description')}</th><th>${L('مدين','Debit')}</th><th>${L('دائن','Credit')}</th><th>${L('الرصيد (عليه)','Balance (owed)')}</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="inv-totals"><div class="row grand"><span>${L('المستحق على الورشة','Owed by the workshop')}</span><span>${money(c.balance)}</span></div></div>
+    <div class="sns-credit-sign sns-st-sign"><div><span>${L('اطلعت على الكشف وأوافق على الرصيد — توقيع العميل','Reviewed and agreed — customer signature')}</span><i></i></div></div></section>`;
+}
+function snsStatementWaText(c){
+  const rows=snsPartyStatementRows('customer',c).slice(-5);
+  return `${L('السلام عليكم','Hello')} ${c.name}\n${L('كشف حساب من','Statement from')} ${db.settings.company||''} — ${dsp(today())}\n`+
+    (rows.length?L('آخر الحركات','Latest movements')+':\n'+rows.map(r=>`• ${dsp(r.date)} ${r.desc}: ${+r.debit?'+'+money(r.debit):'-'+money(r.credit)}`).join('\n')+'\n':'')+
+    `${L('المستحق عليك','Amount due')}: ${money(c.balance)}\n${L('شكرًا لتعاملك معانا','Thank you')}`;
+}
+function snsStatementWa(id){
+  const c=findCustomer(id);if(!c)return;
+  if(!waNumber(c.phone))return toast(L('مفيش رقم تليفون للورشة دي. ضيفه من «تعديل البيانات» وابعت تاني.','No phone for this workshop. Add it from Edit details and send again.'),'err');
+  waSendMsg(c.phone,snsStatementWaText(c),{title:L('كشف حساب','Statement')+' — '+c.name});
+}
+function snsAllStatements(){
+  const list=snsDebtorWorkshops();
+  if(!list.length)return toast(L('مفيش ورشة عليها فلوس دلوقتي.','No workshop owes money right now.'),'ok');
+  const total=r2(list.reduce((s,c)=>s+(+c.balance||0),0));
+  openModal(`<div class="modal-h no-print"><h3>📑 ${L('كشوف حساب الورش اللي عليها فلوس','Statements of workshops that owe')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <div class="modal-b">
+    <div class="no-print">
+      <div class="cards sns-balance-strip"><div class="card kpi-1"><div class="lbl">${L('عدد الورش','Workshops')}</div><div class="val">${list.length}</div></div>
+        <div class="card kpi-2"><div class="lbl">${L('إجمالي المستحق','Total owed')}</div><div class="val">${money(total)}</div></div></div>
+      <table class="sns-all-st-list"><thead><tr><th>${L('الورشة','Workshop')}</th><th>${L('عليها','Owes')}</th><th></th></tr></thead><tbody>
+      ${list.map(c=>`<tr data-cust="${esc(c.id)}"><td data-label="${L('الورشة','Workshop')}"><b>${esc(c.name)}</b>${c.phone?` <small><bdi>${esc(c.phone)}</bdi></small>`:` <small class="hint">${L('مفيش رقم','no phone')}</small>`}</td>
+        <td class="t-num" data-label="${L('عليها','Owes')}">${money(c.balance)}</td>
+        <td><div class="row-acts"><button type="button" class="btn btn-ghost btn-sm" data-id="${esc(c.id)}" onclick="closeModal();statement('customer',this.dataset.id)">📄 ${L('الكشف','Statement')}</button>
+          <button type="button" class="btn btn-sm ${waNumber(c.phone)?'btn-primary':'btn-ghost'}" data-id="${esc(c.id)}" data-wa="1" onclick="snsStatementWa(this.dataset.id)">💬 ${L('واتساب','WhatsApp')}</button></div></td></tr>`).join('')}</tbody></table>
+      <div class="hint">${L('«طباعة الكل» بتطلع كل ورشة في صفحة لوحدها. ولو عايزها ملف واحد تبعته، اختار من نافذة الطباعة «حفظ كملف» بدل الطابعة.','“Print all” puts each workshop on its own page. Choose “Save as PDF” in the print window for one file.')}</div>
+    </div>
+    <div id="printArea" class="sns-all-st-print">${list.map(snsStatementSheetHtml).join('')}</div>
+  </div>
+  <div class="modal-f"><button type="button" class="btn btn-primary" onclick="window.print()">🖨️ ${L('طباعة الكل أو حفظها ملف','Print all / PDF')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
+}
+
 /* Treasury */
 views.treasury=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="cashForm('in')">+ ${L('إيداع','Deposit')}</button><button class="btn btn-accent" onclick="cashForm('out')">- ${L('صرف','Withdraw')}</button><button class="btn btn-blue" onclick="transferForm()">🔁 ${L('تحويل','Transfer')}</button><button class="btn btn-ghost" onclick="bankForm()">🏦 ${L('حساب بنكي','Bank account')}</button>`;
   const inT=db.cash.filter(c=>c.type==='in').reduce((s,c)=>s+c.amount,0),outT=db.cash.filter(c=>c.type==='out').reduce((s,c)=>s+c.amount,0);
@@ -14713,6 +14976,7 @@ function cashForm(type){const acctSel=db.banks.length?`<div class="field"><label
     <select id="c_offset"><option value="">${L('اختر نوع الحركة','Choose the transaction type')}</option>
       <option value="${type==='in'?'3100':'3200'}">${type==='in'?L('إيداع من المالك','Owner contribution'):L('مسحوبات المالك','Owner withdrawal')}</option>
       <option value="${type==='in'?'4200':'5200'}">${type==='in'?L('إيراد آخر','Other income'):L('مصروف تشغيلي','Operating expense')}</option>
+      <option value="2400">${type==='in'?L('قرض أو سلفة للمحل (هترجعها)','Loan to the shop (to be repaid)'):L('سداد قرض أو سلفة','Loan repayment')}</option>
     </select>
   </div><div class="field"><label>${L('المبلغ','Amount')}</label><input id="c_amt" type="number" inputmode="decimal"></div><div class="field"><label>${L('البيان','Description')}</label><input id="c_note"></div></div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveCash('${type}')">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);}
@@ -14721,14 +14985,14 @@ function saveCash(type){
   const amount=r2(+document.getElementById('c_amt').value);
   if(!Number.isFinite(amount)||amount<=0)return toast(L('اكتب مبلغًا','Enter amount'),'err');
   const offset=document.getElementById('c_offset').value;
-  const valid=type==='in'?['3100','4200']:['3200','5200'];
+  const valid=type==='in'?['3100','4200','2400']:['3200','5200','2400'];
   if(!valid.includes(offset))return toast(L('اختر الحساب المقابل للحركة','Choose the counterpart account'),'err');
   const note=document.getElementById('c_note').value.trim()||L('حركة خزنة','Treasury movement');
   const account=document.getElementById('c_acct')?.value||'cash';
   addCash(type,amount,note,null,account);
   const movement=db.cash.at(-1);
   const signed=type==='in'?amount:-amount;
-  movement.cashPurpose=({3100:'ownerDeposit',3200:'ownerWithdrawal',4200:'otherIncome',5200:'operatingExpense'})[offset];
+  movement.cashPurpose=offset==='2400'?(type==='in'?'loanIn':'loanRepay'):({3100:'ownerDeposit',3200:'ownerWithdrawal',4200:'otherIncome',5200:'operatingExpense'})[offset];
   movement.postingLines=[snsPostingLine(snsCashAccount(account),signed),snsPostingLine(offset,-signed)];
   logAudit(type==='in'?L('إيداع','Deposit'):L('صرف','Withdraw'),money(amount)+' — '+acctName(account));
   save();closeModal();views.treasury();toast(L('تم التسجيل','Recorded'));
@@ -14991,7 +15255,7 @@ function exportSuppliersCSV(){const purch=bf(db.purchases).filter(s=>inRange(s.d
 function exportReturnsCSV(){const rets=db.returns.filter(r=>inRange(r.date,repFrom,repTo));
   if(!rets.length)return toast(L('لا مرتجعات في الفترة','No returns in range'),'err');
   const rows=[[L('رقم','No'),L('النوع','Type'),L('التاريخ','Date'),L('الفاتورة الأصلية','Ref'),L('الطرف','Party'),L('القيمة','Value')]];
-  rets.forEach(r=>rows.push(['#'+r.no,r.type==='sale'?L('بيع','Sale'):L('شراء','Purchase'),r.date,'#'+r.refNo,r.partyName,r.total]));
+  rets.forEach(r=>rows.push(['#'+r.no,r.type==='sale'?L('بيع','Sale'):L('شراء','Purchase'),r.date,r.noInvoice?L('من غير فاتورة','No invoice')+(r.reason?' — '+r.reason:''):'#'+r.refNo,r.partyName,r.total]));
   downloadCSV(`returns-${repFrom}_${repTo}.csv`,rows);}
 function exportReportPDF(){
   if(!capAllowed('export')){toast(L(`تصدير التقارير متاح في باقة ${capNeedName('export')} وأعلى`,`Exporting is available in ${capNeedName('export')}+`),'err');showPricing();return;}
@@ -15033,8 +15297,13 @@ function _legacy_computeShift(date){
   const disc=sales.reduce((a,s)=>a+(s.disc||0),0);
   const vat=sales.reduce((a,s)=>a+(s.vat||0),0);
   const profit=sales.reduce((a,s)=>a+(s.profit||0),0);
-  const cashRefund=rets.reduce((a,r)=>a+r.total,0);
+  const cashRefund=snsReturnsDrawerRefund(rets);
   return {date,count:sales.length,gross,disc,vat,profit,pay,credit,cashRefund};}
+// r118: «مرتجعات نقدي» في التقفيل = الفلوس اللي طلعت من الدرج فعلًا للمرتجع (مش قيمة المرتجع كلها:
+// المرتجع اللي اتخصم من حساب الورشة أو اترد من محفظة مابيطلّعش فلوس من الدرج)
+function snsReturnsDrawerRefund(rets){const ids=new Set(rets.map(r=>r.id));
+  return r2((db.cash||[]).filter(m=>ids.has(m.ref)&&m.type==='out'&&(!m.acct||m.acct==='cash')).reduce((a,m)=>a+(+m.amount||0),0));}
+
 /* نسخة قديمة غير مستخدمة — النسخة الفعّالة أدناه في الملف */
 function _legacy_shiftCloseModal(date){
   const d=date||today();const r=computeShift(d);shiftReport=r;
@@ -17836,7 +18105,7 @@ function computeShift(date){
   var disc=sales.reduce(function(a,s){return a+(s.disc||0);},0);
   var vat=sales.reduce(function(a,s){return a+(s.vat||0);},0);
   var profit=sales.reduce(function(a,s){return a+(s.profit||0);},0);
-  var cashRefund=rets.reduce(function(a,r){return a+r.total;},0);
+  var cashRefund=snsReturnsDrawerRefund(rets);
   const cashMovements=bf(db.cash).filter(m=>m.date===date&&(!m.acct||m.acct==='cash'));
   const drawerIn=r2(cashMovements.filter(m=>m.type==='in').reduce((total,m)=>total+(+m.amount||0),0));
   const drawerOut=r2(cashMovements.filter(m=>m.type==='out').reduce((total,m)=>total+(+m.amount||0),0));
@@ -21626,7 +21895,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.21-r116';
+const SNS_RELEASE_ID='2026.12.21-r118';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25066,8 +25335,9 @@ window.fatDedupeEmployees=async function(){
 /* ───────── 1) مانع التكرار عند الإدخال ───────── */
 window.fatNorm=function(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,' ');};
 window.fatDupCheck=function(list,name,phone,excludeId){
-  var n=fatNorm(name), p=String(phone||'').replace(/\D/g,'');
-  var byName=(list||[]).find(function(x){return x.id!==excludeId&&fatNorm(x.name)===n&&n;});
+  var key=window.snsPartyDupKey||fatNorm; // r117: «الأمل» = «الامل»
+  var n=key(name), p=String(phone||'').replace(/\D/g,'');
+  var byName=(list||[]).find(function(x){return x.id!==excludeId&&key(x.name)===n&&n;});
   var byPhone=p?(list||[]).find(function(x){return x.id!==excludeId&&String(x.phone||'').replace(/\D/g,'')===p;}):null;
   return {byName:byName,byPhone:byPhone,dup:byName||byPhone};
 };
@@ -25166,19 +25436,32 @@ if(window.quickAddCustomerForMember){
 }
 
 /* ───────── 2) دمج المكرر: عملاء وموردين (زي الموظفين) ───────── */
+// r117: «ورشة الأمل» و«ورشة الامل» و«ورشه الأمل» نفس الورشة — نفس توحيد الحروف اللي في البحث
+window.snsPartyDupKey=function(name){return String(name||'').toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();};
+window.snsPartyDupGroups=function(list){
+  var groups={};
+  (list||[]).forEach(function(x){var k=snsPartyDupKey(x.name);if(!k)return;(groups[k]=groups[k]||[]).push(x);});
+  var merge=[],skipped=[];
+  Object.keys(groups).forEach(function(k){var g=groups[k];if(g.length<2)return;
+    // r117: نفس الاسم بتليفونين مختلفين ممكن يبقوا ورشتين فعلًا — مش بندمجهم لوحدنا
+    var phones=g.map(function(x){return String(x.phone||'').replace(/\D/g,'');}).filter(Boolean);
+    if(new Set(phones).size>1)skipped.push(g);else merge.push(g);});
+  return {merge:merge,skipped:skipped};
+};
 window.fatDedupeParties=async function(kind){
   var isCust=kind==='customers';
-  var list=db[kind]||[];
-  var groups={};
-  list.forEach(function(x){
-    var k=fatNorm(x.name);if(!k)return;(groups[k]=groups[k]||[]).push(x);
-  });
-  var dupes=Object.keys(groups).filter(function(k){return groups[k].length>1;});
-  if(!dupes.length)return toast(L('مفيش تكرار','No duplicates'),'ok');
+  if(!isManager())return toast(L('دمج العملاء والموردين للمالك بس. اطلبه من صاحب المحل.','Merging customers/suppliers is owner-only. Ask the shop owner.'),'err');
+  var found=snsPartyDupGroups(db[kind]||[]);
+  var groups={},dupes=[];
+  found.merge.forEach(function(g,i){groups[i]=g;dupes.push(i);});
+  var skippedTxt=found.skipped.length?'\n\n'+L('ومش هدمج دول لأن تليفوناتهم مختلفة (ممكن يبقوا ناس مختلفين):','Not merged — different phone numbers:')+'\n'+
+    found.skipped.slice(0,5).map(function(g){return '\u2022 '+g.map(function(x){return x.name+' ('+(x.phone||'—')+')';}).join(' / ');}).join('\n'):'';
+  if(!dupes.length)return toast(found.skipped.length?L('فيه أسماء متشابهة بتليفونات مختلفة — مش هدمجها. لو هم نفس الشخص وحّد التليفون الأول.','Similar names with different phones were not merged. Make the phone the same first if they are the same person.'):L('مفيش تكرار','No duplicates'),found.skipped.length?'err':'ok');
   var total=dupes.reduce(function(s,k){return s+groups[k].length-1;},0);
+  var money=function(x){return fmt(+x.balance||0);};
   var msg=L('لقيت','Found')+' '+dupes.length+' '+L('اسم مكرر','duplicate names')+' ('+total+' '+L('سجل زيادة','extra records')+'):\n'+
-    dupes.slice(0,8).map(function(k){return '\u2022 '+groups[k][0].name+' \u00d7'+groups[k].length;}).join('\n')+(dupes.length>8?'\n...':'')+
-    '\n\n'+L('هحتفظ بأقدم سجل، وأجمع عليه الرصيد والنقاط، وأنقل عليه كل الفواتير والحركات، وأحذف الباقي. أكمل؟','Keep oldest, sum balances, remap invoices, delete the rest?');
+    dupes.slice(0,8).map(function(k){return '\u2022 '+groups[k].map(function(x){return x.name+' ('+L('رصيد','balance')+' '+money(x)+')';}).join(' + ');}).join('\n')+(dupes.length>8?'\n...':'')+
+    '\n\n'+L('هحتفظ بأقدم سجل، وأجمع عليه الرصيد والنقاط، وأنقل عليه كل الفواتير والحركات، وأحذف الباقي. أكمل؟','Keep oldest, sum balances, remap invoices, delete the rest?')+skippedTxt;
   if(!await confirmBox(msg))return;
   var idField=isCust?'customerId':'supplierId';
   var removed=0;
@@ -25294,6 +25577,14 @@ window.fatRenderBS=function(f,t){
 'use strict';
 
 /* ───────── 1) مؤشر مساحة التخزين ───────── */
+// r117: المساحة الحقيقية = كل اللي الموقع شايله على الجهاز (IndexedDB + localStorage + الكاش) من navigator.storage.estimate().
+// localStorage لوحده نسخة سريعة زيادة (IndexedDB فيها نسخة كاملة، والحساب الأونلاين كمان على الخادم)، فامتلاءه مش خطر ولا محتاج أرشفة.
+window.snsStorageEstimate=async function(){
+  var ls=fatStorageInfo(),out={lsUsed:ls.used,lsLimit:ls.limit,lsPct:ls.pct,usage:null,quota:null,pct:null};
+  try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();
+    if(e&&e.quota>0){out.usage=e.usage||0;out.quota=e.quota;out.pct=Math.min(100,Math.round((e.usage||0)/e.quota*100));}}}catch(_){}
+  return out;
+};
 window.fatStorageInfo=function(){
   var used=0;
   try{
@@ -25306,24 +25597,28 @@ window.fatStorageInfo=function(){
   return {used:used,limit:limit,pct:Math.min(100,Math.round(used/limit*100))};
 };
 window.fatStorageBarHtml=function(){
-  var s=fatStorageInfo();
-  var color=s.pct<60?'var(--ok)':s.pct<80?'var(--gold)':'var(--danger)';
-  var mb=function(b){return (b/1024/1024).toFixed(2);};
-  return '<div style="margin-bottom:14px">'+
-    '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">'+
-      '<b>\ud83d\udcbe '+L('مساحة التخزين على الجهاز','Device storage')+'</b>'+
-      '<span style="color:'+color+';font-weight:700">'+mb(s.used)+' / '+mb(s.limit)+' MB ('+s.pct+'%)</span></div>'+
-    '<div style="height:9px;background:var(--line);border-radius:6px;overflow:hidden">'+
-      '<div style="height:100%;width:'+s.pct+'%;background:'+color+';border-radius:6px;transition:width .4s"></div></div>'+
-    (s.pct>=70?'<div style="font-size:11.5px;color:var(--danger);margin-top:6px">\u26a0\ufe0f '+L('المساحة بتقرب تخلص — اعمل أرشفة للسنة المالية القديمة من الزرار اللي تحت.','Storage is filling up — archive an old fiscal year below.')+'</div>':'')+
-    '<button class="btn btn-ghost btn-sm" style="margin-top:9px" onclick="fatArchiveWizard()">\ud83d\udce6 '+L('أرشفة سنة مالية قديمة','Archive old fiscal year')+'</button></div>';
+  // r117: بيترسم الأول بالنسخة السريعة، وبعدين snsStorageBarRefresh بتحط المساحة الحقيقية للجهاز
+  return '<div data-storage-bar><div class="hint">'+L('بنحسب مساحة الجهاز…','Measuring device storage…')+'</div></div>';
 };
-// تحذير مبكر عند الفتح
+window.snsStorageBarRefresh=async function(host){
+  if(!host)return;var s=await snsStorageEstimate();
+  var mb=function(b){var g=b>=1073741824,v=(g?b/1073741824:b/1048576).toFixed(1);return '<bdi>'+v+' '+(g?L('جيجا','GB'):L('ميجا','MB'))+'</bdi>';};
+  var real=s.pct!=null,pct=real?s.pct:0,color=pct<60?'var(--ok)':pct<85?'var(--gold)':'var(--danger)';
+  host.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;font-size:12px;margin-bottom:5px">'+
+      '<b>\ud83d\udcbe '+L('مساحة التخزين على الجهاز','Device storage')+'</b>'+
+      '<span style="color:'+color+';font-weight:700">'+(real?L('مستخدم ','')+mb(s.usage)+' '+L('من','of')+' '+mb(s.quota)+' · <bdi>'+pct+'%</bdi>':L('غير متاح في المتصفح ده','not available in this browser'))+'</span></div>'+
+    '<div style="height:9px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:'+Math.max(1,pct)+'%;background:'+color+';border-radius:6px"></div></div>'+
+    '<div class="hint" style="margin-top:6px"><span>'+L('النسخة السريعة على المتصفح','Quick browser copy')+': '+mb(s.lsUsed)+'. '+
+      L('بياناتك الكاملة محفوظة في مخزن الجهاز الكبير وعلى الخادم لو الحساب أونلاين.','Your full data is kept on the device (IndexedDB) and on the server for online accounts.')+'</span></div>'+
+    (real&&pct>=85?'<div style="font-size:12px;color:var(--danger);margin-top:6px;font-weight:700">\u26a0\ufe0f '+L('مساحة الجهاز نفسه قربت تخلص. نزّل نسخة احتياطية وفضّي مساحة على الموبايل (صور/فيديوهات/تطبيقات).','The device itself is almost full. Download a backup and free space on the phone.')+'</div>':'')+
+    '<button class="btn btn-ghost btn-sm" style="margin-top:9px" onclick="fatArchiveWizard()">\ud83d\udce6 '+L('أرشفة سنة مالية قديمة (اختياري)','Archive an old fiscal year (optional)')+'</button>';
+};
+// تحذير مبكر عند الفتح — r117: على المساحة الحقيقية بس، ومن غير «اعمل أرشفة»
 (function(){
   try{
-    var s=fatStorageInfo();
-    if(s.pct>=85) setTimeout(function(){toast(L('\ud83d\udcbe المساحة اتملت '+s.pct+'% — اعمل أرشفة فورًا من الإعدادات قبل ما البيانات تتأثر','Storage at '+s.pct+'% — archive now from Settings'),'err');},4000);
-    else if(s.pct>=70) setTimeout(function(){toast(L('\ud83d\udcbe المساحة وصلت '+s.pct+'% — ينصح بأرشفة السنة القديمة من الإعدادات','Storage at '+s.pct+'% — consider archiving'),'');},4000);
+    snsStorageEstimate().then(function(s){
+      if(s.pct!=null&&s.pct>=85)setTimeout(function(){toast(L('\ud83d\udcbe مساحة الجهاز نفسه قربت تخلص ('+s.pct+'%) — نزّل نسخة احتياطية وفضّي مساحة على الموبايل','Device storage is '+s.pct+'% full — download a backup and free some space'),'err');},2500);
+    });
   }catch(e){}
 })();
 // حقن الشريط جوه لوحة "إدارة البيانات" في الإعدادات
@@ -25341,6 +25636,7 @@ window.fatStorageBarHtml=function(){
             var div=document.createElement('div');div.className='fat-storage-bar';
             div.innerHTML=fatStorageBarHtml();
             body.insertBefore(div,body.firstChild);
+            snsStorageBarRefresh(div.querySelector('[data-storage-bar]'));
           }
           break;
         }
@@ -25451,8 +25747,7 @@ window.fatArchiveRun=async function(){
   logAudit(L('أرشفة سنة مالية','Fiscal year archive'),L('حتى','Up to')+' '+cutoff+' \u2014 '+removed+' '+L('سجل','records'));
   save();closeModal();
   if(views.settings)try{views.settings();}catch(e){}
-  var s=fatStorageInfo();
-  toast('\u2705 '+L('تمت الأرشفة','Archived')+' \u2014 '+removed+' '+L('سجل. المساحة دلوقتي','records. Storage now')+' '+s.pct+'%');
+  toast('\u2705 '+L('تمت الأرشفة','Archived')+' \u2014 '+removed+' '+L('سجل اتنقل للأرشيف','records archived'));
 };
 })();
 
@@ -25620,6 +25915,8 @@ window.fatCashFlow=function(f,t){
     advRet:  {label:'\u21a9\ufe0f '+L('سداد سلف','Advance repayments'),dir:'in',v:0,kw:['\u0633\u062f\u0627\u062f \u0633\u0644\u0641\u0629']},
     financingIn:{label:L('إيداعات المالك','Owner contributions'),dir:'in',v:0,kw:[]},
     financingOut:{label:L('مسحوبات المالك','Owner withdrawals'),dir:'out',v:0,kw:[]},
+    loanIn:{label:L('قروض وسلف للمحل','Loans received'),dir:'in',v:0,kw:[]},
+    loanOut:{label:L('سداد قروض','Loan repayments'),dir:'out',v:0,kw:[]},
     supplierIn:{label:L('استردادات وتصحيح سداد الموردين','Supplier refunds and payment corrections'),dir:'in',v:0,kw:[]},
     otherIn: {label:'\u2795 '+L('إيداعات وأخرى','Deposits & other'),dir:'in',v:0,kw:[]},
     purch:   {label:'\ud83d\udce6 '+L('مشتريات','Purchases'),dir:'out',v:0,kw:['\u0634\u0631\u0627\u0621']},
@@ -25638,7 +25935,7 @@ window.fatCashFlow=function(f,t){
       return;
     }
     const bucket=m.supplierFinance?(m.type==='in'?'supplierIn':'purch'):m.cashPurpose==='saleCorrection'?(m.type==='in'?'sales':'ret'):m.invoicePayment?(m.invoicePayment.kind==='sale'?'sales':'purch'):
-      ({customerReceipt:'sales',supplierPayment:'purch',ownerDeposit:'financingIn',
+      ({customerReceipt:'sales',supplierPayment:'purch',ownerDeposit:'financingIn',loanIn:'loanIn',loanRepay:'loanOut',
         ownerWithdrawal:'financingOut',otherIncome:'otherIn',operatingExpense:'exp',staffTipPayout:'tipsOut',landedCost:'purch'})[m.cashPurpose];
     if(bucket){cats[bucket].v+=m.amount;return;}
     if(m.ref==='archive'){opening+=(m.type==='in'?m.amount:-m.amount);return;}
@@ -25651,8 +25948,8 @@ window.fatCashFlow=function(f,t){
     });
     if(!placed){(m.type==='in'?cats.otherIn:cats.otherOut).v+=m.amount;}
   });
-  var totalIn=cats.sales.v+cats.advRet.v+cats.otherIn.v+cats.financingIn.v+cats.supplierIn.v;
-  var totalOut=cats.purch.v+cats.exp.v+cats.sal.v+cats.comm.v+cats.ret.v+cats.tipsOut.v+cats.otherOut.v+cats.financingOut.v;
+  var totalIn=cats.sales.v+cats.advRet.v+cats.otherIn.v+cats.financingIn.v+cats.loanIn.v+cats.supplierIn.v;
+  var totalOut=cats.purch.v+cats.exp.v+cats.sal.v+cats.comm.v+cats.ret.v+cats.tipsOut.v+cats.otherOut.v+cats.financingOut.v+cats.loanOut.v;
   return {cats:cats,totalIn:totalIn,totalOut:totalOut,net:r2(totalIn-totalOut),transferIn:transferIn,transferOut:transferOut,opening:r2(opening)};
 };
 window.fatRenderCF=function(f,t){
@@ -25664,9 +25961,9 @@ window.fatRenderCF=function(f,t){
     L('صافي التدفق النقدي','Net cash flow')+': '+(cf.net>=0?'+':'\u2212')+money(Math.abs(cf.net))+'</div>';
   function row(c){if(c.v<0.005)return '';return '<tr><td>'+c.label+'</td><td style="text-align:left;font-family:monospace;color:'+(c.dir==='in'?'var(--ok)':'var(--danger)')+'">'+(c.dir==='in'?'+':'\u2212')+money(c.v)+'</td></tr>';}
   html+='<table class="tbl"><thead><tr><th>'+L('التدفقات الداخلة','Inflows')+'</th><th style="text-align:left">+'+money(cf.totalIn)+'</th></tr></thead><tbody>'+
-    row(cf.cats.sales)+row(cf.cats.advRet)+row(cf.cats.otherIn)+'</tbody>';
+    row(cf.cats.sales)+row(cf.cats.advRet)+row(cf.cats.supplierIn)+row(cf.cats.financingIn)+row(cf.cats.loanIn)+row(cf.cats.otherIn)+'</tbody>';
   html+='<thead><tr><th>'+L('التدفقات الخارجة','Outflows')+'</th><th style="text-align:left">\u2212'+money(cf.totalOut)+'</th></tr></thead><tbody>'+
-    row(cf.cats.purch)+row(cf.cats.exp)+row(cf.cats.sal)+row(cf.cats.comm)+row(cf.cats.ret)+row(cf.cats.tipsOut)+row(cf.cats.otherOut)+'</tbody>';
+    row(cf.cats.purch)+row(cf.cats.exp)+row(cf.cats.sal)+row(cf.cats.comm)+row(cf.cats.ret)+row(cf.cats.tipsOut)+row(cf.cats.financingOut)+row(cf.cats.loanOut)+row(cf.cats.otherOut)+'</tbody>';
   html+='<tfoot><tr style="font-weight:800;border-top:2px solid var(--line)"><td>'+L('صافي التدفق','Net flow')+'</td><td style="text-align:left;font-family:monospace">'+(cf.net>=0?'+':'\u2212')+money(Math.abs(cf.net))+'</td></tr></tfoot></table>';
   if(cf.transferIn||cf.transferOut) html+='<div style="font-size:11.5px;color:var(--muted);margin-top:8px">\ud83d\udd01 '+L('تحويلات داخلية بين الحسابات (لا تؤثر على الصافي)','Internal transfers (no net effect)')+': '+money(cf.transferIn)+'</div>';
   if(cf.opening) html+='<div style="font-size:11.5px;color:var(--muted);margin-top:4px">\ud83d\udce6 '+L('أرصدة افتتاحية مرحّلة من أرشفة (مستثناة)','Archived opening balances (excluded)')+': '+money(cf.opening)+'</div>';
@@ -25738,8 +26035,13 @@ window.cacheLocal=function(uid){
     var payload={};
     (typeof V2_KINDS!=='undefined'?V2_KINDS:Object.keys(db)).forEach(function(k){if(db[k]!==undefined)payload[k]=db[k];});
     payload.settings=db.settings;payload.seq=db.seq;if(db.errorLog)payload.errorLog=db.errorLog;
-    fatIdbSet(key,JSON.stringify(payload));
+    var mirrored=fatIdbSet(key,JSON.stringify(payload));
     fatIdbSet(key+'::ts',new Date().toISOString());
+    if(window._snsLsQuotaHit&&mirrored&&mirrored.then)mirrored.then(function(ok){
+      if(ok){window._snsLsQuotaHit=false;return;}
+      if(window._storageCritical)return;window._storageCritical=true;
+      try{confirmBox(L('🔴 ذاكرة الجهاز ممتلئة تمامًا! آخر عملية قد لا تُحفظ. اضغط موافق لتنزيل نسخة احتياطية فورية لحماية بياناتك.','🔴 Device storage is completely full! Press OK to download an immediate backup.')).then(function(go){if(go&&typeof exportData==='function'){try{exportData();}catch(_){}}});}catch(_){}
+    });
     try{snsRememberSyncState();}catch(_){}
   }catch(e){}
   return r;
@@ -25777,14 +26079,12 @@ window.load=async function(){
   }
   return _origLoad();
 };
-// تحديث مؤشر التخزين: التوضيح إن التخزين الرئيسي بقى IndexedDB
+// r117: الملاحظة القديمة «الشريط بيقيس النسخة السريعة بس» اتشالت — الشريط بقى بيقيس الجهاز نفسه.
+// لو المتصفح من غير IndexedDB بس نقول كده.
 var _origBar=window.fatStorageBarHtml;
 window.fatStorageBarHtml=function(){
   var html=_origBar();
-  var idbOk=(typeof indexedDB!=='undefined');
-  html+='<div style="font-size:11.5px;color:'+(idbOk?'var(--ok)':'var(--danger)')+';margin-top:2px">'+
-    (idbOk?'\u2705 '+L('التخزين الرئيسي دلوقتي IndexedDB (سعة أكبر بكتير من 5 ميجا) — الشريط اللي فوق بيقيس النسخة الاحتياطية السريعة بس.','Main storage is now IndexedDB (far beyond 5MB) — the bar above measures the quick fallback copy only.')
-          :'\u26a0\ufe0f '+L('المتصفح ده مش بيدعم IndexedDB — شغالين على localStorage بس.','No IndexedDB support in this browser.'))+'</div>';
+  if(typeof indexedDB==='undefined')html+='<div style="font-size:11.5px;color:var(--danger);margin-top:2px">\u26a0\ufe0f '+L('المتصفح ده مش بيدعم مخزن الجهاز الكبير — نزّل نسخة احتياطية كل يوم.','No IndexedDB support in this browser — download a backup daily.')+'</div>';
   return html;
 };
 
@@ -26754,7 +27054,7 @@ window.addEventListener('error',function(e){
 });
 // زرار "أبلغ عن مشكلة" بتشخيص كامل
 window.fatReportIssue=async function(){
-  var s=fatStorageInfo();
+  var s=fatStorageInfo();try{var est=window.snsStorageEstimate&&await window.snsStorageEstimate();if(est&&est.pct!=null)s={pct:L('الجهاز','device')+' '+est.pct+'% \u00b7 '+L('النسخة السريعة','quick copy')+' '+s.pct};}catch(_){}
   var errs=(db.errorLog||[]).slice(-5).map(function(x){return '\u2022 '+x.ts.slice(0,16).replace('T',' ')+' ['+(x.view||'?')+'] '+x.msg;}).join('\n');
   var diag='\ud83d\udee0\ufe0f '+L('بلاغ مشكلة','Issue report')+' \u2014 '+(db.settings.company||'')+'\n'+
     L('النسخة','Version')+': v5.3\n'+
@@ -28678,7 +28978,9 @@ window.fatHealthCheck=function(){
 
   // ── 6) النسخ الاحتياطي والتخزين ──
   var s=fatStorageInfo();
-  add('backup',L('مساحة التخزين المحلي آمنة (أقل من 70%)','Local storage healthy (<70%)'),s.pct<70,s.pct+'%');
+  // r117: النسخة السريعة (localStorage) لو اتملت مش خطر طالما IndexedDB شايلة النسخة الكاملة
+  add('backup',L('التخزين على الجهاز سليم','Device storage healthy'),s.pct<70||typeof indexedDB!=='undefined',
+    L('النسخة السريعة','Quick copy')+' '+s.pct+'%'+(typeof indexedDB!=='undefined'?' · '+L('النسخة الكاملة في مخزن الجهاز الكبير','full copy in IndexedDB'):''));
   var lastBk=localStorage.getItem('fat_last_cloud_backup')||'';
   add('backup',L('آخر نسخة سحابية خلال آخر يومين','Cloud backup within last 2 days'),lastBk&&lastBk>=addDays(today(),-2),
     lastBk?L('آخر نسخة','Last')+': '+lastBk:L('لا توجد نسخة سحابية بعد','No cloud backup yet'),
@@ -36633,7 +36935,14 @@ function snsPrepareAppUpdate(){
     window._fatDupMergeFixed = true;
 
     window.dupMergeApply = async function () {
-      if (!(await confirmBox(L('متأكد إنك عايز تدمج؟ ده نهائي.', 'Merge permanently?')))) return;
+      // r118 (خريطة #20): للمالك بس، ومن غير ما نعدّل فواتير أو حركات متسجّلة (الخادم بيرفضها فالمزامنة كانت بتقف)،
+      // والتكلفة بمتوسط مرجّح عشان قيمة المخزون تفضل زي ما هي في الدفاتر.
+      if (!isManager()) return toast(L('دمج الأصناف للمالك بس.', 'Merging items is owner-only.'), 'err');
+      var tracked = fatFindDupes().filter(function (g) { return g.some(function (p) { return p.trackBatch || p.trackSerial || (p.batches || []).length; }); });
+      if (tracked.length) return toast(L('فيه صنف مكرر بتشغيلات أو سيريال', 'A duplicate is tracked by batch or serial') + ' (' + tracked[0][0].name + '). ' +
+        L('ادمجه بإيدك: انقل رصيده بالتحويل أو الجرد.', 'Merge it manually with a transfer or a count.'), 'err');
+      if (!snsCanPost(today())) return;
+      if (!(await confirmBox(L('متأكد إنك عايز تدمج؟ رصيد كل نسخة هيتنقل للصنف الأساسي في نفس المخزن، والتكلفة هتبقى متوسط مرجّح. الفواتير القديمة هتفضل زي ما هي.', 'Merge permanently?')))) return;
       var groups = fatFindDupes();
       var removed = 0;
 
@@ -36646,13 +36955,17 @@ function snsPrepareAppUpdate(){
         g.forEach(function (p) {
           if (p.id === keepId) return;
 
-          // الإصلاح: انقل توزيع الفروع والتشغيلات *قبل* ما نجمع الكمية ونحذف الصنف
-          window.fatMergeBranchBatch(keep, p);
-
-          keep.qty = (+keep.qty || 0) + (+p.qty || 0);
-          (db.sales || []).forEach(function (sl) { (sl.items || []).forEach(function (it) { if (it.pid === p.id) it.pid = keepId; }); });
-          (db.stockMoves || []).forEach(function (mv) { if (mv.pid === p.id) mv.pid = keepId; });
-          (db.purchases || []).forEach(function (po) { (po.items || po.lines || []).forEach(function (it) { if (it.pid === p.id) it.pid = keepId; }); });
+          // r118: الرصيد بيتنقل بحركات مخزون عادية في كل مخزن (من غير ما نلمس التاريخ)، والتكلفة متوسط مرجّح
+          try { window.fatBQEnsure(keep); window.fatBQEnsure(p); } catch (e) {}
+          var keepQty = +keep.qty || 0, dupQty = +p.qty || 0;
+          if (keepQty + dupQty > 0) keep.cost = ((keepQty * (+keep.cost || 0)) + (dupQty * (+p.cost || 0))) / (keepQty + dupQty);
+          var note = L('دمج صنف مكرر', 'Merged duplicate') + ': ' + p.name;
+          Object.keys(p.bq || {}).forEach(function (bid) {
+            var q = +p.bq[bid] || 0; if (!q) return;
+            fatWithSaleBranch({ branch: bid }, function () { moveStock(p.id, -q, 'out', note, keepId); moveStock(keepId, q, 'in', note, p.id); });
+          });
+          if (Math.abs(+p.qty || 0) > 1e-9) { var rest = +p.qty; moveStock(p.id, -rest, 'out', note, keepId); moveStock(keepId, rest, 'in', note, p.id); }
+          p.mergedInto = keepId;
           db.products = db.products.filter(function (x) { return x.id !== p.id; });
           removed++;
         });
@@ -47098,6 +47411,30 @@ body.dark .sns-credit-doc{background:var(--panel);border-color:var(--line)}
 body.dark .sns-credit-head b,body.dark .sns-credit-party b,body.dark .sns-credit-row{color:var(--ink)}
 body.dark .sns-credit-sign i{border-color:var(--ink)}
 @media print{.sns-credit-doc{border-color:#999;margin-top:8px;padding:8px 12px;break-inside:auto;page-break-inside:auto}.sns-credit-sum,.sns-credit-sign,.sns-credit-head,.sns-credit-party{break-inside:avoid}.sns-credit-head{padding-bottom:5px}.sns-credit-party{padding:5px 0;gap:4px 12px}.sns-credit-wide{grid-column:auto}.sns-credit-sum{padding:2px 0}.sns-credit-row{padding:2px 0;font-size:11.5px}.sns-credit-total{padding-top:4px;font-size:12.5px}.sns-credit-terms{margin-top:4px;font-size:10.5px;line-height:1.5}.sns-credit-sign{margin-top:10px}.sns-credit-sign i{height:24px;border-color:#000}}
+/* r118: مرتجع من غير فاتورة + الاستبدال + كشوف كل الورش */
+.sns-free-ret-finder{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.sns-free-ret-hit{min-height:44px}
+.sns-free-ret-lines{width:100%;margin-bottom:10px}
+.sns-free-ret-lines input{width:90px;min-height:44px}
+.sns-exchange-hint{border:1px dashed var(--primary);border-radius:12px;padding:8px 10px;margin:6px 0;background:var(--accent-soft)}
+.sns-exchange-hint .grand-diff b{font-size:17px;color:var(--primary-d)}
+.sns-all-st-list{width:100%}
+.sns-all-st-list .row-acts .btn{min-height:44px}
+.sns-all-st-print{display:none}
+@media print{
+  .sns-all-st-print{display:block!important}
+  .sns-all-st-sheet{break-after:page;page-break-after:always}
+  .sns-all-st-sheet:last-child{break-after:auto;page-break-after:auto}
+  .sns-all-st-head{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+}
+@media screen and (max-width:600px){
+  .modal table:is(.sns-free-ret-lines,.sns-all-st-list) thead{display:none!important}
+  .modal table:is(.sns-free-ret-lines,.sns-all-st-list) tbody tr{display:grid!important;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sns-free-ret-lines td,.sns-all-st-list td{border:0;padding:0}
+  .sns-free-ret-lines td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted)}
+  .sns-all-st-list td:last-child{grid-column:1/-1}
+  .sns-all-st-list .row-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+}
 `;
 function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
