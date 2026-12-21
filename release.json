@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.20-r109",
+  "release": "2026.12.21-r116",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r109 admin subscription days applied on the server with log, live refresh on the shop app, not a new Git commit",
-  "parentRelease": "r108",
+  "source": "User-supplied archive; local r116 round: settle supplier and workshop accounts without an invoice over sns_apply_party_balances, workshop advance and refund, open invoices net the credit, not a new Git commit",
+  "parentRelease": "r115",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
