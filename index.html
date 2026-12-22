@@ -14367,7 +14367,8 @@ function snsCollectionReceiptHtml(no){
     return `<div class="sns-credit-row"><span>${sale?L('فاتورة','Invoice')+' '+esc(invNo(sale))+' · '+esc(dsp(sale.date))+(sale.dueAmount>0.009?' · '+L('باقي عليها','still due')+' '+money(sale.dueAmount):' · '+L('اتسددت','settled')):L('دفعة على الحساب','Payment on account')}</span><b class="t-num">${money(row.amount)}</b></div>`;}).join('');
   const stamp=first.ts?new Date(first.ts):null;
   const time=stamp&&Number.isFinite(stamp.getTime())?String(stamp.getHours()).padStart(2,'0')+':'+String(stamp.getMinutes()).padStart(2,'0'):'';
-  return `<section class="sns-receipt" data-receipt="${no}">
+  const voided=snsMoneyDocVoid('receipt',no);
+  return `<section class="sns-receipt${voided?' is-voided':''}" data-receipt="${no}">${voided?`<div class="sns-void-stamp">${L('ملغي','VOID')} · <bdi>${esc(dsp(voided.date))}</bdi> · ${esc(voided.voidReason||'')}</div>`:''}
     <div class="sns-receipt-top"><div><h2>${esc(db.settings.company||'')}</h2>${db.settings.address?`<small>${esc(db.settings.address)}</small>`:''}${db.settings.phone?`<small><bdi>${esc(db.settings.phone)}</bdi></small>`:''}</div>
       <div class="sns-receipt-no"><b>${L('إيصال استلام نقدية','Payment receipt')}</b><span>${L('رقم','No.')} ${no}</span><small><bdi>${esc(dsp(first.date))}${time?' · '+esc(time):''}</bdi></small></div></div>
     <p class="sns-receipt-line">${L('استلمنا من السيد/','Received from')} <b>${esc(party.name)}</b>${party.phone?' — <bdi>'+esc(party.phone)+'</bdi>':''}</p>
@@ -14387,6 +14388,7 @@ function snsCollectionReceipt(no){
     <div class="modal-b" id="printArea">${html}</div>
     <div class="modal-f">${party?.phone?`<button type="button" class="btn" style="background:#25D366;color:#fff" data-no="${+no}" onclick="snsCollectionReceiptWhatsApp(+this.dataset.no)">📱 ${L('واتساب','WhatsApp')}</button>`:''}
       <button type="button" class="btn btn-ghost" data-no="${+no}" onclick="snsMoneyDocThermal('receipt',+this.dataset.no)">🧾 ${L('حراري','Thermal')}</button>
+      ${snsCanVoidMoney()&&!snsMoneyDocVoid('receipt',+no)?`<button type="button" class="btn btn-ghost sns-void-btn" data-no="${+no}" onclick="snsVoidMoneyDoc('receipt',+this.dataset.no)">🔁 ${L('إلغاء الإيصال','Void receipt')}</button>`:''}
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>
       <button type="button" class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
@@ -14421,6 +14423,7 @@ function snsMoneyDocThermal(kind,no){
   <div class="line"></div>
   <div class="c" style="font-weight:bold">${kind==='voucher'?L('سند صرف نقدية','Payment voucher'):L('إيصال استلام نقدية','Payment receipt')} #${no}</div>
   <div class="c muted">${esc(dsp(first.date))}</div>
+  ${snsMoneyDocVoid(kind,no)?`<div class="c" style="font-weight:bold;font-size:15px">*** ${L('ملغي','VOID')} ***</div>`:''}
   <div class="line"></div>
   <div>${kind==='voucher'?L('صرفنا إلى','Paid to'):L('استلمنا من','Received from')}: <b>${esc(party?.name||'')}</b></div>
   <div class="tot"><span>${L('المبلغ','Amount')}</span><span>${fmt(amount)} ${cur()}</span></div>
@@ -14454,7 +14457,8 @@ function snsPaymentVoucherHtml(no){
     return `<div class="sns-credit-row"><span>${bill?L('فاتورة شراء','Purchase')+' '+esc(invNo(bill))+' · '+esc(dsp(bill.date))+(bill.dueAmount>0.009?' · '+L('باقي عليها','still due')+' '+money(bill.dueAmount):' · '+L('اتسددت','settled')):row.supplierFinance?.action==='advance'?L('دفعة مقدمة للمورد','Advance to supplier')+(row.supplierFinance.reason?' — '+esc(row.supplierFinance.reason):''):L('دفعة على الحساب','Payment on account')}</span><b class="t-num">${money(row.amount)}</b></div>`;}).join('');
   const stamp=first.ts?new Date(first.ts):null;
   const time=stamp&&Number.isFinite(stamp.getTime())?String(stamp.getHours()).padStart(2,'0')+':'+String(stamp.getMinutes()).padStart(2,'0'):'';
-  return `<section class="sns-receipt sns-voucher" data-voucher="${no}">
+  const voided=snsMoneyDocVoid('voucher',no);
+  return `<section class="sns-receipt sns-voucher${voided?' is-voided':''}" data-voucher="${no}">${voided?`<div class="sns-void-stamp">${L('ملغي','VOID')} · <bdi>${esc(dsp(voided.date))}</bdi> · ${esc(voided.voidReason||'')}</div>`:''}
     <div class="sns-receipt-top"><div><h2>${esc(db.settings.company||'')}</h2>${db.settings.address?`<small>${esc(db.settings.address)}</small>`:''}${db.settings.phone?`<small><bdi>${esc(db.settings.phone)}</bdi></small>`:''}</div>
       <div class="sns-receipt-no"><b>${L('سند صرف نقدية','Payment voucher')}</b><span>${L('رقم','No.')} ${no}</span><small><bdi>${esc(dsp(first.date))}${time?' · '+esc(time):''}</bdi></small></div></div>
     <p class="sns-receipt-line">${L('صرفنا إلى السيد/','Paid to')} <b>${esc(party.name)}</b>${party.phone?' — <bdi>'+esc(party.phone)+'</bdi>':''}</p>
@@ -14472,6 +14476,7 @@ function snsPaymentVoucher(no){
   openModal(`<div class="modal-h no-print"><h3>🧾 ${L('سند صرف','Payment voucher')} #${+no}</h3><button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
     <div class="modal-b" id="printArea">${html}</div>
     <div class="modal-f"><button type="button" class="btn btn-ghost" data-no="${+no}" onclick="snsMoneyDocThermal('voucher',+this.dataset.no)">🧾 ${L('حراري','Thermal')}</button>
+      ${snsCanVoidMoney()&&!snsMoneyDocVoid('voucher',+no)?`<button type="button" class="btn btn-ghost sns-void-btn" data-no="${+no}" onclick="snsVoidMoneyDoc('voucher',+this.dataset.no)">🔁 ${L('إلغاء السند','Void voucher')}</button>`:''}
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>
       <button type="button" class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
@@ -14479,7 +14484,7 @@ function snsPaymentVoucher(no){
 function snsInvoiceVouchersHtml(s){
   const moves=db.cash.filter(row=>row.ref===s.id&&row.type==='out'&&row.voucherNo);
   if(!moves.length)return '';
-  return `<div class="sns-credit-receipts no-print"><small>${L('سندات الصرف','Payment vouchers')}</small>${moves.map(row=>`<button type="button" class="btn btn-ghost btn-sm" data-no="${row.voucherNo}" onclick="snsPaymentVoucher(+this.dataset.no)">🧾 #${row.voucherNo} · ${esc(dsp(row.date))} · ${money(row.amount)}</button>`).join('')}</div>`;
+  return `<div class="sns-credit-receipts no-print"><small>${L('سندات الصرف','Payment vouchers')}</small>${moves.map(row=>`<button type="button" class="btn btn-ghost btn-sm" data-no="${row.voucherNo}" onclick="snsPaymentVoucher(+this.dataset.no)">🧾 #${row.voucherNo} · ${esc(dsp(row.date))} · ${money(row.amount)}${snsMoneyDocVoid('voucher',row.voucherNo)?' · '+L('ملغي','void'):''}</button>`).join('')}</div>`;
 }
 function snsVoucherToast(no){
   if(!no)return;
@@ -14492,7 +14497,162 @@ function snsReceiptToast(no){
 function snsInvoiceReceiptsHtml(s){
   const moves=db.cash.filter(row=>row.ref===s.id&&row.type==='in'&&row.receiptNo);
   if(!moves.length)return '';
-  return `<div class="sns-credit-receipts no-print"><small>${L('الدفعات','Payments')}</small>${moves.map(row=>`<button type="button" class="btn btn-ghost btn-sm" data-no="${row.receiptNo}" onclick="snsCollectionReceipt(+this.dataset.no)">🧾 #${row.receiptNo} · ${esc(dsp(row.date))} · ${money(row.amount)}</button>`).join('')}</div>`;
+  return `<div class="sns-credit-receipts no-print"><small>${L('الدفعات','Payments')}</small>${moves.map(row=>`<button type="button" class="btn btn-ghost btn-sm" data-no="${row.receiptNo}" onclick="snsCollectionReceipt(+this.dataset.no)">🧾 #${row.receiptNo} · ${esc(dsp(row.date))} · ${money(row.amount)}${snsMoneyDocVoid('receipt',row.receiptNo)?' · '+L('ملغي','void'):''}</button>`).join('')}</div>`;
+}
+/* r120: إلغاء إيصال تحصيل / سند صرف / تسوية رصيد — للمالك بس.
+   مابيمسحش الأصل: بيعمل حركة عكسية بتاريخ النهارده مربوطة بالأصل (voidOf)، فالفلوس بترجع لنفس الخزنة أو المحفظة،
+   والمبلغ يرجع على حساب العميل أو المورد، والفواتير اللي اتعلّمت مدفوعة ترجع مفتوحة. التسوية بتتلغي على الخادم بنفس الحساب المقابل. */
+function snsCanVoidMoney(){return isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED===true);}
+function snsMoneyDocMoves(kind,no){return kind==='voucher'?snsVoucherMoves(no):snsReceiptMoves(no);}
+function snsMoneyDocVoid(kind,no){return db.cash.find(row=>row.voidOf&&row.voidOf.kind===kind&&row.voidOf.no===+no)||null;}
+function snsMoneyDocParty(kind,moves){const first=moves[0];return kind==='voucher'?findSupplier(first?.voucherParty):findCustomer(first?.receiptParty);}
+function snsMoneyDocIssue(kind,no){
+  if(!snsCanVoidMoney())return L('إلغاء الإيصالات والسندات للمالك بس.','Only the owner can void receipts and vouchers.');
+  const moves=snsMoneyDocMoves(kind,+no);if(!moves.length)return L('السند مش موجود','Not found');
+  if(snsMoneyDocVoid(kind,no))return L('السند ده اتلغى قبل كده.','This document was already voided.');
+  const isSale=kind==='receipt',party=snsMoneyDocParty(kind,moves);
+  if(!party)return L('العميل أو المورد مش موجود.','The customer or supplier no longer exists.');
+  for(const move of moves){
+    if(!move.invoicePayment||move.supplierFinance)continue;
+    const invoice=(isSale?db.sales:db.purchases).find(row=>row.id===move.ref);
+    if(!invoice||invoice.voided)return L('فاتورة مرتبطة بالسند اتلغت أو اتمسحت. كلّم الدعم.','A linked invoice was voided or deleted.');
+    if(invoice.installments?.length)return L('الفاتورة عليها أقساط؛ الإلغاء من شاشة الأقساط.','The invoice has installments.');
+    if(window.fatPeriodLocked?.(invoice.date))return L('الفاتورة في فترة مقفولة. افتح الفترة الأول.','The invoice is in a closed period.');
+    if(r2(+invoice.paidAmount||0)<r2(+move.amount||0)-0.005)return L('المدفوع على الفاتورة بقى أقل من السند (فيه مرتجع أو تصحيح بعده). راجع الفاتورة.','The invoice paid amount is now lower than this payment.');
+  }
+  if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||V2_CONFLICT_ORG===CURRENT_ORG))return L('الإلغاء محتاج نت ومزامنة شغالة.','Voiding needs a connection and working sync.');
+  return '';
+}
+async function snsVoidMoneyDoc(kind,no){
+  no=+no;let issue=snsMoneyDocIssue(kind,no);if(issue)return toast(issue,'err');
+  const isSale=kind==='receipt',moves=snsMoneyDocMoves(kind,no),party=snsMoneyDocParty(kind,moves);
+  const total=r2(moves.reduce((sum,row)=>sum+(+row.amount||0),0));
+  const accounts=[...new Set(moves.map(row=>fatAcctName(row.acct)))].join('، ');
+  const reason=await promptBox((isSale?L('إلغاء إيصال تحصيل','Void receipt'):L('إلغاء سند صرف','Void voucher'))+' #'+no+' · '+party.name+' · '+money(total)+'. '+
+    (isSale?L('المبلغ هيطلع من','The amount leaves'):L('المبلغ هيرجع لـ','The amount returns to'))+' '+accounts+' '+L('ويرجع على الحساب. الأصل بيفضل في السجل مكتوب عليه «ملغي». اكتب السبب:','and goes back on the account. The original stays marked as voided. Reason:'),
+    {title:'🔁 '+L('إلغاء حركة فلوس','Void a payment'),placeholder:L('مثال: اتسجل بالغلط على الورشة دي','e.g. recorded on the wrong workshop')});
+  if(reason===null||reason===undefined)return;
+  const why=String(reason).trim().replace(/\s+/g,' ').slice(0,120);
+  if(why.length<3)return toast(L('اكتب السبب (3 حروف على الأقل)','Write the reason (3+ characters)'),'err');
+  if(isSale){
+    // الفلوس هتطلع تاني من نفس الحساب: لو رصيده مايكفيش نقول قبل ما نكمّل
+    const byAccount={};for(const row of moves)byAccount[row.acct||'cash']=r2((byAccount[row.acct||'cash']||0)+(+row.amount||0));
+    for(const [account,amount] of Object.entries(byAccount)){
+      const available=account==='cash'?cashBalance():bankBalance(account);
+      if(amount>available+0.009&&!await confirmBox(L(`رصيد ${fatAcctName(account)} ${money(available)} بس، والإلغاء هيطلّع ${money(amount)}. تكمّل؟`,`${fatAcctName(account)} holds only ${money(available)}; the void takes out ${money(amount)}. Continue?`)))return;
+    }
+  }
+  issue=snsMoneyDocIssue(kind,no);if(issue)return toast(issue,'err');
+  if(!snsCanPost(today()))return;
+  const date=today(),label=(isSale?L('إلغاء إيصال','Void receipt'):L('إلغاء سند صرف','Void voucher'))+' #'+no;
+  for(const original of moves){
+    const amount=r2(+original.amount||0);
+    addCash(isSale?'out':'in',amount,label+' · '+party.name+' · '+why,original.ref,original.acct||'cash',date);
+    const move=db.cash.at(-1);
+    move.voidOf={kind,no,id:original.id};move.voidReason=why;
+    if(original.branch)move.branch=original.branch;
+    if(original.postingLines)move.postingLines=original.postingLines.map(line=>snsPostingLine(line.code,r2((+line.credit||0)-(+line.debit||0))));
+    if(original.invoicePayment&&!original.supplierFinance){
+      const invoice=(isSale?db.sales:db.purchases).find(row=>row.id===original.ref);
+      invoice.paidAmount=r2((+invoice.paidAmount||0)-amount);invoice.dueAmount=r2((+invoice.dueAmount||0)+amount);
+      move.invoicePayment={...original.invoicePayment};
+    }else{
+      move.ref=party.id;move.cashPurpose=isSale?'customerReceipt':'supplierPayment';
+    }
+    party.balance=r2((+party.balance||0)+amount);
+  }
+  logAudit(label,party.name+' — '+money(total)+' · '+why);
+  db.audit.at(-1).moneyVoid={kind,no};
+  await save();
+  try{closeModal();}catch(_){}
+  toast(L('اتلغى','Voided')+' '+label+' · '+snsSettleWords(isSale?'customers':'suppliers',party.balance),'ok');
+  statement(isSale?'customer':'supplier',party.id);
+}
+function snsPBVoidTag(batch){return 'VOID-'+String(batch.id||'').slice(-12).toUpperCase();}
+function snsPBIsVoid(batch){return /^VOID-[0-9A-F]{12}\b/i.test(String(batch?.ref||''));}
+function snsPBVoidOf(batch){const tag=snsPBVoidTag(batch);return (db.partyBalanceHistory||[]).find(row=>String(row.ref||'').toUpperCase().startsWith(tag))||null;}
+function snsPBCounterpart(change){return (change?.lines||[]).map(line=>line.code).find(code=>code!=='1300'&&code!=='2100')||'';}
+function snsPBBatchIssue(batch){
+  if(!snsCanVoidMoney())return L('إلغاء التسوية للمالك بس.','Only the owner can void a settlement.');
+  if(!batch)return L('التسوية مش موجودة','Not found');
+  if(batch.mode==='opening')return L('الرصيد الافتتاحي بيتعدّل من «تعديل الرصيد».','Opening balances are changed from Adjust balance.');
+  if(snsPBIsVoid(batch))return L('دي حركة إلغاء أصلًا.','This is already a reversal.');
+  if((batch.changes||[]).length!==1)return L('التعديل ده كان لأكتر من حساب مع بعض؛ اتعامل معاه من «تعديل الرصيد».','This adjustment covered several accounts.');
+  if(snsPBVoidOf(batch))return L('التسوية دي اتلغت قبل كده.','Already voided.');
+  if(!snsPBCounterpart(batch.changes[0]))return L('التسوية مالهاش حساب مقابل يتعكس.','No counterpart to reverse.');
+  if(!snsPBReady())return L('إلغاء التسوية بيتسجل على الخادم: محتاج نت ودخول بحساب المحل.','Voiding a settlement is recorded on the server.');
+  return '';
+}
+function snsPBBatchDelta(batch){const change=batch.changes[0];return r2((+change.after?.balance||0)-(+change.before?.balance||0));}
+async function snsVoidPartyAdjustment(batchId){
+  const batch=(db.partyBalanceHistory||[]).find(row=>row.id===batchId);let issue=snsPBBatchIssue(batch);if(issue)return toast(issue,'err');
+  const kind=batch.kind,change=batch.changes[0],party=findParty(kind,change.id);
+  if(!party)return toast(L('العميل أو المورد مش موجود.','Party not found.'),'err');
+  const delta=snsPBBatchDelta(batch);
+  if(Math.abs(delta)<0.005)return toast(L('التسوية دي ماغيّرتش الرصيد.','This adjustment did not change the balance.'),'err');
+  const reason=await promptBox(L('إلغاء تسوية يوم','Void the adjustment of')+' '+dsp(batch.date)+' · '+party.name+' · '+(delta<0?L('كانت نزّلت','it lowered the balance by'):L('كانت زوّدت','it raised the balance by'))+' '+money(Math.abs(delta))+'. '+
+    L('الرصيد هيرجع زي ما كان قبلها، والقيد يتعكس. لو التسوية كان فيها فلوس اتحصّلت أو اتدفعت، الغي الإيصال أو السند كمان. اكتب السبب:','The balance returns to before it and the entry is reversed. If money was paid in that settlement, void its receipt or voucher too. Reason:'),
+    {title:'🔁 '+L('إلغاء تسوية','Void settlement'),placeholder:L('مثال: الخصم اتعمل بالغلط','e.g. the discount was a mistake')});
+  if(reason===null||reason===undefined)return;
+  const why=String(reason).trim().replace(/\s+/g,' ');
+  if(why.length<3)return toast(L('اكتب السبب (3 حروف على الأقل)','Write the reason (3+ characters)'),'err');
+  issue=snsPBBatchIssue(batch);if(issue)return toast(issue,'err');
+  if(!snsCanPost(today()))return;
+  const org=CURRENT_ORG,user=CURRENT_UID,id=party.id;
+  try{
+    if(!await snsPBAllowed())throw new Error(L('الخادم مش سامح بتعديل الأرصدة من الحساب ده.','The server does not allow balance changes from this account.'));
+    window.fatEnsureAccounts?.();
+    await snsWaitForSync(org);
+    if(org!==CURRENT_ORG||user!==CURRENT_UID)return;
+    if(window._syncLock||snsReadOutbox()||V2_CONFLICT_ORG===org)throw new Error(L('كمّل مزامنة العمليات اللي قبلها وجرّب تاني.','Finish syncing earlier changes and try again.'));
+    const fresh=findParty(kind,id),target=snsSettleTarget(kind,r2((+fresh.balance||0)-delta));
+    const ref=(snsPBVoidTag(batch)+' · '+why).slice(0,100);
+    const response=await snsPartyBalancesRpc({p_org:org,p_kind:kind,p_reference:ref,p_mode:'replace',p_counterpart:snsPBCounterpart(change),
+      p_rows:[{id,due:target.due,credit:target.credit,expected:r2(+fresh.balance||0),expectedRef:fresh.partyBalance?.ref||''}]});
+    if(response.error){const code=response.error.message;
+      throw new Error(code==='SNS_BALANCE_STALE'?L('الرصيد اتغيّر على جهاز تاني. زامن وجرّب تاني.','The balance changed on another device. Sync and retry.')
+        :L('تعذّر تسجيل الإلغاء على الخادم','Could not post the reversal on the server')+' ('+code+')');}
+    try{await pullV2();cacheLocal(user);}catch(_){}
+    try{closeModal();}catch(_){}
+    toast(L('اتلغت التسوية','Settlement voided')+' · '+snsSettleWords(kind,findParty(kind,id)?.balance||0),'ok');
+    statement(kind==='customers'?'customer':'supplier',id);
+  }catch(error){toast(error.message,'err');}
+}
+/* شاشة «إلغاء حركة»: إيصالات/سندات وتسويات العميل أو المورد، كل واحدة بحالتها */
+function snsMoneyDocsOfParty(kind,party){
+  const isC=kind==='customer',field=isC?'receiptNo':'voucherNo',owner=isC?'receiptParty':'voucherParty',type=isC?'in':'out';
+  const docs=new Map();
+  for(const row of db.cash){
+    if(row[owner]!==party.id||!row[field]||row.type!==type)continue;
+    const doc=docs.get(row[field])||{no:row[field],date:row.date,ts:row.ts||'',amount:0};
+    doc.amount=r2(doc.amount+(+row.amount||0));docs.set(row[field],doc);
+  }
+  return [...docs.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.ts).localeCompare(String(a.ts))).slice(0,40);
+}
+function snsVoidCenter(kind,id){
+  const isC=kind==='customer',party=isC?findCustomer(id):findSupplier(id);if(!party)return;
+  if(!snsCanVoidMoney())return toast(L('الإلغاء للمالك بس.','Owner only.'),'err');
+  const docKind=isC?'receipt':'voucher';
+  const docs=snsMoneyDocsOfParty(kind,party).map(doc=>{const voided=snsMoneyDocVoid(docKind,doc.no);
+    return `<tr><td data-label="${L('التاريخ','Date')}">${esc(dsp(doc.date))}</td><td data-label="${L('الحركة','Entry')}">${isC?L('إيصال تحصيل','Receipt'):L('سند صرف','Voucher')} #${doc.no}</td>
+      <td class="t-num" data-label="${L('المبلغ','Amount')}">${money(doc.amount)}</td>
+      <td>${voided?`<span class="sns-void-tag">${L('ملغي','Voided')} · ${esc(dsp(voided.date))}</span>`:`<button type="button" class="btn btn-ghost btn-sm sns-void-btn" data-kind="${docKind}" data-no="${doc.no}" onclick="snsVoidMoneyDoc(this.dataset.kind,+this.dataset.no)">🔁 ${L('إلغاء','Void')}</button>`}</td></tr>`;}).join('');
+  const pbKind=isC?'customers':'suppliers';
+  const adjustments=snsPBPartyHistory(pbKind,party.id).filter(({batch})=>batch.mode!=='opening')
+    .sort((a,b)=>String(b.batch.date).localeCompare(String(a.batch.date))||String(b.batch.createdAt||'').localeCompare(String(a.batch.createdAt||''))).slice(0,40)
+    .map(({batch,change})=>{const delta=r2((+change.after?.balance||0)-(+change.before?.balance||0)),isVoid=snsPBIsVoid(batch),voided=!isVoid&&snsPBVoidOf(batch);
+      const label=isVoid?L('إلغاء تسوية','Settlement reversal'):L('تسوية','Settlement')+' · '+String(batch.ref||'').replace(/\s*·\s*[CS]-\d{8}-\w+$/,'');
+      return `<tr><td data-label="${L('التاريخ','Date')}">${esc(dsp(batch.date))}</td><td data-label="${L('الحركة','Entry')}">${esc(label)}</td>
+        <td class="t-num" data-label="${L('أثرها على الرصيد','Effect')}">${delta>0?'+':'−'}${money(Math.abs(delta))}</td>
+        <td>${isVoid?'':voided?`<span class="sns-void-tag">${L('ملغية','Voided')} · ${esc(dsp(voided.date))}</span>`:batch.changes.length===1?`<button type="button" class="btn btn-ghost btn-sm sns-void-btn" data-batch="${esc(batch.id)}" onclick="snsVoidPartyAdjustment(this.dataset.batch)">🔁 ${L('إلغاء','Void')}</button>`:''}</td></tr>`;}).join('');
+  openModal(`<div class="modal-h"><h3>🔁 ${L('إلغاء حركة','Void an entry')} · ${esc(party.name)}</h3><button type="button" class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b" data-void-center="${esc(kind)}" data-party="${esc(party.id)}">
+      <p class="hint">${L('الإلغاء مابيمسحش الحركة: بيعمل حركة عكسية بتاريخ النهارده، والأصل بيفضل في الكشف مكتوب عليه «ملغي». بعدها سجّل الصح عادي.','Voiding never deletes: it posts a reversal today and the original stays marked as voided. Then record the correct entry.')}</p>
+      <h4>${isC?L('إيصالات التحصيل','Receipts'):L('سندات الصرف','Payment vouchers')}</h4>
+      ${docs?`<table class="sns-void-list"><tbody>${docs}</tbody></table>`:`<p class="hint">${L('مفيش','None')}</p>`}
+      <h4>${L('التسويات (خصم / زيادة / تصحيح رصيد)','Settlements')}</h4>
+      ${adjustments?`<table class="sns-void-list"><tbody>${adjustments}</tbody></table>`:`<p class="hint">${L('مفيش','None')}</p>`}
+    </div><div class="modal-f"><button type="button" class="btn btn-ghost" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="statement(this.dataset.kind,this.dataset.id)">${L('رجوع للكشف','Back to statement')}</button></div>`);
 }
 async function snsSettleParty(kind,id,{fromPos=false,preset=null}={}){
   const isSale=kind==='sale';
@@ -14748,7 +14908,10 @@ function snsPartyStatementRows(kind,party){
     ]);
   }
   for(const {batch,change} of snsPBPartyHistory(isCustomer?'customers':'suppliers',party.id)){
-    fromPosting(batch.date,L('تسوية رصيد','Balance adjustment')+' · '+batch.ref,change.lines);
+    rowTs=String(batch.createdAt||'');
+    // r120: إلغاء التسوية بيظهر بكلامه، والتسوية الملغية مكتوب جنبها «اتلغت»
+    fromPosting(batch.date,snsPBIsVoid(batch)?L('إلغاء تسوية','Settlement reversal')+' · '+String(batch.ref).replace(/^VOID-[0-9A-F]{12}\s*·?\s*/i,''):
+      L('تسوية رصيد','Balance adjustment')+' · '+batch.ref+(snsPBVoidOf(batch)?' · '+L('اتلغت','voided'):''),change.lines);
   }
   for(const invoice of invoices){
     rowTs=String(invoice.ts||'');
@@ -14763,11 +14926,11 @@ function snsPartyStatementRows(kind,party){
   }
   for(const movement of db.cash){
     rowTs=String(movement.ts||'');
-    if(!isCustomer&&movement.supplierFinance?.supplierId===party.id){fromPosting(movement.date,movement.note,movement.postingLines);}
+    if(!isCustomer&&movement.supplierFinance?.supplierId===party.id){fromPosting(movement.date,movement.note+snsMoneyDocTag(movement),movement.postingLines);}
     else if(movement.invoicePayment?.kind===sourceKind&&byId.has(movement.ref)){
-      fromPosting(movement.date,L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:'')+(movement.voucherNo?' · '+L('سند صرف','voucher')+' #'+movement.voucherNo:''),movement.postingLines);
+      fromPosting(movement.date,(movement.voidOf?movement.note:L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number)+snsMovementAccount(movement)+snsMoneyDocTag(movement),movement.postingLines);
     }else if(movement.ref===party.id&&(movement.cashPurpose===(isCustomer?'customerReceipt':'supplierPayment')||isCustomer&&movement.cashPurpose==='customerRefund')){
-      fromPosting(movement.date,movement.note+snsMovementAccount(movement)+(movement.receiptNo?' · '+L('إيصال','receipt')+' #'+movement.receiptNo:'')+(movement.voucherNo?' · '+L('سند صرف','voucher')+' #'+movement.voucherNo:''),movement.postingLines);
+      fromPosting(movement.date,movement.note+snsMovementAccount(movement)+snsMoneyDocTag(movement),movement.postingLines);
     }
   }
   for(const row of db.returns){
@@ -14784,6 +14947,11 @@ function snsPartyStatementRows(kind,party){
   // r91: نفس اليوم بيترتب بالوقت (قبل كده الفواتير كلها كانت بتيجي قبل التحصيلات، فالرصيد الجاري يبان غلط)
   return rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||
     (a.ts&&b.ts?a.ts.localeCompare(b.ts):0)||a.order-b.order);
+}
+function snsMoneyDocTag(movement){
+  if(movement.receiptNo)return ' · '+L('إيصال','receipt')+' #'+movement.receiptNo+(snsMoneyDocVoid('receipt',movement.receiptNo)?' · '+L('اتلغى','voided'):'');
+  if(movement.voucherNo)return ' · '+L('سند صرف','voucher')+' #'+movement.voucherNo+(snsMoneyDocVoid('voucher',movement.voucherNo)?' · '+L('اتلغى','voided'):'');
+  return '';
 }
 function snsPaidOnIssue(invoice){
   const before=Number(invoice.balanceBefore),after=Number(invoice.balanceAfter);
@@ -14878,6 +15046,7 @@ function statement(kind,id){
   ${isC?`<div class="sns-credit-sign sns-st-sign"><div><span>${L('اطلعت على الكشف وأوافق على الرصيد — توقيع العميل','Reviewed and agreed — customer signature')}</span><i></i><small>${L('الاسم','Name')}: ..............................</small></div><div><span>${L('توقيع المحاسب','Accountant signature')}</span><i></i><small>${esc(db.settings.company||'')}</small></div></div>`:''}</div>
   <div class="modal-f" data-party-id="${esc(p.id)}">
     ${isManager()?`<button type="button" class="btn btn-accent" onclick="snsSettleAccount('${isC?'customers':'suppliers'}',this.parentElement.dataset.partyId)">⚖️ ${L('تصفية / تسوية الحساب','Settle account')}</button>`:''}
+    ${snsCanVoidMoney()?`<button type="button" class="btn btn-ghost" data-void-open onclick="snsVoidCenter('${isC?'customer':'supplier'}',this.parentElement.dataset.partyId)">🔁 ${L('إلغاء حركة','Void an entry')}</button>`:''}
     ${snsPBReady()? `<button type="button" class="btn btn-ghost" onclick="snsPBSetup('${isC?'customers':'suppliers'}',this.parentElement.dataset.partyId)">${L('تعديل الرصيد','Adjust balance')}</button>`:''}
     ${isC&&!(balance>0)?`<button type="button" class="btn btn-ghost" onclick="snsSettleParty('sale',this.parentElement.dataset.partyId)">${L('دفعة مقدمة من العميل','Customer advance')}</button>`:''}
     ${balance>0&&(isC||snsSupplierPaymentsAllowed())?`<button type="button" class="btn btn-primary" onclick="snsSettleParty('${isC?'sale':'purchase'}',this.parentElement.dataset.partyId)">${isC?L('تحصيل','Collect'):L('سداد','Pay')}</button>`:''}
@@ -18114,14 +18283,19 @@ function snsShiftMoneyDocs(date){
   const moves=bf(db.cash).filter(m=>m.date===date&&(m.receiptNo||m.voucherNo));
   const group=(rows,key)=>{const byAcct={};for(const m of rows)byAcct[m.acct||'cash']=r2((byAcct[m.acct||'cash']||0)+(+m.amount||0));
     return {count:new Set(rows.map(m=>m[key])).size,total:r2(rows.reduce((sum,m)=>sum+(+m.amount||0),0)),byAcct};};
-  return {in:group(moves.filter(m=>m.receiptNo&&m.type==='in'),'receiptNo'),out:group(moves.filter(m=>m.voucherNo&&m.type==='out'),'voucherNo')};
+  const voids=bf(db.cash).filter(m=>m.date===date&&m.voidOf);
+  return {in:group(moves.filter(m=>m.receiptNo&&m.type==='in'),'receiptNo'),out:group(moves.filter(m=>m.voucherNo&&m.type==='out'),'voucherNo'),
+    voidIn:{count:new Set(voids.filter(m=>m.voidOf.kind==='receipt').map(m=>m.voidOf.no)).size,total:r2(voids.filter(m=>m.voidOf.kind==='receipt').reduce((a,m)=>a+(+m.amount||0),0))},
+    voidOut:{count:new Set(voids.filter(m=>m.voidOf.kind==='voucher').map(m=>m.voidOf.no)).size,total:r2(voids.filter(m=>m.voidOf.kind==='voucher').reduce((a,m)=>a+(+m.amount||0),0))}};
 }
 function snsShiftMoneyDocsHtml(r){
-  const docs=r.moneyDocs;if(!docs||!docs.in.count&&!docs.out.count)return '';
+  const docs=r.moneyDocs;if(!docs||!docs.in.count&&!docs.out.count&&!docs.voidIn?.count&&!docs.voidOut?.count)return '';
   const rows=(map)=>Object.keys(map).map(acct=>'<tr><td style="font-size:12px;color:var(--muted);padding-right:22px">'+esc(fatAcctName(acct))+'</td><td class="t-num" style="text-align:left;font-size:12px;color:var(--muted)">'+money(map[acct])+'</td></tr>').join('');
   return '<h4 style="margin:14px 0 6px">💵 '+L('التحصيلات وسداد الموردين','Collections & supplier payments')+'</h4><table class="sns-shift-docs"><tbody>'+
     (docs.in.count?'<tr><td><b>'+L('تحصيلات من العملاء','Collections from customers')+'</b> ('+docs.in.count+' '+L('إيصال','receipts')+')</td><td class="t-num" style="text-align:left;color:var(--ok)"><b>'+money(docs.in.total)+'</b></td></tr>'+rows(docs.in.byAcct):'')+
     (docs.out.count?'<tr><td><b>'+L('سداد للموردين','Paid to suppliers')+'</b> ('+docs.out.count+' '+L('سند صرف','vouchers')+')</td><td class="t-num" style="text-align:left;color:var(--danger)"><b>'+money(docs.out.total)+'</b></td></tr>'+rows(docs.out.byAcct):'')+
+    (docs.voidIn?.count?'<tr data-shift-void="receipt"><td><b>'+L('إيصالات اتلغت (الفلوس طلعت تاني)','Voided receipts (money paid back out)')+'</b> ('+docs.voidIn.count+')</td><td class="t-num" style="text-align:left;color:var(--danger)"><b>−'+money(docs.voidIn.total)+'</b></td></tr>':'')+
+    (docs.voidOut?.count?'<tr data-shift-void="voucher"><td><b>'+L('سندات صرف اتلغت (الفلوس رجعت)','Voided vouchers (money returned)')+'</b> ('+docs.voidOut.count+')</td><td class="t-num" style="text-align:left;color:var(--ok)"><b>+'+money(docs.voidOut.total)+'</b></td></tr>':'')+
     '</tbody></table><div class="hint" style="font-size:11.5px">'+L('دي فلوس اتحصلت أو اتدفعت النهارده على حسابات قديمة أو آجل — داخلة في تسوية الدرج تحت، ومش داخلة في مبيعات اليوم.','Money collected or paid today on accounts — included in the drawer below, not in today’s sales.')+'</div>';
 }
 function computeShift(date){
@@ -18707,7 +18881,7 @@ function empProdPanel(from,to){
 /* ----- Treasury v2 ----- */
 var trF={acct:'',type:'',from:'',to:''};
 function trSetF(k,v){trF[k]=v;views.treasury();}
-function _cashKind(c){if(c.supplierFinance)return [({advance:L('مقدم مورد','Supplier advance'),advanceRefund:L('استرداد مقدم','Advance refund'),invoicePaymentCorrection:L('تصحيح سداد شراء','Purchase payment correction')})[c.supplierFinance.action]||L('حركة مورد','Supplier transaction'),'info'];var n=c.note||'';
+function _cashKind(c){if(c.voidOf)return [c.voidOf.kind==='receipt'?L('إلغاء إيصال تحصيل','Receipt void'):L('إلغاء سند صرف','Voucher void'),'danger'];if(c.supplierFinance)return [({advance:L('مقدم مورد','Supplier advance'),advanceRefund:L('استرداد مقدم','Advance refund'),invoicePaymentCorrection:L('تصحيح سداد شراء','Purchase payment correction')})[c.supplierFinance.action]||L('حركة مورد','Supplier transaction'),'info'];var n=c.note||'';
   if(/^(POS|بيع|فاتورة)/.test(n))return [L('مبيعات','Sales'),'ok'];
   if(/^شراء/.test(n))return [L('مشتريات','Purchases'),'warn'];
   if(/سداد سلفة/.test(n))return [L('سداد سلفة','Adv. repay'),'ok'];
@@ -21925,7 +22099,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.21-r119';
+const SNS_RELEASE_ID='2026.12.22-r120';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25964,6 +26138,9 @@ window.fatCashFlow=function(f,t){
       if(m.type==='in')transferIn+=m.amount;else transferOut+=m.amount;
       return;
     }
+    // r120: إلغاء إيصال/سند بيتخصم من نفس بند الأصل (تحصيلات أو مشتريات) بدل ما يتحسب حركة جديدة
+    if(m.voidOf){const original=(db.cash||[]).find(row=>row.id===m.voidOf.id);
+      const from=original?.supplierFinance?'purch':m.voidOf.kind==='receipt'?'sales':'purch';cats[from].v-=m.amount;return;}
     const bucket=m.supplierFinance?(m.type==='in'?'supplierIn':'purch'):m.cashPurpose==='saleCorrection'?(m.type==='in'?'sales':'ret'):m.invoicePayment?(m.invoicePayment.kind==='sale'?'sales':'purch'):
       ({customerReceipt:'sales',supplierPayment:'purch',ownerDeposit:'financingIn',loanIn:'loanIn',loanRepay:'loanOut',
         ownerWithdrawal:'financingOut',otherIncome:'otherIn',operatingExpense:'exp',staffTipPayout:'tipsOut',landedCost:'purch'})[m.cashPurpose];
@@ -47481,6 +47658,21 @@ body.dark .sns-credit-sign i{border-color:var(--ink)}
   .sns-all-st-sheet{break-after:page;page-break-after:always}
   .sns-all-st-sheet:last-child{break-after:auto;page-break-after:auto}
   .sns-all-st-head{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+}
+/* r120: إلغاء الإيصالات والتسويات */
+.sns-void-stamp{border:2px solid var(--danger);color:var(--danger);font-weight:800;text-align:center;padding:6px 10px;border-radius:10px;margin-bottom:10px;letter-spacing:.5px}
+.sns-receipt.is-voided .sns-receipt-amount{text-decoration:line-through}
+.sns-void-tag{display:inline-block;font-size:12px;font-weight:700;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);padding:2px 8px;border-radius:999px}
+.sns-void-btn{color:var(--danger)!important;border-color:color-mix(in srgb,var(--danger) 35%,transparent)!important}
+table.sns-void-list{width:100%}
+table.sns-void-list td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
+@media print{.sns-void-stamp{border-color:#000;color:#000}}
+@media screen and (max-width:600px){
+  .modal table.sns-void-list tbody tr{display:grid!important;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sns-void-list td{border:0!important;padding:0!important}
+  .sns-void-list td:last-child{grid-column:1/-1;text-align:start}
+  .sns-void-list td:last-child .btn{width:100%;min-height:44px}
 }
 @media screen and (max-width:600px){
   .modal table:is(.sns-free-ret-lines,.sns-all-st-list) thead{display:none!important}
