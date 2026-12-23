@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.22-r120",
+  "release": "2026.12.23-r121",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r120 round: owner can void a collection receipt, supplier payment voucher or server balance settlement (reversal today, original kept and marked, invoices reopened, same counterpart on the server); not a new Git commit",
-  "parentRelease": "r119",
+  "source": "User-supplied archive; local r121 round: daily fabric selling — exchange from the invoice with one slip, return policy, end-of-roll and dye-lot warnings, metre calculator, cashier price floor, fabric summary in the day close; not a new Git commit",
+  "parentRelease": "r120",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

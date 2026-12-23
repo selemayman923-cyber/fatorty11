@@ -5510,6 +5510,7 @@ views.pos=()=>{try{if(_activeShift&&_activeShift.openDate&&_activeShift.openDate
     `<button class="btn btn-ghost btn-sm" id="snsPosShiftAction" type="button" onclick="shiftSessionLoad()?shiftClose():shiftOpen()">${L('وردية الكاشير','Cashier shift')}</button>`+
     `<button class="btn btn-ghost btn-sm" onclick="shiftCloseModal()">🧾 ${L('تقفيل اليوم','Daily closing')}</button>` +
     (upholsteryActive()?`<button class="btn btn-ghost btn-sm" onclick="snsFabricFinder()">${L('اختار أنسب توب','Find a matching roll')}</button>
+      <button class="btn btn-ghost btn-sm" data-fabric-calc-open onclick="snsFabricCalc()">🧮 ${L('حاسبة الأمتار','Metre calculator')}</button>
       <button class="btn btn-ghost btn-sm" onclick="snsFoamOffcutPicker()">${L('بواقي الإسفنج','Foam offcuts')}</button>`:'');
   document.getElementById('content').innerHTML=`<div class="pos sns-pos-workspace"><div class="sns-pos-catalog">
     <h3 class="sns-pos-section-title">${L('الأصناف','Items')}</h3>
@@ -6521,7 +6522,8 @@ function posUpdateTotals(){const di=document.getElementById('posDisc');if(!di)re
   const _sub=cart.reduce((s,c)=>s+lineUnit(c)*c.qty,0);
   var _newDisc=Math.min(Math.max(0,+di.value||0),window._discPct?100:_sub);
   // PIN على الخصومات الكبيرة (لو مدير مش محتاج PIN)
-  var _maxDisc=+db.settings.maxDiscPercent||0;
+  // r121: محل الأقمشة: حد خصم الكاشير الافتراضي 5% لو المالك ماحددش
+  var _maxDisc=(db.settings.maxDiscPercent!=null&&db.settings.maxDiscPercent!=='')?(+db.settings.maxDiscPercent||0):(typeof upholsteryActive==='function'&&upholsteryActive()?5:0);
   if(_maxDisc>0&&!isManager()&&_newDisc>0&&_sub>0){
     var _discPct2=window._discPct?(+di.value||0):Math.round(_newDisc/_sub*100);
     if(_discPct2>_maxDisc){
@@ -7155,6 +7157,8 @@ function posCheckout(){
     const cid=document.getElementById('posCustomer').value;
     const payMethod=document.getElementById('posPay')?.value||'cash';
     const T=posCalc();
+    // r121: حماية السعر — الكاشير مايبيعش تحت التكلفة أو تحت «أقل سعر» للصنف (بعد خصم الفاتورة)
+    {const below=snsPriceFloorIssues(cart,T);if(below.length&&!isManager()){toast(L('السعر ده تحت المسموح','This price is below the allowed floor')+': '+below.join('، ')+'. '+L('خلّي صاحب المحل يبيعه أو يعدّل السعر.','Ask the owner to sell it or change the price.'),'err');return;}}
     if(reservation?.deposit&&reservation.customerId&&cid!==reservation.customerId)
       return toast(L('اختار نفس عميل الحجز قبل استخدام العربون','Select the reservation customer before applying its advance'),'err');
     const advance=snsAdvanceForCart(T.total,T.tip);
@@ -7195,6 +7199,8 @@ function posCheckout(){
       reservation.depositApplied=r2((reservation.depositApplied||0)+advance);
       if(!shipment.stock.length)reservation.status='sold';
     }
+    // r121: البيعة الجاية بعد استبدال بتتربط بالمرتجع (نفس الزبون، وخلال نص ساعة)
+    {const ex=window._snsExchange;if(ex&&db.returns.some(r=>r.id===ex.retId)&&(!ex.customerId||ex.customerId===rec.customerId)&&(!ex.at||Date.now()-ex.at<30*60000))rec.exchangeOf={retId:ex.retId,no:ex.no};}
     snsPostInvoice(rec,'sale');db.sales.push(rec);window._snsExchange=null;/* r118: الاستبدال خلص */sourceQuotes.forEach(q=>{q.status='converted';});try{typeof fatEmit==='function'&&fatEmit('sale:completed',rec);}catch(_e){}saleStockOut(items,`بيع #${rec.no}`,rec.id);if(payMethod==='split'){if(splitCash>0)addCash('in',splitCash,`POS #${rec.no} · نقدي`,rec.id,'cash');if(splitCard>0)addCash('in',splitCard,`POS #${rec.no} · بطاقة`,rec.id,_splitAcct);}else if(paidNow>0){addCash('in',paidNow,`POS #${rec.no}`,rec.id,_payAcct);}if(dueNow>0&&party){rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=r2(rec.balanceBefore+dueNow);party.balance=(party.balance||0)+dueNow;}
     if(_wal>0&&party){walletPush(party,'use',_wal,L('استخدام في فاتورة','Used on sale')+' #'+rec.no,rec.id);}
     if(_ptsU>0&&party){party.points=Math.max(0,(party.points||0)-_ptsU);}if(party)awardPoints(party,T.total);refProcess(party,rec);bumpOps();
@@ -9087,6 +9093,7 @@ function upholsteryFields(p,id,initialKind){
     ['','fabric','foam','pillow','mattress','foamPiece'].map((key,i)=>'<option value="'+key+'" '+(key===kind?'selected':'')+'>'+[L('صنف عادي','Standard item'),L('توب قماش','Fabric roll'),L('إسفنج','Foam'),L('مخدة بالمقاس','Sized pillow'),L('مرتبة بالمقاس','Sized mattress'),L('إسفنج بالمقاس — المخزون بالقطعة','Sized foam with piece inventory')][i]+'</option>').join('')+'</select></div>'+
     '<div id="up_fabric">'+field('roll',L('كود التوب (سيبه فاضي ويتعمل تلقائي)','Roll code (leave blank to generate)'),'text')+field('widthCm',L('عرض القماش بالسنتيمتر (اختياري)','Fabric width in centimetres (optional)'))+field('color',L('اللون','Colour'),'text')+field('colorCode',L('كود اللون','Colour code'),'text')+
     field('family',L('الخامة لتجميع الأتواب (اختياري)','Material for grouping rolls (optional)'),'text')+
+    field('lot',L('لوط الصبغة (اختياري — من ورقة المورد)','Dye lot (optional, from the supplier label)'),'text')+
     field('remnantAt',L('حد البواقي بالمتر (اختياري)','Remnant threshold in metres (optional)'))+
     field('remnantPrice',L('سعر متر البواقي (اختياري)','Remnant price per metre (optional)'))+
     field('minCutCm',L('أقل طول للقصّة بالسنتيمتر (اختياري)','Minimum cut length in centimetres (optional)'))+
@@ -9227,6 +9234,7 @@ function upholsteryProductData(g,id){
     u.color=g('up_color').trim();
     u.colorCode=g('up_colorCode').trim();
     u.family=g('up_family').trim();
+    {const lot=String(document.getElementById('up_lot')?.value||'').trim().slice(0,40);if(lot)u.lot=lot;}
     u.remnantAt=+g('up_remnantAt');
     u.remnantPrice=+g('up_remnantPrice');
     u.minCutCm=+g('up_minCutCm');
@@ -9557,6 +9565,73 @@ async function snsSaveFoamCut(form){
     logAudit(L('ناتج قص الإسفنج','Foam cutting output'),ref+' · '+checked.waste+' '+L('م³ هالك','m³ waste'));
     closeModal();if(current==='products')views.products();await save();
   }finally{delete form.dataset.busy;}
+}
+/* r121: حماية السعر: أقل سعر للوحدة = «أقل سعر» على الصنف لو موجود، وإلا التكلفة */
+function snsPriceFloor(p){const min=+p?.minPrice||0;return min>0?min:Math.max(0,+p?.cost||0);}
+function snsPriceFloorIssues(lines,T){
+  const sub=+T?.sub||0,share=sub>0?Math.max(0,Math.min(1,1-(+T.disc||0)/sub)):1,out=[];
+  for(const c of lines||[]){const p=findProduct(c.pid);if(!p)continue;
+    const factor=+c.measure?.factor>0&&['finished','fixed_piece','weighed_piece'].includes(c.measure?.mode)?1:1;
+    const unit=lineUnit(c)*share*factor,stockQty=+c.qty||0,floor=snsPriceFloor(p);
+    if(floor>0&&stockQty>0&&unit<floor-0.005)out.push(`${p.name} (${money(r2(unit))} < ${money(floor)})`);}
+  return out;
+}
+/* r121: حاسبة الأمتار للكاشير: كام متر لكنبة/انتريه/ركنة/كرسي/مخدة/ستارة حسب عرض القماش. الأرقام تقريبية والمالك يعدّلها */
+const SNS_FABRIC_CALC_DEFAULTS={sofa1:3.5,sofa2:6,sofa3:8,chair:2.5,dining:0.75,corner:13,pillow:0.6,ottoman:1.5};
+const SNS_FABRIC_CALC_ITEMS=[['sofa3','كنبة 3 مقاعد','3-seat sofa'],['sofa2','كنبة مقعدين','2-seat sofa'],['sofa1','فوتيه (مقعد واحد)','Armchair'],['corner','ركنة','Corner sofa'],
+  ['chair','كرسي أنتريه','Lounge chair'],['dining','كرسي سفرة (القعدة)','Dining chair seat'],['ottoman','بوف','Ottoman'],['pillow','مخدة 50×50','Cushion 50×50']];
+function snsFabricCalcRates(){const own=db.settings.fabricCalc||{};const out={};for(const [k] of SNS_FABRIC_CALC_ITEMS){const v=+own[k];out[k]=v>0?v:SNS_FABRIC_CALC_DEFAULTS[k];}return out;}
+function snsFabricCalcMetres(counts,width,curtain){
+  // الأرقام على قماش عرضه 140 سم؛ القماش العريض (280) بيحتاج حوالي 55% من الطول
+  const rates=snsFabricCalcRates(),factor=+width>=250?0.55:1;let upholstery=0;
+  for(const [k,n] of Object.entries(counts||{}))if(rates[k]&&+n>0)upholstery+=rates[k]*Math.floor(+n);
+  let curtainM=0;
+  if(curtain&&+curtain.width>0&&+curtain.height>0){const w=+curtain.width,h=+curtain.height,fw=(+width||140)/100;
+    // الستارة: عرض الشباك × 2 (كشكشة)، والقماش العريض بيتقص بالعرض
+    curtainM=fw>=2.5?w*2+0.3:Math.ceil(w*2/fw)*(h+0.3);}
+  const raw=upholstery*factor+curtainM;
+  return Math.ceil(raw*4-1e-9)/4;
+}
+function snsFabricCalc(){
+  const rolls=db.products.filter(p=>upholsteryKind(p)==='fabric'&&+p.qty>0);
+  openModal(`<div class="modal-h"><h3>🧮 ${L('حاسبة الأمتار','Metre calculator')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <form class="modal-b" data-fabric-calc oninput="snsFabricCalcRefresh(this)" onsubmit="event.preventDefault()">
+    <p class="hint">${L('الأرقام تقريبية لقماش عرضه 140 سم. قيس على الطبيعة لو الموديل مختلف. المالك يعدّل الأرقام من «تعديل الأرقام».','Approximate figures for 140 cm fabric. Measure if the model differs. The owner can edit the figures.')}</p>
+    <label class="field">${L('عرض القماش','Fabric width')}<select name="width"><option value="140">140 ${L('سم','cm')}</option><option value="280">280 ${L('سم (عريض)','cm (wide)')}</option></select></label>
+    <div class="sns-calc-grid">${SNS_FABRIC_CALC_ITEMS.map(([k,ar,en])=>`<label class="field">${L(ar,en)}<input name="${k}" type="number" inputmode="numeric" min="0" step="1" value="0"></label>`).join('')}</div>
+    <details><summary>${L('ستارة','Curtain')}</summary><div class="sns-calc-grid"><label class="field">${L('عرض الشباك بالمتر','Window width (m)')}<input name="cw" type="number" inputmode="decimal" min="0" step="any" value=""></label>
+      <label class="field">${L('ارتفاع الستارة بالمتر','Curtain height (m)')}<input name="ch" type="number" inputmode="decimal" min="0" step="any" value=""></label></div></details>
+    <div class="sns-calc-result" data-calc-result aria-live="polite">0 ${L('متر','m')}</div>
+    ${rolls.length?`<label class="field">${L('من أنهي توب','From which roll')}<select name="roll">${rolls.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.upholstery?.color?' · '+esc(p.upholstery.color):''} · ${esc(p.upholstery?.roll||'')} · ${fmtQty(+p.qty)} ${L('متر','m')}</option>`).join('')}</select></label>`:`<p class="hint">${L('مفيش أتواب في المخزن','No rolls in stock')}</p>`}
+  </form><div class="modal-f">${rolls.length?`<button class="btn btn-primary" data-calc-add onclick="snsFabricCalcAdd()">🛒 ${L('ضيف للسلة','Add to cart')}</button>`:''}
+    ${isManager()?`<button class="btn btn-ghost" onclick="snsFabricCalcEdit()">${L('تعديل الأرقام','Edit figures')}</button>`:''}<button class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
+function snsFabricCalcRead(form){
+  const e=form.elements,counts={};for(const [k] of SNS_FABRIC_CALC_ITEMS)counts[k]=Math.max(0,Math.floor(+e[k].value||0));
+  return {counts,width:+e.width.value||140,curtain:{width:+e.cw.value||0,height:+e.ch.value||0}};
+}
+function snsFabricCalcRefresh(form){
+  const x=snsFabricCalcRead(form),m=snsFabricCalcMetres(x.counts,x.width,x.curtain);
+  form.querySelector('[data-calc-result]').textContent=fmtQty(m)+' '+L('متر تقريبًا','m approx.');form.dataset.metres=String(m);
+}
+function snsFabricCalcAdd(){
+  const form=document.querySelector('[data-fabric-calc]');if(!form)return;snsFabricCalcRefresh(form);
+  const metres=+form.dataset.metres||0,pid=form.elements.roll?.value;
+  if(!(metres>0))return toast(L('اختار قطعة أو ستارة الأول','Pick a piece or a curtain first'),'err');
+  closeModal();if(current!=='pos')go('pos');posTap(pid);
+  const mode=document.getElementById('up_pick_mode');if(mode&&[...mode.options].some(o=>o.value==='m')){mode.value='m';mode.dispatchEvent(new Event('change',{bubbles:true}));}
+  const amount=document.getElementById('up_pick_amount');if(amount){amount.value=String(metres);amount.dispatchEvent(new Event('input',{bubbles:true}));}
+}
+function snsFabricCalcEdit(){
+  if(!isManager())return;const rates=snsFabricCalcRates();
+  openModal(`<div class="modal-h"><h3>🧮 ${L('أرقام الحاسبة (متر لقماش 140 سم)','Calculator figures (m for 140 cm fabric)')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <form class="modal-b" data-fabric-calc-edit onsubmit="event.preventDefault()"><div class="sns-calc-grid">${SNS_FABRIC_CALC_ITEMS.map(([k,ar,en])=>`<label class="field">${L(ar,en)}<input name="${k}" type="number" inputmode="decimal" min="0.1" step="any" value="${rates[k]}"></label>`).join('')}</div></form>
+  <div class="modal-f"><button class="btn btn-primary" onclick="snsFabricCalcSave(document.querySelector('[data-fabric-calc-edit]'))">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="snsFabricCalc()">${L('رجوع','Back')}</button></div>`);
+}
+function snsFabricCalcSave(form){
+  if(!isManager())return;const out={};
+  for(const [k] of SNS_FABRIC_CALC_ITEMS){const v=+form.elements[k].value;if(!(v>0&&v<100))return toast(L('راجع الأرقام (أكبر من صفر)','Check the figures'),'err');out[k]=r2(v);}
+  db.settings.fabricCalc=out;logAudit(L('أرقام حاسبة الأمتار','Metre calculator figures'),Object.entries(out).map(([k,v])=>k+'='+v).join(' '));save();toast(L('اتحفظت','Saved'),'ok');snsFabricCalc();
 }
 function snsFabricFinder(preset=null){
   if(!upholsteryActive()||snsViewAccess('pos')!=='open')return;
@@ -10229,7 +10304,26 @@ function upholsteryPreview(){
     ((finished||fixed||mode==='piece')?L('سعر القطعة بعد الخصم','Price per piece after discount')+' '+money(r2(price*line.qty)/line.measure.count)+'\n':'')+
     (line.lineDiscPct?L('قبل الخصم','Before discount')+' '+money(r2(upholsteryPrice(line,p)*line.qty))+' · '+L('قيمة الخصم','Discount amount')+' '+money(r2(upholsteryPrice(line,p)*line.qty)-r2(price*line.qty))+(line.measure.discAmount?'':' ('+line.lineDiscPct+'%)')+'\n':'')+
     L('إجمالي الصنف','Line total')+' '+money(r2(price*line.qty))+'\n'+
-    L('المتبقي في الفرع بعد السلة','Branch stock after this cart')+' '+remaining+' '+unit;
+    L('المتبقي في الفرع بعد السلة','Branch stock after this cart')+' '+remaining+' '+unit+
+    snsFabricPickWarnings(p,remaining,otherLines);
+}
+/* r121: تنبيهات القص للكاشير: «ده آخر التوب» (فضلة)، و«لوط صبغة مختلف» لنفس القماش في نفس الطلب */
+function snsFabricRemnantAt(p){const own=+p?.upholstery?.remnantAt||0;if(own>0)return own;const d=db.settings.fabricRemnantAt;return Number.isFinite(+d)&&+d>=0&&d!==''&&d!=null?+d:3;}
+function snsFabricKey(p){const u=p?.upholstery||{};return [String(u.family||p.name||'').trim().toLowerCase(),String(u.colorCode||u.color||'').trim().toLowerCase()].join('|');}
+function snsFabricLotClash(p,lines){
+  const lot=String(p?.upholstery?.lot||'').trim();if(upholsteryKind(p)!=='fabric'||!lot)return [];
+  const key=snsFabricKey(p);
+  return [...new Set((lines||[]).map(line=>findProduct(line.pid)).filter(other=>other&&other.id!==p.id&&upholsteryKind(other)==='fabric'&&snsFabricKey(other)===key&&
+    String(other.upholstery?.lot||'').trim()&&String(other.upholstery.lot).trim()!==lot).map(other=>other.upholstery.roll+' ('+L('لوط','lot')+' '+other.upholstery.lot+')'))];
+}
+function snsFabricPickWarnings(p,remaining,lines){
+  if(upholsteryKind(p)!=='fabric')return '';
+  let out='';
+  const at=snsFabricRemnantAt(p);
+  if(remaining>0&&at>0&&remaining<=at+1e-9)out+='\n⚠️ '+L(`ده آخر التوب: هيفضل ${fmtQty(remaining)} متر بس (فضلة). شوف لو الزبون ياخده كله.`,`End of roll: only ${fmtQty(remaining)} m will be left (remnant). Offer the whole piece.`);
+  const clash=snsFabricLotClash(p,lines);
+  if(clash.length)out+='\n⚠️ '+L('لوط صبغة مختلف عن','Different dye lot from')+' '+clash.join('، ')+' — '+L('اللون ممكن يختلف شوية؛ قول للزبون أو قص من توب واحد.','the shade may differ; tell the customer or cut from one roll.');
+  return out;
 }
 function upholsteryConfirm(){
   const line=upholsteryReadPicker();
@@ -10521,6 +10615,7 @@ function productForm(id,initialKind,initialCategory){
       <table style="margin-top:8px;font-size:12px"><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('التكلفة','Cost')}</th><th>${L('البيع','Price')}</th></tr></thead><tbody>
       ${[...p.priceHistory].reverse().slice(0,10).map(h=>`<tr><td>${dsp(h.date)}</td><td class="t-num">${fmt(h.oldCost)} → <b>${fmt(h.newCost)}</b></td><td class="t-num">${fmt(h.oldPrice)} → <b>${fmt(h.newPrice)}</b></td></tr>`).join('')}</tbody></table></details>`:''}
     <div class="grid2"><div class="field"><label>${L('💻 سعر أونلاين (اختياري)','💻 Online price (optional)')}</label><input id="f_onlinePrice" type="number" inputmode="decimal" step="0.01" value="${p.onlinePrice||0}" placeholder="${L('للبيع على السوشيال','For social selling')}"></div><div class="field"><label>${L('📦 سعر الجملة (اختياري)','📦 Wholesale Price (optional)')}</label><input id="f_wholesale" type="number" inputmode="decimal" step="0.01" value="${p.wholeSalePrice||0}" placeholder="${L('للكميات','For bulk')}"></div></div>
+    <div class="field"><label>${L('🛡️ أقل سعر للكاشير (اختياري)','🛡️ Lowest cashier price (optional)')}</label><input id="f_minPrice" type="number" inputmode="decimal" min="0" step="0.01" value="${p.minPrice||''}" placeholder="${L('لو فاضي: التكلفة','Blank: the cost')}"></div>
     <div class="panel" style="box-shadow:none;background:var(--bg);margin-bottom:14px"><div class="panel-b pad">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;margin-bottom:4px"><input type="checkbox" id="f_byweight" ${p.byWeight?'checked':''} style="width:auto" onchange="toggleWeightUI()"> ⚖️ ${L('يُباع بالوزن (كيلو/جرام)','Sold by weight (kg/grams)')}</label>
       <div style="font-size:11px;color:var(--muted)">${L('للمنتجات اللي بتتباع بالوزن (خضار، لحوم، مكسرات، حبوب...). السعر للكيلو، والكمية بالكيلوجرام.','For items sold by weight (produce, meat, nuts, grains...). Price per kg, quantity in kg.')}</div>
@@ -10673,7 +10768,7 @@ function saveProduct(id,allowDuplicateSku=false){
   if(_selType==='menu' && components.length===0){
     if(!confirm(L('اخترت «صنف للبيع/وجبة» بس مش محدد مكوناته. من غير مكونات، مخزونه مش هيتخصم تلقائي. تحب تكمّل؟','Menu item without components — stock wont auto-deduct. Continue?'))) return;
   }
-  const d={components:components,itemType:_selType,packName:g('f_packName').trim(),packSize:(+g('f_packSize')||0),name,sku:g('f_sku').trim(),barcode:(g('f_barcode')||'').trim(),cat,allowFraction:!!document.getElementById('f_fraction')?.checked,unit:byWeight?L('كجم','kg'):(g('f_unit').trim()||L('قطعة','pc')),cost:+g('f_cost')||0,price:+g('f_price')||0,min:+g('f_min')||0,onlinePrice:+g('f_onlinePrice')||0,wholeSalePrice:+g('f_wholesale')||0,notes:g('f_notes').trim(),img:prodImgData||'',byWeight,weightPresets:byWeight?(presets.length?presets:[250,500,1000]):[],variants,location:g('f_location').trim(),expiry:g('f_expiry')||''};
+  const d={components:components,itemType:_selType,packName:g('f_packName').trim(),packSize:(+g('f_packSize')||0),name,sku:g('f_sku').trim(),barcode:(g('f_barcode')||'').trim(),cat,allowFraction:!!document.getElementById('f_fraction')?.checked,unit:byWeight?L('كجم','kg'):(g('f_unit').trim()||L('قطعة','pc')),cost:+g('f_cost')||0,price:+g('f_price')||0,min:+g('f_min')||0,onlinePrice:+g('f_onlinePrice')||0,...(+g('f_minPrice')>0?{minPrice:r2(+g('f_minPrice'))}:{minPrice:0}),wholeSalePrice:+g('f_wholesale')||0,notes:g('f_notes').trim(),img:prodImgData||'',byWeight,weightPresets:byWeight?(presets.length?presets:[250,500,1000]):[],variants,location:g('f_location').trim(),expiry:g('f_expiry')||''};
   const cartonKg=g('f_cartonKg');
   if(upholsteryActive()){
     if(byWeight&&cartonKg!==''&&(!Number.isFinite(+cartonKg)||+cartonKg<0||Math.round(+cartonKg*1000)/1000!==+cartonKg))
@@ -12114,6 +12209,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     ${!isSale&&!s.voided&&!s.priceAdjustment&&snsCanEditPurchase()?`<button type="button" class="btn btn-ghost btn-sm" onclick="snsEditPurchase(this.parentElement.dataset.invoiceId)">${snsPurchaseCorrectionLabel(s)}</button>
       <button type="button" class="btn btn-ghost btn-sm" onclick="snsOpenReceiptPrice(this.parentElement.dataset.invoiceId)">${L('تصحيح السعر بعد البيع','Correct price after sale')}</button>`:''}
     ${!s.voided&&fatCan('refund')?`<button type="button" class="btn btn-ghost btn-sm" onclick="returnForm(this.parentElement.dataset.invoiceKind,this.parentElement.dataset.invoiceId)">${L('مرتجع','Return')}</button>`:''}
+    ${isSale&&s.exchangeOf?`<button type="button" class="btn btn-ghost btn-sm" data-exchange-slip-open onclick="snsExchangeSlip(this.parentElement.dataset.invoiceId)">🔄 ${L('ورقة الاستبدال','Exchange slip')}</button>`:''}
     <button class="btn btn-ghost" onclick="printThermal('${kind}','${id}')">🧾 ${L('إيصال حراري','Thermal receipt')}</button>${(kind==='sale'&&fatBizHasOrderTypes())?`<button class="btn btn-ghost" onclick="printKitchen('${id}')">🍳 ${L('أمر تجهيز','Prep ticket')}</button>`:''}<button class="btn btn-ghost" onclick="snsPrintInvoiceA4(this)">🖨️ ${L('طباعة A4','Print A4')}</button><button class="btn" style="background:#25D366;color:#fff" onclick="waSend('${kind}','${id}')">📱 ${L('واتساب','WhatsApp')}</button>${kind==='sale'?`<button class="btn btn-ghost" onclick="saveAsRecurring('${id}')">🔁 ${L('حفظ كمتكررة','Save recurring')}</button>`:''}<button class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
   snsRefreshInvoiceSyncStatus();
@@ -12954,8 +13050,46 @@ function returnForm(kind,id,selectedWarehouse){const isSale=kind==='sale';const 
     const unitLabel=unit?` <span class="muted">${esc(unit)}</span>`:'';
     return `<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(snsInvoiceItemName(it))}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
     `<input type="number" aria-label="${esc(label)}" inputmode="decimal" step="any" min="0" max="${it._maxRet}" value="0" oninput="retLines[${i}].ret=Math.min(${it._maxRet},Math.max(0,+this.value));calcRet()">${unitLabel}`):L('لا يمكن','N/A')}</td></tr>`;}).join('')}</tbody></table>
-  <div class="inv-totals" id="retTotals" aria-live="polite"></div></div>
-  <div class="modal-f"><button class="btn btn-primary" onclick="saveReturn()" ${!hasReturnable?'disabled':''}>✅ ${L('تأكيد','Confirm')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);calcRet();}
+  <div class="inv-totals" id="retTotals" aria-live="polite"></div>
+  ${isSale?snsReturnPolicyNote(s):''}
+  <label class="field sns-ret-reason">${L('سبب المرتجع','Return reason')}${isManager()?' <span class="muted">('+L('اختياري للمالك','optional for the owner')+')</span>':''}
+    <select id="retReason"><option value="">${L('اختار السبب','Pick a reason')}</option>${SNS_RETURN_REASONS.map(r=>`<option>${esc(L(r[0],r[1]))}</option>`).join('')}</select></label></div>
+  <div class="modal-f"><button class="btn btn-primary" onclick="saveReturn()" ${!hasReturnable?'disabled':''}>✅ ${L('تأكيد','Confirm')}</button>${isSale&&hasReturnable?`<button class="btn btn-blue" data-ret-exchange onclick="saveReturn({exchange:true})">🔄 ${L('استبدال (رجّع وخد غيره)','Exchange (return and take other items)')}</button>`:''}<button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`,true);calcRet();}
+/* r121: سياسة المرتجع (إعداد للمالك) — الافتراضي: خلال 14 يوم، القماش المقصوص يترجع، والسبب إجباري على الكاشير */
+const SNS_RETURN_REASONS=[['عيب في البضاعة','Defect'],['اللون مختلف','Colour differs'],['الكمية زيادة','Too much'],['الزبون غيّر رأيه','Changed mind'],['غلط في الفاتورة','Invoice mistake'],['استبدال بصنف تاني','Exchange'],['سبب تاني','Other']];
+function snsReturnPolicy(){const p=db.settings.returnPolicy||{};return {days:Number.isFinite(+p.days)&&+p.days>0?Math.round(+p.days):14,cutFabric:p.cutFabric!==false,cashierMax:Math.max(0,+p.cashierMax||0)};}
+function snsInvoiceAgeDays(invoice){const a=new Date(String(invoice.date).slice(0,10)+'T00:00:00Z'),b=new Date(today()+'T00:00:00Z');return Math.max(0,Math.round((b-a)/86400000));}
+function snsReturnPolicyNote(invoice){
+  const p=snsReturnPolicy(),age=snsInvoiceAgeDays(invoice),late=age>p.days;
+  return `<p class="hint sns-ret-policy${late?' is-late':''}">📜 ${L('سياسة المرتجع','Return policy')}: ${L('خلال','within')} ${p.days} ${L('يوم','days')}${p.cutFabric?'':' · '+L('القماش المقصوص مايترجعش','cut fabric is not returnable')}${p.cashierMax?' · '+L('الموظف لحد','staff up to')+' '+money(p.cashierMax):''}. ${L('الفاتورة دي من','This invoice is')} ${age} ${L('يوم','days old')}${late?' — '+L('خارج المدة، محتاج المالك','outside the period: needs the owner'):''}.</p>`;
+}
+function snsReturnPolicyIssue(invoice,refund,hasCuts){
+  const p=snsReturnPolicy(),age=snsInvoiceAgeDays(invoice),out=[];
+  if(age>p.days)out.push(L(`الفاتورة عدّى عليها ${age} يوم والسياسة ${p.days} يوم`,`the invoice is ${age} days old; the policy is ${p.days} days`));
+  if(hasCuts&&!p.cutFabric)out.push(L('القماش المقصوص مايترجعش حسب السياسة','cut fabric is not returnable under the policy'));
+  if(!isManager()&&p.cashierMax&&refund>p.cashierMax+0.009)out.push(L(`المرتجع ${money(refund)} أكبر من حد الموظف ${money(p.cashierMax)}`,`the return ${money(refund)} is above the staff limit ${money(p.cashierMax)}`));
+  return out;
+}
+function snsReturnPolicyForm(){
+  if(!isManager())return toast(L('سياسة المرتجع للمالك بس','Owner only'),'err');
+  const p=snsReturnPolicy();
+  openModal(`<div class="modal-h"><h3>📜 ${L('سياسة المرتجع','Return policy')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <form class="modal-b" data-return-policy onsubmit="event.preventDefault();snsSaveReturnPolicy(this)">
+    <label class="field">${L('المرتجع مسموح خلال كام يوم من الفاتورة','Returns allowed within (days)')}<input name="days" type="number" inputmode="numeric" min="1" max="365" value="${p.days}"></label>
+    <label class="sns-check"><input name="cutFabric" type="checkbox" ${p.cutFabric?'checked':''}> ${L('القماش المقصوص يترجع','Cut fabric can be returned')}</label>
+    <label class="field">${L('أقصى مرتجع للموظف (المحاسب) من غير المالك (0 = من غير حد)','Staff return limit without the owner (0 = none)')}<input name="cashierMax" type="number" inputmode="decimal" min="0" step="any" value="${p.cashierMax}"></label>
+    <p class="hint">${L('الكاشير مابيعملش مرتجع لأنه بيرجّع بضاعة للمخزن؛ بيبعت الفاتورة للمالك. الموظف (المحاسب) لازم يختار السبب ومايقدرش يعدّي السياسة. المالك يقدر بعد تأكيد.','The cashier does not record returns (they put stock back) and sends the invoice to the owner. Staff must pick a reason and stay within the policy. The owner can after confirming.')}</p>
+  </form><div class="modal-f"><button class="btn btn-primary" onclick="snsSaveReturnPolicy(document.querySelector('[data-return-policy]'))">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
+}
+function snsSaveReturnPolicy(form){
+  if(!isManager())return;
+  const days=Math.round(+form.elements.days.value),max=+form.elements.cashierMax.value;
+  if(!(days>=1&&days<=365))return toast(L('عدد الأيام من 1 لـ 365','Days must be 1–365'),'err');
+  if(!(max>=0))return toast(L('راجع حد الكاشير','Check the cashier limit'),'err');
+  db.settings.returnPolicy={days,cutFabric:!!form.elements.cutFabric.checked,cashierMax:r2(max)};
+  logAudit(L('سياسة المرتجع','Return policy'),`${days} ${L('يوم','days')} · ${form.elements.cutFabric.checked?L('القماش المقصوص يترجع','cut fabric allowed'):L('القماش المقصوص لا','no cut fabric')} · ${money(max)}`);
+  save();closeModal();toast(L('اتحفظت سياسة المرتجع','Return policy saved'),'ok');if(current==='returns')go('returns');
+}
 function snsEnteredReturnLines(){
   return retLines.filter(line=>line.ret>0).map(line=>({
     ...line,ret:line.measure?upholsteryQty(findProduct(line.pid),line.ret):line.ret
@@ -13055,10 +13189,14 @@ function snsReceiveFabricCuts(cuts,receipt,note){
     saleStockIn(stockItems,note,receipt.id);
   }
 }
-function saveReturn(){
+function saveReturn(opts){
+  opts=opts||{};
   if(!retCtx||!document.getElementById('retTotals')||!snsCanSettleInvoice(retCtx.s))return;
   if(typeof fatCan==='function'&&!fatCan('refund'))return toast(L('مالكش صلاحية عمل مرتجعات','No refund permission'),'err');
   const {s,kind,stockWarehouse}=retCtx;
+  // r121: الخادم مابيسمحش للكاشير يزوّد رصيد صنف، والمرتجع بيرجّع بضاعة للمخزن؛ فنقول من الأول بدل مزامنة مرفوضة
+  if(kind==='sale'&&CURRENT_ORG&&db.settings.role==='cashier')
+    return toast(L('المرتجع بيرجّع بضاعة للمخزن، وده لصاحب المحل أو المحاسب. ابعت الفاتورة لصاحب المحل يعمله.','A return puts stock back, which the owner or accountant records. Send the invoice to the owner.'),'err');
   if(!snsReturnBranchAllowed(s))return;
   if(stockWarehouse&&(!snsCanEditPurchase()||!snsPurchaseReturnWarehouses(s).some(branch=>branch.id===stockWarehouse)))return;
   const isSale=kind==='sale';
@@ -13089,6 +13227,21 @@ function saveReturn(){
       return toast(L('المرتجع يحتاج مساحة لأكواد القصّات الجديدة ضمن الباقة.','The plan needs room for the returned cut items.'),'err');
   }
   const {bill,net:total,vat:_retVat,dueReduction,cash}=snsReturnSettlement(s,lines,kind);
+  // r121: سبب المرتجع وسياسة المرتجع (البيع بس)
+  const reason=(document.getElementById('retReason')?.value||'').trim();
+  if(isSale){
+    if(!reason&&!isManager())return toast(L('اختار سبب المرتجع','Pick the return reason'),'err');
+    const outside=snsReturnPolicyIssue(s,r2(total+_retVat),returnedCuts.length>0);
+    if(outside.length){
+      if(!isManager())return toast(L('المرتجع ده خارج سياسة المحل','This return is outside the shop policy')+': '+outside.join('، ')+'. '+L('اطلب من صاحب المحل يعمله من حسابه.','Ask the owner to record it.'),'err');
+      if(!opts.policyConfirmed){
+        // التأكيد بيحصل قبل أي تسجيل، وبعده المرتجع بيتسجل مرة واحدة كامل (من غير انتظار في النص)
+        const ctx=retCtx;
+        return Promise.resolve(confirmBox(L('المرتجع خارج سياسة المحل','Outside the return policy')+':\n• '+outside.join('\n• ')+'\n'+L('تكمّل كمالك؟','Continue as the owner?')))
+          .then(ok=>ok&&retCtx===ctx?window.saveReturn({...opts,policyConfirmed:true}):null);
+      }
+    }
+  }
   let purchaseStockCost=0;
   if(!isSale){
     const quantities=new Map();
@@ -13104,7 +13257,7 @@ function saveReturn(){
   if(lines.some(line=>adjustedCosts.has(line.pid)&&Math.abs((findProduct(line.pid)?.cost??-1)-adjustedCosts.get(line.pid))>1e-8))
     return toast(L('تكلفة المخزون اتغيّرت بعد تصحيح المورد. راجع تكلفة المرتجع مع المحاسب.','Stock cost changed after the supplier adjustment. Review the return valuation.'),'err');
   const cost=r2(lines.reduce((sum,line)=>sum+line.ret*(isSale?(adjustedCosts.get(line.pid)??line.cost):line.price),0));
-  const rec={id:uid(),no:db.seq.ret++,date:today(),ts:new Date().toISOString(),branch:s.branch||activeBranch(),type:retCtx.kind,refNo:s.no,refId:s.id,...(stockWarehouse?{stockReturnWarehouse:stockWarehouse}:{}),partyName:(isSale?s.customerName:s.supplierName)||L('نقدي','Cash'),items:lines.map(l=>({name:snsReturnLineName(l,s),qty:l.ret,price:l.price,lineId:l.lineId,...(l.pid?{pid:l.pid}:{})})),total,cost,vat:_retVat};
+  const rec={id:uid(),no:db.seq.ret++,date:today(),ts:new Date().toISOString(),branch:s.branch||activeBranch(),type:retCtx.kind,refNo:s.no,refId:s.id,...(stockWarehouse?{stockReturnWarehouse:stockWarehouse}:{}),partyName:(isSale?s.customerName:s.supplierName)||L('نقدي','Cash'),...(reason?{reason}:{}),...(isSale&&opts.exchange?{exchange:true}:{}),items:lines.map(l=>({name:snsReturnLineName(l,s),qty:l.ret,price:l.price,lineId:l.lineId,...(l.pid?{pid:l.pid}:{})})),total,cost,vat:_retVat};
   const dueBefore=s.dueAmount||0;
   const cashBefore=db.cash.length;
   db.returns.push(rec);
@@ -13168,7 +13321,15 @@ function saveReturn(){
     }
   }
   retCtx=null;
-  save();closeModal();go('returns');toast(L('تم تسجيل المرتجع','Return recorded'));}
+  if(isSale&&opts.exchange){
+    // r121: استبدال من الفاتورة — المرتجع اتسجل كامل لوحده، وبعدين الكاشير يبيع الجديد والشاشة تقوله الفرق
+    window._snsExchange={retId:rec.id,no:rec.no,amount:cash>0?r2(cash):r2(dueReduction),mode:cash>0?'refund':'credit',customerId:s.customerId||'',salesAt:db.sales.length,fromInvoice:s.no,at:Date.now()};
+    save();closeModal();go('pos');
+    if(s.customerId){const sel=document.getElementById('posCustomer');if(sel){sel.value=s.customerId;sel.dispatchEvent(new Event('change',{bubbles:true}));}}
+    toast(L('اتسجّل المرتجع. ضيف الأصناف الجديدة، والشاشة هتقولك الفرق.','Return recorded. Add the new items; the till shows the difference.'));
+    return rec;
+  }
+  save();closeModal();go('returns');toast(L('تم تسجيل المرتجع','Return recorded'));return rec;}
 // ===== r118 (قرارات أ وب وج): مرتجع من غير فاتورة — للمالك بس، بسبب إلزامي، والتكلفة بمتوسط التكلفة الحالي =====
 // البيع: الصنف بيرجع المخزن (القماش بيرجع «قصّة مرتجعة» لوحده زي مرتجع الفاتورة)، والفلوس ترجع من حساب أو تتخصم من حساب الورشة.
 // المورد: البضاعة بتطلع من المخزن، والمورد يخصمها من حسابه أو يرجّع فلوس.
@@ -13335,13 +13496,39 @@ function snsExchangeHintHtml(total){
   const credit=ex.mode==='credit';
   return `<div class="sns-exchange-hint" data-exchange="${esc(ex.retId)}"><div class="tt"><span>🔄 ${L('استبدال','Exchange')} · ${L('مرتجع','return')} #${ex.no}</span><b>${money(ex.amount)}</b></div>
     <div class="tt grand-diff"><span>${credit?L('اتخصم من حساب الورشة. البيع الجديد يتسجّل عادي.','Already deducted from the workshop account.'):diff>=0?L('الزبون يدفع الفرق','Customer pays the difference'):L('ترجع للزبون الفرق','Give the customer back')}</span><b>${credit?'':money(Math.abs(diff))}</b></div>
+    ${credit?'':`<p class="hint">${L('المرتجع اتسجل ورجّعنا قيمته من الخزنة، والبيع الجديد بيدخل كامل؛ فالخزنة بتتغير بالفرق بس.','The return paid its value out; the new sale comes in whole, so the drawer moves by the difference only.')}</p>`}
     <button type="button" class="btn btn-ghost btn-sm" onclick="window._snsExchange=null;posUpdateTotals&&posUpdateTotals()">${L('إخفاء','Hide')}</button></div>`;
+}
+/* r121: ورقة استبدال واحدة: اللي رجع، واللي اتاخد، والفرق */
+function snsExchangeParts(sale){
+  const ret=sale&&db.returns.find(r=>r.id===sale.exchangeOf?.retId);if(!ret)return null;
+  const back=r2((+ret.total||0)+(+ret.vat||0)),diff=r2((+sale.total||0)-back);
+  return {ret,back,diff};
+}
+function snsExchangeSlipHtml(sale){
+  const parts=snsExchangeParts(sale);if(!parts)return '';
+  const {ret,back,diff}=parts,st=db.settings;
+  const rows=items=>items.map(it=>`<tr><td>${esc(it.name||findProduct(it.pid)?.name||'')}</td><td class="t-num">${fmtQty(+it.qty||0)}</td><td class="t-num">${money((+it.price||0)*(+it.qty||0))}</td></tr>`).join('');
+  const onAccount=!db.cash.some(m=>m.ref===ret.id);
+  return `<section class="sns-receipt sns-exchange-slip" data-exchange-slip="${esc(sale.id)}">
+    <div class="sns-receipt-head"><b>${esc(st.shopName||st.company||'')}</b><span>🔄 ${L('ورقة استبدال','Exchange slip')}</span></div>
+    <p class="muted">${esc(dsp(sale.date))} · ${esc(sale.customerName||L('نقدي','Cash'))} · ${L('مرتجع','Return')} #${ret.no}${ret.refNo?' '+L('من فاتورة','from invoice')+' #'+esc(ret.refNo):''} · ${L('فاتورة','Invoice')} #${esc(sale.no)}</p>
+    <h4>↩️ ${L('اللي رجع','Returned')}</h4><table class="sns-ex-table"><tbody>${rows(ret.items||[])}</tbody><tfoot><tr><td colspan="2">${L('قيمة المرتجع','Returned value')}</td><td class="t-num"><b>${money(back)}</b></td></tr></tfoot></table>
+    <h4>🛒 ${L('اللي اتاخد','Taken')}</h4><table class="sns-ex-table"><tbody>${rows(sale.items||[])}</tbody><tfoot><tr><td colspan="2">${L('قيمة الجديد','New value')}</td><td class="t-num"><b>${money(sale.total)}</b></td></tr></tfoot></table>
+    <div class="sns-ex-diff"><span>${onAccount?L('قيمة المرتجع اتخصمت من حساب الزبون','Returned value came off the customer account'):diff>=0?L('الزبون دفع الفرق','Customer paid the difference'):L('رجعنا للزبون الفرق','We gave back the difference')}</span><b>${onAccount?money(back):money(Math.abs(diff))}</b></div>
+  </section>`;
+}
+function snsExchangeSlip(saleId){
+  const sale=db.sales.find(x=>x.id===saleId),html=snsExchangeSlipHtml(sale);
+  if(!html)return toast(L('مفيش استبدال مربوط بالفاتورة دي','No exchange is linked to this invoice'),'err');
+  openModal(`<div class="modal-h"><h3>🔄 ${L('ورقة الاستبدال','Exchange slip')}</h3><button class="x" onclick="closeModal()">×</button></div><div class="modal-b">${html}</div>
+    <div class="modal-f"><button class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button><button class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
 }
 views.returns=()=>{const sR=db.returns.filter(r=>r.type==='sale').reduce((s,r)=>s+r.total,0),pR=db.returns.filter(r=>r.type==='purchase').reduce((s,r)=>s+r.total,0);
   // r118: مرتجع من غير فاتورة (بيع ومورد) والاستبدال — للمالك بس، والكاشير بيشوف ليه مقفول
-  document.getElementById('topActions').innerHTML=snsFreeReturnAllowed()
+  document.getElementById('topActions').innerHTML=(isManager()?`<button class="btn btn-ghost" data-return-policy-open onclick="snsReturnPolicyForm()">📜 ${L('سياسة المرتجع','Return policy')}</button>`:'')+(snsFreeReturnAllowed()
     ?`<button class="btn btn-primary" onclick="snsFreeReturnForm('sale')">↩️ ${L('مرتجع من غير فاتورة','Return without invoice')}</button><button class="btn btn-blue" onclick="snsFreeReturnForm('sale',{exchange:true})">🔄 ${L('استبدال','Exchange')}</button><button class="btn btn-ghost" onclick="snsFreeReturnForm('purchase')">↪️ ${L('مرتجع للمورد من غير فاتورة','Supplier return without invoice')}</button>`
-    :`<button class="btn btn-ghost" onclick="snsFreeReturnForm('sale')" aria-disabled="true">↩️ ${L('مرتجع من غير فاتورة','Return without invoice')} · ${L('للمالك بس','owner only')}</button>`;
+    :`<button class="btn btn-ghost" onclick="snsFreeReturnForm('sale')" aria-disabled="true">↩️ ${L('مرتجع من غير فاتورة','Return without invoice')} · ${L('للمالك بس','owner only')}</button>`);
   document.getElementById('content').innerHTML=`<div class="hint">↩️ ${L('سجّل مرتجعًا من زر «↩️» بجانب أي فاتورة. ولو الفاتورة مش موجودة، المالك يستخدم «مرتجع من غير فاتورة».','Create a return from the ↩️ button next to any invoice. Without an invoice, the owner uses Return without invoice.')}</div>
     <div class="cards" style="grid-template-columns:repeat(2,1fr)"><div class="card kpi-2"><div class="lbl">${L('مرتجعات البيع','Sales Returns')}</div><div class="val" style="font-size:21px;color:var(--accent)">${money(sR)}</div></div><div class="card kpi-1"><div class="lbl">${L('مرتجعات الشراء','Purchase Returns')}</div><div class="val" style="font-size:21px">${money(pR)}</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${L('سجل المرتجعات','Returns Log')}</h3></div><div class="panel-b">
@@ -22099,7 +22286,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.22-r120';
+const SNS_RELEASE_ID='2026.12.23-r121';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26026,7 +26213,7 @@ views.zreport=function(){
   // r114: التقفيلة صورة اليوم ده: المدفوع وقت الفاتورة (snsPaidOnIssue) مش بعد تحصيلات الأيام اللي بعده
   var paidOf=function(s){return typeof snsPaidOnIssue==='function'?snsPaidOnIssue(s):(+s.paidAmount||0);};
   var byPay={};S.forEach(function(s){var k=s.payMethod||'cash';byPay[k]=(byPay[k]||0)+paidOf(s);});
-  var payNames={cash:'\ud83d\udcb5 '+L('نقدي','Cash'),card:'\ud83d\udcb3 '+L('بطاقة/محفظة','Card'),split:'\u2696\ufe0f '+L('مقسّم','Split'),partial:'\u23f3 '+L('جزئي/آجل','Partial'),wallet:'\ud83d\udcf1 '+L('محفظة','Wallet')};
+  var payNames={cash:'\ud83d\udcb5 '+L('نقدي','Cash'),card:'\ud83d\udcb3 '+L('بطاقة/محفظة','Card'),split:'\u2696\ufe0f '+L('مقسّم','Split'),partial:'\u23f3 '+L('جزئي/آجل','Partial'),wallet:'\ud83d\udcf1 '+L('محفظة','Wallet'),credit:'\ud83d\udcd2 '+L('آجل','Credit'),bank:'\ud83c\udfe6 '+L('بنك/إنستاباي','Bank')};
   var totSales=S.reduce(function(a,s){return a+(+s.total||0);},0);
   var totPaid=S.reduce(function(a,s){return a+paidOf(s);},0);
   var totDue=S.reduce(function(a,s){return a+Math.max(0,r2((+s.total||0)-paidOf(s)));},0);
@@ -26067,11 +26254,48 @@ views.zreport=function(){
   '<tr><td>'+L('مصروفات','Expenses')+' ('+X.length+')</td><td style="text-align:left;font-family:monospace">'+money(totExp)+'</td></tr></tbody></table>'+
   '<h4 style="margin:14px 0 8px">\ud83c\udfc6 '+L('أعلى 5 أصناف','Top 5 items')+'</h4>'+
   (top.length?'<table class="tbl"><tbody>'+top.map(function(t){return '<tr><td>'+esc(t[0])+'</td><td style="text-align:left;font-family:monospace">'+fmt(t[1])+'</td></tr>';}).join('')+'</tbody></table>':'<div class="empty" style="padding:10px">'+L('لا مبيعات','No sales')+'</div>')+
-  '</div></div>'+
+  '</div></div>'+snsZFabricHtml(date)+
   '<div style="margin-top:14px;font-size:11px;color:var(--muted)">'+L('اتولّد','Generated')+': '+new Date().toLocaleString()+' \u2014 '+esc(currentUserName())+'</div>'+
   '</div></div>';
   document.getElementById('content').innerHTML=html;
+  if(snsZFabric(date).rows.length||snsZFabric(date).remnants.length)document.getElementById('topActions').insertAdjacentHTML('beforeend',' <button class="btn btn-ghost" data-z-wa onclick="snsZFabricWhatsApp()">📱 '+L('ابعت ملخص القماش واتساب','Send the fabric summary on WhatsApp')+'</button>');
 };
+/* r121: ملخص القماش في تقفيل اليوم: الأمتار المتباعة لكل قماش ولون (بعد المرتجع)، وأكتر الألوان بيعًا، والأتواب اللي بقت فضلة */
+function snsZFabric(date){
+  const groups=new Map();
+  const add=(item,sign,isRemnant)=>{const p=findProduct(item.pid);if(upholsteryKind(p)!=='fabric')return;
+    const u=p.upholstery||{},key=snsFabricKey(p);
+    const row=groups.get(key)||{name:String(u.family||p.name||'').trim(),color:String(u.color||u.colorCode||'').trim(),metres:0,value:0,rolls:new Set(),remnants:0};
+    row.metres=+(row.metres+sign*(+item.qty||0)).toFixed(3);row.value=r2(row.value+sign*(+item.qty||0)*(+item.price||0));row.rolls.add(u.roll||p.id);
+    if(isRemnant&&sign>0)row.remnants++;groups.set(key,row);};
+  for(const sale of bf(db.sales))if(sale.date===date&&!sale.voided)for(const item of sale.items||[])add(item,1,item.measure?.mode==='fabric_roll');
+  for(const ret of db.returns||[])if(ret.date===date&&ret.type==='sale')for(const item of ret.items||[])add(item,-1,false);
+  const rows=[...groups.values()].filter(r=>Math.abs(r.metres)>1e-9).sort((a,b)=>b.metres-a.metres);
+  const remnants=db.products.filter(p=>upholsteryKind(p)==='fabric'&&+p.qty>0&&+p.qty<=snsFabricRemnantAt(p)+1e-9)
+    .map(p=>({name:p.name,roll:p.upholstery?.roll||'',color:p.upholstery?.color||'',qty:+p.qty})).sort((a,b)=>a.qty-b.qty);
+  return {rows,remnants,metres:+rows.reduce((t,r)=>t+r.metres,0).toFixed(3)};
+}
+function snsZFabricHtml(date){
+  const z=snsZFabric(date);if(!z.rows.length&&!z.remnants.length)return '';
+  return '<div class="sns-z-fabric" data-z-fabric><h4>🧵 '+L('القماش النهارده','Fabric today')+' · '+fmtQty(z.metres)+' '+L('متر','m')+'</h4>'+
+    (z.rows.length?'<table class="tbl"><thead><tr><th>'+L('القماش','Fabric')+'</th><th>'+L('اللون','Colour')+'</th><th>'+L('أمتار','Metres')+'</th><th>'+L('القيمة','Value')+'</th></tr></thead><tbody>'+
+      z.rows.map(r=>'<tr><td>'+esc(r.name)+(r.remnants?' <span class="badge">'+L('فضلة','remnant')+' ×'+r.remnants+'</span>':'')+'</td><td>'+esc(r.color||'-')+'</td><td class="t-num">'+fmtQty(r.metres)+'</td><td class="t-num">'+money(r.value)+'</td></tr>').join('')+'</tbody></table>':'')+
+    (z.rows.length?'<p class="hint">🏆 '+L('أكتر لون اتباع','Top colour')+': <b>'+esc((z.rows[0].color||'-')+' · '+z.rows[0].name)+'</b></p>':'')+
+    (z.remnants.length?'<details><summary>'+L('أتواب بقت فضلة في المخزن','Rolls now remnants')+' ('+z.remnants.length+')</summary><ul>'+z.remnants.map(r=>'<li>'+esc(r.name)+(r.roll?' · '+esc(r.roll):'')+(r.color?' · '+esc(r.color):'')+' · '+fmtQty(r.qty)+' '+L('متر','m')+'</li>').join('')+'</ul></details>':'')+'</div>';
+}
+function snsZFabricText(date){
+  const z=snsZFabric(date),st=db.settings;
+  const lines=[`🧾 ${L('تقفيل','Closing')} ${st.shopName||st.company||''} · ${dsp(date)}`];
+  const S=bf(db.sales).filter(s=>s.date===date&&!s.voided),R=(db.returns||[]).filter(r=>r.date===date&&r.type==='sale');
+  lines.push(`${L('المبيعات','Sales')}: ${money(S.reduce((t,s)=>t+(+s.total||0),0))} (${S.length})`);
+  if(R.length)lines.push(`${L('المرتجع','Returns')}: ${money(R.reduce((t,r)=>t+(+r.total||0)+(+r.vat||0),0))} (${R.length})`);
+  lines.push(`🧵 ${L('القماش','Fabric')}: ${fmtQty(z.metres)} ${L('متر','m')}`);
+  for(const r of z.rows.slice(0,10))lines.push(`• ${r.name}${r.color?' '+r.color:''}: ${fmtQty(r.metres)} ${L('متر','m')}`);
+  if(z.remnants.length)lines.push(`${L('فضلات في المخزن','Remnants in stock')}: `+z.remnants.slice(0,8).map(r=>`${r.roll||r.name} ${fmtQty(r.qty)}م`).join('، '));
+  return lines.join('\n');
+}
+function snsZFabricWhatsApp(){window.open('https://wa.me/?text='+encodeURIComponent(snsZFabricText(window._zDate||today())),'_blank');}
+window.snsZFabric=snsZFabric;window.snsZFabricHtml=snsZFabricHtml;window.snsZFabricText=snsZFabricText;window.snsZFabricWhatsApp=snsZFabricWhatsApp;
 // أزرار الوصول: الداشبورد + الخزنة + قائمة القفز
 ['dashboard','treasury'].forEach(function(vw){
   var _orig=views[vw];if(!_orig)return;
@@ -37462,10 +37686,10 @@ function snsPrepareAppUpdate(){
     window._fatSaveReturnBranchFixed = true;
     window.saveReturn = function () {
       // retCtx معرّفة بـ let في أول الملف — نقراها كمتغيّر محلي عادي، مش window.retCtx
-      var s = null;
+      var s = null, args = arguments, self = this;
       try { s = retCtx?.s; } catch (e) {}
-      if (!s) return _sr();
-      return window.fatWithSaleBranch(s, function () { return _sr(); });
+      if (!s) return _sr.apply(self, args);
+      return window.fatWithSaleBranch(s, function () { return _sr.apply(self, args); });
     };
   })();
 
@@ -47659,6 +47883,23 @@ body.dark .sns-credit-sign i{border-color:var(--ink)}
   .sns-all-st-sheet:last-child{break-after:auto;page-break-after:auto}
   .sns-all-st-head{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
 }
+/* r121: حاسبة الأمتار */
+[data-return-policy] .sns-check{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0 10px;font-weight:600}
+[data-return-policy] .sns-check input{width:22px;height:22px;flex:none}
+.sns-calc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+.sns-calc-result{font-size:22px;font-weight:800;text-align:center;padding:10px;border-radius:12px;background:var(--accent-soft);margin:8px 0}
+@media screen and (max-width:600px){.sns-calc-grid input{min-height:44px}}
+/* r121: ملخص القماش في التقفيل */
+.sns-z-fabric{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.sns-z-fabric table{width:100%}
+/* r121: سياسة المرتجع وورقة الاستبدال */
+.sns-ret-policy.is-late{background:var(--danger-soft);color:var(--danger)}
+.sns-ret-reason select{width:100%;min-height:44px}
+.sns-ex-table{width:100%;border-collapse:collapse;margin-bottom:8px}
+.sns-ex-table td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.sns-ex-table tfoot td{border-bottom:0;font-weight:700}
+.sns-ex-diff{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--primary);border-radius:12px;padding:10px 12px;font-weight:700}
+.sns-ex-diff b{font-size:18px}
 /* r120: إلغاء الإيصالات والتسويات */
 .sns-void-stamp{border:2px solid var(--danger);color:var(--danger);font-weight:800;text-align:center;padding:6px 10px;border-radius:10px;margin-bottom:10px;letter-spacing:.5px}
 .sns-receipt.is-voided .sns-receipt-amount{text-decoration:line-through}
