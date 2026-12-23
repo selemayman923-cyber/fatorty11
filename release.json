@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.23-r121",
+  "release": "2026.12.23-r122",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r121 round: daily fabric selling — exchange from the invoice with one slip, return policy, end-of-roll and dye-lot warnings, metre calculator, cashier price floor, fabric summary in the day close; not a new Git commit",
-  "parentRelease": "r120",
+  "source": "User-supplied archive; local r122 round: permissions-only hardening SQL with a no-row-touched guard (shop deletion from outside the app, old backups writes, anonymous admin functions), roll alerts and reorder list, fabric settings, payment methods test; not a new Git commit",
+  "parentRelease": "r121",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

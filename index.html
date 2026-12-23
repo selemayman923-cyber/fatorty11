@@ -8263,6 +8263,7 @@ views.products=()=>{
   snsRefreshOwnerStockButton();
   const productCap=maxProducts();
   document.getElementById('topActions').innerHTML=snsStockLookupAction()+
+    (upholsteryActive()&&isManager()?`<button type="button" class="btn btn-ghost" data-fabric-alerts-open onclick="snsFabricAlertsModal()">🧵 ${L('الأتواب: تنبيهات وطلبات','Rolls: alerts and reorder')}${(()=>{const a=snsFabricAlerts();const n=a.low.length+a.stale.length;return n?' ('+n+')':'';})()}</button>`:'')+
     (CURRENT_ORG_OWNED&&productCap>0&&db.products.length>=productCap*0.8?`<button type="button" class="btn btn-ghost" onclick="snsShowRecommendedPlan(this)">${L('الأصناف','Items')} ${db.products.length}/${productCap} · ${L('شوف الترقية','View upgrade')}</button>`:'')+
     (isManager()&&snsUnusedExamples().length?`<button class="btn btn-ghost btn-sm" onclick="snsRemoveUnusedExamples()">${L('مراجعة الأصناف التجريبية','Review sample items')}</button>`:'')+
     (snsCanRegisterFoamCut()?`<button class="btn btn-ghost" onclick="snsOpenFoamCut()">${L('تسجيل ناتج القص','Record cutting output')}</button><button class="btn btn-ghost" onclick="snsFoamCutLog()">${L('سجل ناتج القص','Cutting results')}</button>`:'')+
@@ -9565,6 +9566,60 @@ async function snsSaveFoamCut(form){
     logAudit(L('ناتج قص الإسفنج','Foam cutting output'),ref+' · '+checked.waste+' '+L('م³ هالك','m³ waste'));
     closeModal();if(current==='products')views.products();await save();
   }finally{delete form.dataset.busy;}
+}
+/* r122: تنبيهات الأتواب للمالك: قماش قرب يخلص (مجموع أتوابه بنفس اللون)، وأتواب واقفة من غير بيع، وقائمة «اطلب من المورد».
+   كله قراءة بس من البيانات الموجودة؛ مابيغيّرش أي صنف أو رصيد. الحدود من «إعدادات القماش». */
+function snsFabricOps(){const st=db.settings,num=(v,d)=>Number.isFinite(+v)&&v!==''&&v!=null&&+v>=0?+v:d;
+  return {remnantAt:num(st.fabricRemnantAt,3),lowAt:num(st.fabricLowAt,10),staleDays:Math.max(1,Math.round(num(st.fabricStaleDays,14)))};}
+function snsDaysBetween(a,b){return Math.round((new Date(String(b).slice(0,10)+'T00:00:00Z')-new Date(String(a).slice(0,10)+'T00:00:00Z'))/86400000);}
+function snsFabricAlerts(){
+  const ops=snsFabricOps(),now=today(),rolls=db.products.filter(p=>upholsteryKind(p)==='fabric');if(!rolls.length)return {low:[],stale:[],ops};
+  const lastSale={},sold30={};
+  for(const sale of bf(db.sales)){if(sale.voided)continue;const age=snsDaysBetween(sale.date,now);
+    for(const item of sale.items||[]){if(!item.pid)continue;if(!lastSale[item.pid]||sale.date>lastSale[item.pid])lastSale[item.pid]=sale.date;if(age<=30)sold30[item.pid]=(sold30[item.pid]||0)+(+item.qty||0);}}
+  const lastIn={};for(const m of db.stockMoves||[]){if(m.pid&&m.date&&(!lastIn[m.pid]||m.date>lastIn[m.pid]))lastIn[m.pid]=m.date;}
+  const groups=new Map();
+  for(const p of rolls){const k=snsFabricKey(p),u=p.upholstery||{};const g=groups.get(k)||{name:String(u.family||p.name||'').trim(),color:String(u.color||u.colorCode||'').trim(),metres:0,sold30:0,rolls:0,supplier:''};
+    g.metres=+(g.metres+Math.max(0,+p.qty||0)).toFixed(3);g.sold30=+(g.sold30+(sold30[p.id]||0)).toFixed(3);if(+p.qty>0)g.rolls++;
+    if(!g.supplier&&p.supplierId)g.supplier=(typeof findSupplier==='function'&&findSupplier(p.supplierId)?.name)||'';groups.set(k,g);}
+  const low=[...groups.values()].filter(g=>(g.sold30>0||g.metres>0)&&g.metres<=ops.lowAt+1e-9)
+    .map(g=>({...g,suggest:Math.max(0,Math.ceil(Math.max(g.sold30,ops.lowAt*2)-g.metres))})).sort((a,b)=>a.metres-b.metres);
+  const stale=rolls.filter(p=>+p.qty>0).map(p=>{const last=[lastSale[p.id],lastIn[p.id]].filter(Boolean).sort().pop()||'';return {id:p.id,name:p.name,roll:p.upholstery?.roll||'',color:p.upholstery?.color||'',qty:+p.qty,last,days:last?snsDaysBetween(last,now):null};})
+    .filter(r=>r.last&&r.days>ops.staleDays).sort((a,b)=>b.days-a.days);
+  return {low,stale,ops};
+}
+function snsFabricReorderText(){
+  const a=snsFabricAlerts();if(!a.low.length)return '';
+  return [`📋 ${L('طلبية قماش','Fabric order')} · ${dsp(today())}`,...a.low.map(g=>`• ${g.name}${g.color?' '+g.color:''}: ${fmtQty(g.suggest)} ${L('متر','m')}${g.supplier?' ('+g.supplier+')':''}`)].join('\n');
+}
+function snsFabricAlertsModal(){
+  if(!isManager())return;const a=snsFabricAlerts(),o=a.ops;
+  openModal(`<div class="modal-h"><h3>🧵 ${L('الأتواب: تنبيهات وطلبات','Rolls: alerts and reorder')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <div class="modal-b" data-fabric-alerts>
+    <h4>📋 ${L('قرب يخلص — اطلب من المورد','Running low — reorder')} <span class="muted">(${L('أقل من','under')} ${fmtQty(o.lowAt)} ${L('متر لكل قماش ولون','m per fabric and colour')})</span></h4>
+    ${a.low.length?`<table class="sns-void-list"><tbody>${a.low.map(g=>`<tr><td>${esc(g.name)}${g.color?' · '+esc(g.color):''}${g.supplier?'<br><span class="muted">'+esc(g.supplier)+'</span>':''}</td><td class="t-num">${L('باقي','left')} ${fmtQty(g.metres)} ${L('م','m')}<br><span class="muted">${L('اتباع في 30 يوم','sold in 30 days')} ${fmtQty(g.sold30)}</span></td><td class="t-num"><b>${L('اطلب','order')} ${fmtQty(g.suggest)} ${L('م','m')}</b></td></tr>`).join('')}</tbody></table>
+      <p class="hint">${L('الكمية المقترحة: اللي اتباع في آخر 30 يوم (ولا أقل من ضعف الحد) ناقص الموجود. عدّلها على حسب المورد.','Suggested: sold in the last 30 days (at least twice the limit) minus what is left. Adjust for the supplier.')}</p>`:`<p class="hint">${L('مفيش قماش قرب يخلص','Nothing is running low')}</p>`}
+    <h4>⏸️ ${L('أتواب واقفة','Idle rolls')} <span class="muted">(${L('مفيش بيع ولا استلام من أكتر من','no sale or receipt for over')} ${o.staleDays} ${L('يوم','days')})</span></h4>
+    ${a.stale.length?`<table class="sns-void-list"><tbody>${a.stale.slice(0,60).map(r=>`<tr><td>${esc(r.name)}${r.roll?' · '+esc(r.roll):''}${r.color?' · '+esc(r.color):''}</td><td class="t-num">${fmtQty(r.qty)} ${L('م','m')}</td><td class="t-num">${r.days} ${L('يوم','days')}</td></tr>`).join('')}</tbody></table>`:`<p class="hint">${L('مفيش أتواب واقفة','No idle rolls')}</p>`}
+  </div><div class="modal-f">${a.low.length?`<button class="btn btn-primary" data-fabric-reorder-wa onclick="window.open('https://wa.me/?text='+encodeURIComponent(snsFabricReorderText()),'_blank')">📱 ${L('ابعت الطلبية واتساب','Send the order on WhatsApp')}</button>`:''}
+    <button class="btn btn-ghost" onclick="snsFabricSettingsForm()">⚙️ ${L('إعدادات القماش','Fabric settings')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
+function snsFabricSettingsForm(){
+  if(!isManager())return;const o=snsFabricOps();
+  openModal(`<div class="modal-h"><h3>⚙️ ${L('إعدادات القماش','Fabric settings')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <form class="modal-b" data-fabric-settings onsubmit="event.preventDefault()">
+    <label class="field">${L('التوب يبقى «فضلة» لما يفضل فيه (متر)','A roll is a remnant at or under (m)')}<input name="remnantAt" type="number" inputmode="decimal" min="0" step="any" value="${o.remnantAt}"></label>
+    <label class="field">${L('القماش «قرب يخلص» لما مجموع أتوابه بنفس اللون يقل عن (متر)','A fabric is running low under (m, all rolls of the colour)')}<input name="lowAt" type="number" inputmode="decimal" min="0" step="any" value="${o.lowAt}"></label>
+    <label class="field">${L('التوب «واقف» لو مفيش بيع ولا استلام من (يوم)','A roll is idle after (days without sale or receipt)')}<input name="staleDays" type="number" inputmode="numeric" min="1" max="365" step="1" value="${o.staleDays}"></label>
+    <p class="hint">${L('حد الفضلة اللي متسجل على توب معيّن بيكسب على حد المحل.','A limit set on a specific roll wins over the shop limit.')}</p>
+  </form><div class="modal-f"><button class="btn btn-primary" onclick="snsSaveFabricSettings(document.querySelector('[data-fabric-settings]'))">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="snsFabricAlertsModal()">${L('رجوع','Back')}</button></div>`);
+}
+function snsSaveFabricSettings(form){
+  if(!isManager())return;const e=form.elements,a=+e.remnantAt.value,b=+e.lowAt.value,c=Math.round(+e.staleDays.value);
+  if(!(a>=0&&a<1000&&b>=0&&b<100000&&c>=1&&c<=365))return toast(L('راجع الأرقام','Check the numbers'),'err');
+  Object.assign(db.settings,{fabricRemnantAt:r2(a),fabricLowAt:r2(b),fabricStaleDays:c});
+  logAudit(L('إعدادات القماش','Fabric settings'),`${L('فضلة','remnant')} ${a} · ${L('قرب يخلص','low')} ${b} · ${L('واقف','idle')} ${c}`);
+  save();toast(L('اتحفظت إعدادات القماش','Fabric settings saved'),'ok');snsFabricAlertsModal();
 }
 /* r121: حماية السعر: أقل سعر للوحدة = «أقل سعر» على الصنف لو موجود، وإلا التكلفة */
 function snsPriceFloor(p){const min=+p?.minPrice||0;return min>0?min:Math.max(0,+p?.cost||0);}
@@ -22286,7 +22341,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.23-r121';
+const SNS_RELEASE_ID='2026.12.23-r122';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26281,6 +26336,7 @@ function snsZFabricHtml(date){
     (z.rows.length?'<table class="tbl"><thead><tr><th>'+L('القماش','Fabric')+'</th><th>'+L('اللون','Colour')+'</th><th>'+L('أمتار','Metres')+'</th><th>'+L('القيمة','Value')+'</th></tr></thead><tbody>'+
       z.rows.map(r=>'<tr><td>'+esc(r.name)+(r.remnants?' <span class="badge">'+L('فضلة','remnant')+' ×'+r.remnants+'</span>':'')+'</td><td>'+esc(r.color||'-')+'</td><td class="t-num">'+fmtQty(r.metres)+'</td><td class="t-num">'+money(r.value)+'</td></tr>').join('')+'</tbody></table>':'')+
     (z.rows.length?'<p class="hint">🏆 '+L('أكتر لون اتباع','Top colour')+': <b>'+esc((z.rows[0].color||'-')+' · '+z.rows[0].name)+'</b></p>':'')+
+    (()=>{const a=snsFabricAlerts();return a.low.length||a.stale.length?'<p class="hint" data-z-fabric-alerts>⚠️ '+(a.low.length?L('قماش قرب يخلص','fabrics running low')+': '+a.low.length:'')+(a.low.length&&a.stale.length?' · ':'')+(a.stale.length?L('أتواب واقفة','idle rolls')+': '+a.stale.length:'')+' — '+L('التفاصيل من الأصناف ← «الأتواب: تنبيهات وطلبات»','details in Items → Rolls: alerts and reorder')+'</p>':'';})()+
     (z.remnants.length?'<details><summary>'+L('أتواب بقت فضلة في المخزن','Rolls now remnants')+' ('+z.remnants.length+')</summary><ul>'+z.remnants.map(r=>'<li>'+esc(r.name)+(r.roll?' · '+esc(r.roll):'')+(r.color?' · '+esc(r.color):'')+' · '+fmtQty(r.qty)+' '+L('متر','m')+'</li>').join('')+'</ul></details>':'')+'</div>';
 }
 function snsZFabricText(date){
