@@ -13176,7 +13176,7 @@ function snsReturnAvailabilityAtWarehouse(invoice,previous,warehouse){
   }
   return available;
 }
-function returnForm(kind,id,selectedWarehouse){const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
+function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
   snsOpenReturnWarehouse(s);
   if(!isSale&&(s.priceAdjustment||snsReceiptPriceDocument(s.id)))
     return toast(L('مرتجع الكمية بعد تصحيح سعر المورد يحتاج مراجعة محاسبية.','A quantity return after a supplier price adjustment needs accounting review.'),'err');
@@ -13271,7 +13271,20 @@ function calcRet(){
   target.innerHTML=`<div class="row"><span>${L('مخزن حركة البضاعة','Stock movement warehouse')}</span><span>${esc(branchName(warehouse))}</span></div>
     <div class="row"><span>${isSale?L('تخفيض آجل العميل','Customer balance reduction'):L('تخفيض آجل المورد','Supplier balance reduction')}</span><span data-return-due>${money(settlement.dueReduction)}</span></div>
     <div class="row"><span>${isSale?L('المبلغ اللي هيرجع للعميل','Refund to customer'):L('المبلغ المسترد من المورد','Refund from supplier')}</span><span data-return-cash>${money(settlement.cash)}</span></div>
-    <div class="row grand"><span>${L('إجمالي التسوية','Settlement total')}</span><span data-return-total>${money(settlement.refund)}</span></div>`;
+    <div class="row grand"><span>${L('إجمالي التسوية','Settlement total')}</span><span data-return-total>${money(settlement.refund)}</span></div>
+    ${snsReturnCreditChoiceHtml(settlement)}`;
+}
+/* r126 (فحص 2.2): مرتجع فاتورة متحصّلة كان بيرجّع كاش على طول. الورش غالبًا بتقول «خليه على حسابي».
+   «خليه رصيد» = نفس رد المرتجع + دفعة مقدمة بنفس المبلغ في نفس الحساب (إيصال تحصيل عادي):
+   الدرج صافيه صفر، والورشة ليها رصيد، والقيد في الآخر 4300 مدين / 1300 دائن، والخادم بيقبلها من المالك والمحاسب
+   لأن حركة الرصيد ليها إيصال تحصيل بنفس المبلغ. */
+let snsReturnRefundTo='cash';
+function snsReturnCreditChoiceHtml(settlement){
+  if(retCtx?.kind!=='sale'||!retCtx.s?.customerId||!findCustomer(retCtx.s.customerId)||!(settlement.cash>0.009)||retCtx.opts?.exchange)return '';
+  const option=(value,label)=>`<label class="sns-pos-tick" style="display:flex;gap:8px;align-items:center;min-height:46px"><input type="radio" name="retRefundTo" value="${value}" ${snsReturnRefundTo===value?'checked':''} onchange="snsReturnRefundTo=this.value"> ${label}</label>`;
+  return `<fieldset class="sns-return-credit" data-return-credit style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px"><legend>${L('المبلغ','The amount')} <bdi>${money(settlement.cash)}</bdi></legend>
+    ${option('cash',L('رجّعه كاش للعميل','Refund it in cash'))}
+    ${option('credit',L('خليه رصيد على حسابه (يتخصم من فواتيره الجاية)','Keep it as credit on account'))}</fieldset>`;
 }
 /* r84: المالك كان لازم يغيّر المخزن من فوق بنفسه قبل مرتجع فاتورة مخزن البيت، وإلا «تأكيد» يرفض في الآخر.
    دلوقتي المرتجع بيفتح مخزن الفاتورة لوحده ويرجع للمخزن اللي كان شغال عليه أول ما الشاشة تتقفل. */
@@ -13461,7 +13474,24 @@ function saveReturn(opts){
     const postedLines=postingLines.filter(line=>line.debit||line.credit);
     if(postedLines.length)rec.posting={date:rec.date,lines:postedLines};
   }
-  logAudit(L('مرتجع','Return'),`#${rec.no} (${isSale?L('بيع','sale'):L('شراء','purchase')}) — ${money(total)}`);
+  if(isSale&&snsReturnRefundTo==='credit'&&!opts?.exchange&&s.customerId){
+    const party=findCustomer(s.customerId);
+    const refunds=db.cash.slice(cashBefore).filter(move=>move.type==='out'&&move.ref===rec.id);
+    if(party&&refunds.length){
+      const receiptStart=db.cash.length,receiptBefore=party.balance;
+      for(const refund of refunds){
+        party.balance=r2(party.balance-refund.amount);
+        addCash('in',refund.amount,L('مرتجع','Return')+' #'+rec.no+' '+L('اتساب رصيد لـ','kept as credit for')+' '+party.name,party.id,refund.acct);
+        const movement=db.cash.at(-1);
+        movement.cashPurpose='customerReceipt';movement.returnCredit=rec.id;
+        movement.postingLines=[snsPostingLine(snsCashAccount(refund.acct),refund.amount),snsPostingLine('1300',-refund.amount)];
+      }
+      rec.keptAsCredit=r2(refunds.reduce((sum,move)=>sum+move.amount,0));
+      rec.creditReceiptNo=snsStampCollectionReceipt(receiptStart,party,receiptBefore);
+    }
+  }
+  snsReturnRefundTo='cash';
+  logAudit(L('مرتجع','Return'),`#${rec.no} (${isSale?L('بيع','sale'):L('شراء','purchase')}) — ${money(total)}${rec.keptAsCredit?' — '+L('اتساب رصيد','kept as credit')+' '+money(rec.keptAsCredit):''}`);
   // عكس نقاط الولاء لو كانت البيعة الأصلية كسّبت نقاط
   if(isSale&&db.settings.loyaltyOn&&s.customerId){
     const _cust=findCustomer(s.customerId);
@@ -22541,7 +22571,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r125';
+const SNS_RELEASE_ID='2026.12.25-r126';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
