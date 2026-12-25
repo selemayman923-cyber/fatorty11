@@ -5738,7 +5738,7 @@ function renderPosMemberCard(){
           '<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('مشترياته','Spent')+': <b>'+money(_tot)+'</b></span>'+
           (_last?'<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('آخر زيارة','Last')+': <b>'+esc(_last)+'</b></span>':'<span style="color:var(--muted)">'+L('أول تعامل','New')+'</span>')+
           (_bal>0.009?'<button type="button" onclick="posQuickCollect(\''+cid+'\')" style="padding:3px 10px;border:1px solid var(--danger);border-radius:7px;background:var(--danger-soft,#fbe9e7);color:var(--danger);cursor:pointer;font-size:11px;font-weight:700">💵 '+L('تحصيل دين','Collect debt')+'</button>':'')+
-        '</div>'+
+        '</div>'+snsPosCreditHint(_ci)+
       '</div>';
     }
   }
@@ -12221,12 +12221,12 @@ function snsCreditInfo(s){
     :days===0?{key:'today',text:L('مستحقة النهارده','Due today')}
     :{key:'open',text:L('باقي','In')+' '+days+' '+L('يوم','days')};
   const installments=Array.isArray(s.installments)?s.installments:[];
-  const paidOnIssue=snsPaidOnIssue(s),collected=r2(Math.max(0,paid-paidOnIssue));
+  const fromCredit=r2(+s.creditApplied||0),paidOnIssue=snsPaidOnIssue(s),collected=r2(Math.max(0,paid-paidOnIssue-fromCredit));
   const kind=paidOnIssue>0.009?L('فاتورة آجل جزئي','Part-credit invoice'):L('فاتورة آجل','Credit invoice');
   const returned=r2((typeof snsInvoiceReturns==='function'?snsInvoiceReturns(s,'sale'):[]).reduce((sum,row)=>sum+(+row.total||0),0));
   return {paidOnIssue,collected,returned,customer,name:s.customerName||customer?.name||'',phone:customer?.phone||'',address:customer?.address||'',
     code:customer&&typeof snsPartyCode==='function'?snsPartyCode('customer',customer.id):'',
-    total,paid,due,before,after,now,days,status,kind,installments};
+    total,paid,due,before,after,now,days,status,kind,installments,fromCredit};
 }
 function snsCreditDocHtml(s){
   const c=snsCreditInfo(s);if(!c)return '';
@@ -12244,6 +12244,7 @@ function snsCreditDocHtml(s){
       ${c.returned>0.009?row(L('مرتجع منها','Returned'),'- '+money(c.returned)):''}
       ${row(c.collected>0.009?L('المدفوع وقت البيع','Paid at sale'):L('المدفوع','Paid'),money(c.collected>0.009?c.paidOnIssue:c.paid))}
       ${c.collected>0.009?row(L('اتحصّل بعد كده','Collected since'),money(c.collected)):''}
+      ${c.fromCredit>0.009?row(L('اتقفل من رصيده المقدم','Settled from prepaid credit'),money(c.fromCredit)):''}
       ${row(L('المتبقي على الفاتورة','Remaining on this invoice'),money(c.due),c.due>0.009?'sns-credit-due':'sns-credit-clear')}
       ${c.after!=null?row(L('إجمالي المستحق على العميل بعد الفاتورة','Total owed after this invoice'),money(c.after),'sns-credit-total'):''}
       ${liveDiffers?row(L('رصيد العميل النهارده','Customer balance today')+' <small>('+esc(dsp(today()))+')</small>',money(c.now),'sns-credit-live'):''}
@@ -12456,6 +12457,7 @@ function snsPurchasePostedLinks(invoice,includeLanded=true){
   if(snsInvoiceReturns(invoice,'purchase').length)links.push(L('فيه مرتجع مسجّل على الفاتورة','A return is recorded on this invoice'));
   if(db.cash.some(move=>move.ref===invoice.id&&move.invoicePayment))
     links.push(L('فيه سداد اتسجّل بعد إصدار الفاتورة','A payment was recorded after issue'));
+  if(+invoice.creditApplied>0)links.push(L('اتقفل منها مبلغ من الدفعة المقدمة للمورد','Part was settled from the supplier advance'));
   if(invoice.settlementRefs?.length)links.push(L('فيه تسوية مرتبطة بالفاتورة','A settlement is linked to this invoice'));
   if(r2((+invoice.paidAmount||0)+(+invoice.dueAmount||0))!==r2(invoice.total))
     links.push(L('مجموع المدفوع والمتبقي مختلف عن إجمالي الفاتورة','Paid and due amounts do not match the invoice total'));
@@ -12809,6 +12811,7 @@ function snsSaleCorrectionBlockers(invoice){
   add(invoice.settlementRefs?.length,L('داخلة في تسوية','it is part of a settlement'));
   add(snsInvoiceReturns(invoice,'sale').length,L('اتعمل عليها مرتجع','a return was made on it'));
   add(db.cash.some(move=>move.ref===invoice.id&&move.invoicePayment),L('اتحصّل منها مبلغ بعد البيع (تحصيل مربوط بيها)','money was collected on it after the sale'));
+  add(+invoice.creditApplied>0,L('اتقفل منها مبلغ من رصيد العميل المقدم','part was settled from the customer’s prepaid credit'));
   add(invoice.tip,L('فيها بقشيش','it has a tip'));
   add(invoice.stockHoldId||invoice.stockHoldAdvance,L('مربوطة بحجز مخزون','it is linked to a stock reservation'));
   add(invoice.promoCode,L('فيها كود خصم','it used a promo code'));
@@ -13128,7 +13131,8 @@ async function delSale(id,reason=''){
   const measured=s.items.some(it=>it.measure);
   if(measured&&s.items.some(it=>it.pid&&!findProduct(it.pid)))return toast(L('استرجع الأصناف المحذوفة قبل إلغاء الفاتورة','Restore deleted items before voiding the invoice'),'err');
   if((measured||s.posting)&&db.returns.some(r=>r.type==='sale'&&r.refId===id))return toast(L('الفاتورة عليها مرتجعات. استخدم المرتجع للكميات الباقية.','This invoice has returns. Return the remaining quantities.'),'err');
-  const hasPayments=()=>db.cash.some(m=>m.ref===id&&m.invoicePayment)||s.installments?.some(line=>line.paid);
+  // r125: المقفول من الرصيد المقدم زي التحصيل: الإلغاء كان هيطلّع الفلوس من الدرج ومايرجّعش رصيد العميل
+  const hasPayments=()=>db.cash.some(m=>m.ref===id&&m.invoicePayment)||s.installments?.some(line=>line.paid)||+s.creditApplied>0;
   if(s.posting&&(hasPayments()||s.tip))return toast(L('الفاتورة عليها تحصيل. استخدم تسوية أو مرتجع لتصحيحها.','The invoice has payments. Use a settlement or return to correct it.'),'err');
   if(!await confirmBox(impact)||!db.sales.includes(s)||s.voided||!isManager()||!snsCanPost(s.date,today()))return;
   if(s.posting&&(hasPayments()||s.tip))return;
@@ -15350,6 +15354,66 @@ function snsStatementOpenInvoices(party){
       <div class="${buckets.older>0?'sns-st-bad':''}"><small>${L('متأخر أكتر من 60 يوم','Over 60 days late')}</small><b>${money(buckets.older)}</b></div>
     </div></section>`;
 }
+/* r125 (فحص الأقمشة 5.2): الورشة تدفع مقدم وبعدين تشتري آجل → رصيدها صح بس الفاتورة بتفضل «مفتوحة» للأبد
+   (حاصل عند عمر حسني: له 10,939 وعليه #65 و#66 مفتوحين). الرصيد اللي ليها ومش متوزع = مجموع الباقي على فواتيرها − رصيدها.
+   بيتوزع على الفواتير من الأقدم: الباقي بينزل والمدفوع بيزيد، من غير ما رصيد العميل أو القيود أو الخزنة تتحرك (الفلوس اتحسبت أصلًا). */
+// الخادم بيسمح بتغيير الأرصدة من غير حركة فلوس لصاحب المحل بس (sns_can_manage_party_balances)، مش للمحاسب
+function snsOwnerBalanceTools(){return isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED);}
+function snsPartyOpenInvoices(kind,party){
+  const list=kind==='customer'?db.sales.filter(row=>row.customerId===party.id):db.purchases.filter(row=>row.supplierId===party.id);
+  return list.filter(row=>!row.voided&&(+row.dueAmount||0)>0.009&&!row.installments?.length).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(+a.no||0)-(+b.no||0));
+}
+function snsPartyUnappliedCredit(kind,party){
+  if(!party)return 0;
+  const open=snsPartyOpenInvoices(kind,party),due=r2(open.reduce((sum,row)=>sum+(+row.dueAmount||0),0));
+  return r2(Math.min(due,Math.max(0,due-r2(+party.balance||0))));
+}
+function snsApplyPartyCredit(kind,partyId,{quiet=false}={}){
+  if(!snsOwnerBalanceTools())return 0;
+  const party=(kind==='customer'?db.customers:db.suppliers).find(row=>row.id===partyId);
+  let left=snsPartyUnappliedCredit(kind,party);
+  if(left<0.01)return 0;
+  const used=[];
+  for(const invoice of snsPartyOpenInvoices(kind,party)){
+    if(left<0.01)break;
+    if(typeof snsCanSettleInvoice==='function'&&!snsCanSettleInvoice(invoice))continue;
+    const value=r2(Math.min(left,+invoice.dueAmount||0));
+    invoice.dueAmount=r2((+invoice.dueAmount||0)-value);
+    invoice.paidAmount=r2((+invoice.paidAmount||0)+value);
+    invoice.creditApplied=r2((+invoice.creditApplied||0)+value);
+    left=r2(left-value);used.push([invoice,value]);
+  }
+  if(!used.length)return 0;
+  const total=r2(used.reduce((sum,[,value])=>sum+value,0));
+  logAudit(kind==='customer'?L('قفل فواتير من رصيد العميل','Invoices settled from customer credit'):L('قفل فواتير من الدفعة المقدمة للمورد','Bills settled from supplier advance'),
+    party.name+': '+used.map(([invoice,value])=>invNo(invoice)+' '+money(value)).join('، '));
+  save();
+  if(!quiet)toast(L('اتقفل من الرصيد','Settled from credit')+' '+money(total)+' — '+used.map(([invoice])=>invNo(invoice)).join('، '));
+  return total;
+}
+async function snsApplyPartyCreditAsk(kind,partyId){
+  const party=(kind==='customer'?db.customers:db.suppliers).find(row=>row.id===partyId);
+  const amount=snsPartyUnappliedCredit(kind,party);
+  if(!party||amount<0.01)return;
+  if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||window._syncLock||V2_PENDING_BATCH))return toast(L('استنى المزامنة تخلص وكون متصل بالنت','Wait for sync while online'),'err');
+  if(!await confirmBox(L('هيتقفل','This settles')+' '+money(amount)+' '+L('من الفواتير المفتوحة بالرصيد اللي','of the open invoices with the credit that')+' '+esc(party.name)+' '+L('دفعه قبل كده. رصيده مش هيتغير ومفيش فلوس بتتحرك.','already paid. The balance does not change and no money moves.')))return;
+  snsApplyPartyCredit(kind,partyId);
+  statement(kind,partyId);
+}
+// r125: في الكاشير — الورشة ليها رصيد مقدم وعليها فواتير مكتوب عليها «باقي» (بيظهر بعد البيع الآجل على طول)
+function snsPosCreditHint(customer){
+  const amount=snsPartyUnappliedCredit('customer',customer);
+  if(amount<0.01)return '';
+  return `<div class="sns-pos-credit-apply" data-pos-credit-apply="${amount}" role="status" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px">💡 ${L('ليها رصيد مقدم يقفل','Prepaid credit can settle')} <b><bdi>${money(amount)}</bdi></b> ${L('من فواتيرها المفتوحة','of the open invoices')}
+    ${snsOwnerBalanceTools()?`<button type="button" class="btn btn-primary btn-sm" style="min-height:46px" data-id="${esc(customer.id)}" onclick="snsApplyPartyCredit('customer',this.dataset.id);renderPosMemberCard()">${L('اقفلها من رصيدها','Settle from credit')}</button>`:`<span class="muted">${L('صاحب المحل يقفلها من الكشف','The owner settles it from the statement')}</span>`}</div>`;
+}
+function snsPartyCreditHtml(kind,party){
+  const amount=snsPartyUnappliedCredit(kind,party);
+  if(amount<0.01)return '';
+  const open=snsPartyOpenInvoices(kind,party);
+  return `<div class="hint sns-credit-apply no-print" data-credit-apply="${amount}" role="status"><p>💡 ${kind==='customer'?L('العميل دافع مقدم، بس','The customer paid in advance, yet'):L('إنت دافع للمورد مقدم، بس','You paid the supplier in advance, yet')} ${open.length} ${L('فاتورة لسه مكتوب عليها «باقي»','invoice(s) still show a balance due')} (<bdi>${money(amount)}</bdi> ${L('ممكن يتقفلوا من الرصيد','can be settled from the credit')}).</p>
+    ${snsOwnerBalanceTools()?`<button type="button" class="btn btn-primary btn-sm" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="snsApplyPartyCreditAsk(this.dataset.kind,this.dataset.id)" style="min-height:46px">${L('اقفل الفواتير المفتوحة من رصيده','Settle open invoices from the credit')}</button>`:''}</div>`;
+}
 /* r123: «فواتير بتنخصم ومبتظهرش في حساب العميل» — الفاتورة وقيدها سليمين في الكشف، بس رقم الرصيد المحفوظ على العميل
    ضاع منه تغيير (سحب تلقائي في نفس لحظة البيع، اتصلح في الدمج). الكشف بيقول الفرق وأنهي فاتورة، والمالك يطابق الرصيد على الكشف. */
 function snsPartyLedgerBalance(kind,party){
@@ -15372,10 +15436,10 @@ function snsBalanceGapHtml(kind,party,ledger){
   if(Math.abs(gap)<0.009)return '';
   const invoices=snsBalanceGapInvoices(kind,party,gap);
   return `<div class="hint sns-balance-gap no-print" data-balance-gap="${gap}" role="status"><p>⚠️ ${L('الرصيد المحفوظ على الحساب','The saved balance')} (<bdi>${money(party.balance)}</bdi>) ${L('مختلف عن الكشف','differs from the statement')} (<bdi>${money(ledger)}</bdi>) ${L('بفرق','by')} <b><bdi>${money(Math.abs(gap))}</bdi></b>${invoices.length?` — ${L('غالبًا','most likely')} ${invoices.map(no=>`<bdi>${esc(no)}</bdi>`).join('، ')} ${L('مااتحسبتش في الرصيد','was not counted in the balance')}`:''}. ${L('الكشف هو الصح لأنه مبني على الفواتير والقيود.','The statement is right: it is built from the invoices and postings.')}</p>
-    ${isManager()?`<button type="button" class="btn btn-primary btn-sm" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="snsAlignPartyBalance(this.dataset.kind,this.dataset.id)">${L('صحّح الرصيد على الكشف','Match the balance to the statement')}</button>`:''}</div>`;
+    ${snsOwnerBalanceTools()?`<button type="button" class="btn btn-primary btn-sm" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="snsAlignPartyBalance(this.dataset.kind,this.dataset.id)" style="min-height:46px">${L('صحّح الرصيد على الكشف','Match the balance to the statement')}</button>`:''}</div>`;
 }
 async function snsAlignPartyBalance(kind,id){
-  if(!isManager())return toast(L('التصحيح لصاحب المحل','Owner only'),'err');
+  if(!snsOwnerBalanceTools())return toast(L('التصحيح لصاحب المحل','Owner only'),'err');
   const isC=kind==='customer',collection=isC?'customers':'suppliers';
   const party=db[collection].find(row=>row.id===id);if(!party)return;
   if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||window._syncLock||V2_PENDING_BATCH||snsReadOutbox()||V2_SNAP[collection]?.[party.id]!==snapStr(party)))
@@ -15415,6 +15479,7 @@ function statement(kind,id){
     ${ranged?`<button type="button" class="btn btn-ghost btn-sm" data-kind="${esc(kind)}" data-id="${esc(p.id)}" onclick="document.getElementById('st_from').value='';document.getElementById('st_to').value='';snsStatementSetRange(this.dataset.kind,this.dataset.id)">${L('كل الحركات','All movements')}</button>`:''}</div>
   ${rows.length?`<table class="sns-st-table"><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('البيان','Description')}</th><th>${L('مدين','Debit')}</th><th>${L('دائن','Credit')}</th><th>${isC?L('الرصيد (عليه)','Balance (owed by customer)'):L('الرصيد (مستحق للمورد)','Balance (owed to supplier)')}</th></tr></thead><tbody>${body}</tbody></table>`:`<div class="empty">${L('لا حركات','No transactions')}</div>`}
   ${!ranged?snsBalanceGapHtml(kind,p,r2(isC?bal:-bal)):''}
+  ${!ranged?snsPartyCreditHtml(kind,p):''}
   <div class="inv-totals" style="margin-top:14px"><div class="row"><span>${L('عليه','Due')}</span><span>${money(sides.due)}</span></div>
     <div class="row"><span>${L('له','Credit')}</span><span>${money(sides.credit)}</span></div>
     <div class="row grand"><span>${L('الصافي','Net')} · ${balanceLabel}</span><span>${money(Math.abs(balance))}</span></div></div>
@@ -22476,7 +22541,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r124';
+const SNS_RELEASE_ID='2026.12.25-r125';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26393,6 +26458,30 @@ window.taxReportView=function(){
 };
 
 /* ───────── 3) التقفيلة اليومية (Z-Report) ───────── */
+/* r125 (فحص 5.6 و9.5): «داخل» كان رقم واحد. التاجر محتاج يعرف منه قد إيه تحصيل آجل، وقد إيه عرابين، وقد إيه اترد للعملاء أو اتدفع للموردين — قراءة بس */
+function snsZPartyMoney(date){
+  const voided=new Set((db.cash||[]).filter(row=>row.voidOf).map(row=>row.voidOf.id));
+  const rows=(db.cash||[]).filter(row=>row.date===date&&!row.voidOf&&!voided.has(row.id));
+  const sum=filter=>r2(rows.filter(filter).reduce((total,row)=>total+(+row.amount||0),0));
+  return {
+    collected:sum(row=>row.type==='in'&&row.invoicePayment?.kind==='sale'),
+    advances:sum(row=>row.type==='in'&&row.cashPurpose==='customerReceipt'),
+    refunds:sum(row=>row.type==='out'&&(row.cashPurpose==='customerRefund'||db.returns?.some(ret=>ret.id===row.ref&&ret.type==='sale'))),
+    supplierPaid:sum(row=>row.type==='out'&&(row.invoicePayment?.kind==='purchase'||row.cashPurpose==='supplierPayment'||row.supplierFinance)),
+  };
+}
+function snsZPartyMoneyHtml(date){
+  const z=snsZPartyMoney(date);
+  if(!Object.values(z).some(v=>v>0.009))return '';
+  const line=(label,value,color)=>value>0.009?'<tr><td>'+label+'</td><td style="text-align:left;font-family:monospace;color:'+color+'">'+money(value)+'</td></tr>':'';
+  return '<h4 style="margin:14px 0 8px">🤝 '+L('فلوس العملاء والموردين النهارده','Customer and supplier money today')+'</h4><table class="tbl" data-z-party-money><tbody>'+
+    line(L('تحصيل فواتير آجل قديمة','Collected on credit invoices'),z.collected,'var(--ok)')+
+    line(L('دفعات مقدمة وتحصيل عام من العملاء','Advances and general receipts'),z.advances,'var(--ok)')+
+    line(L('اترد للعملاء (مرتجعات وعرابين)','Refunded to customers'),z.refunds,'var(--danger)')+
+    line(L('اتدفع للموردين','Paid to suppliers'),z.supplierPaid,'var(--danger)')+
+    '</tbody></table><p class="hint">'+L('دول جوّه «داخل» و«خارج» اللي فوق — التفصيل بس عشان تعرف الدرج جاله منين.','These are already inside In/Out above — shown so you know where the drawer money came from.')+'</p>';
+}
+window.snsZPartyMoney=snsZPartyMoney;window.snsZPartyMoneyHtml=snsZPartyMoneyHtml;
 views.zreport=function(){
   var date=window._zDate||today();
   document.getElementById('topActions').innerHTML='<button class="btn btn-ghost" onclick="window.print()">\ud83d\udda8\ufe0f '+L('طباعة','Print')+'</button>';
@@ -26437,6 +26526,7 @@ views.zreport=function(){
   '<tr><td>'+L('داخل','In')+'</td><td style="text-align:left;font-family:monospace;color:var(--ok)">'+money(cashIn)+'</td></tr>'+
   '<tr><td>'+L('خارج (مصروفات/سحب/شراء)','Out')+'</td><td style="text-align:left;font-family:monospace;color:var(--danger)">'+money(cashOut)+'</td></tr>'+
   '<tr style="font-weight:800;border-top:2px solid var(--line)"><td>'+L('المفروض يكون في الدرج (صافي اليوم)','Expected in drawer (net)')+'</td><td style="text-align:left;font-family:monospace">'+money(drawerNet)+'</td></tr></tbody></table>'+
+  snsZPartyMoneyHtml(date)+
   '</div><div>'+
   '<h4 style="margin:0 0 8px">\ud83d\udd3b '+L('خصومات اليوم','Deductions')+'</h4>'+
   '<table class="tbl"><tbody>'+
@@ -46806,7 +46896,7 @@ function snsSupplierFinanceIssue(action,party,invoice){
  if(!['advance','advanceRefund','invoicePaymentCorrection'].includes(action))return 'Invalid operation';
  if(action==='advanceRefund'&&!(party.balance<0))return L('لا يوجد مقدم مستحق للاسترداد.','No supplier advance is available to recover.');
  if(action==='invoicePaymentCorrection'&&(!invoice||!snsValidCommitmentDate(invoice.date)||invoice.date>today()||invoice.supplierId!==party.id||!invoice.posting||invoice.voided||invoice.installments?.length||invoice.priceAdjustment||!(invoice.paidAmount>0)||r2(invoice.paidAmount+invoice.dueAmount)!==r2(invoice.total)||snsInvoiceReturns(invoice,'purchase').length||
-  db.cash.some(row=>row.ref===invoice.id&&row.invoicePayment&&!row.supplierFinance)))return L('راجع المرتجعات أو الدفعات المرتبطة قبل تصحيح المدفوع.','Review linked returns or later payments before correcting the amount paid.');
+  db.cash.some(row=>row.ref===invoice.id&&row.invoicePayment&&!row.supplierFinance)||+invoice.creditApplied>0))return L('راجع المرتجعات أو الدفعات المرتبطة قبل تصحيح المدفوع.','Review linked returns or later payments before correcting the amount paid.');
  if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||V2_PENDING_BATCH||V2_CONFLICT_ORG===CURRENT_ORG||window._syncLock||V2_SNAP.suppliers?.[party.id]!==snapStr(party)||invoice&&V2_SNAP.purchases?.[invoice.id]!==snapStr(invoice)))return L('كمّل المزامنة قبل تسجيل الحركة؛ احتفظ بالعمليات المعلقة.','Finish synchronization before posting; keep pending operations.');
  return '';
 }
@@ -47602,6 +47692,9 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+/* r125: أزرار تنبيهات الكشف والكاشير بمقاس اللمس */
+.sns-credit-apply .btn,.sns-balance-gap .btn,.sns-branch-notice .btn{min-height:44px}
+.sns-credit-apply p,.sns-balance-gap p{margin:0 0 8px}
 
 /* ── الأساس: خط واحد، ألوان هادية، أرقام متساوية العرض ── */
 html body:not(.dark){--bg:#F5F6F8;--panel:#fff;--card2:#fff;--line:#E3E7ED;--ink:#16202E;--muted:#5B6576;--primary:#1F3A68;--primary-d:#14284A;--primary-soft:#E8EDF5;--ok:#146C3E;--danger:#B42318;background:#F5F6F8}
