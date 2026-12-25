@@ -13241,6 +13241,14 @@ function snsReturnAvailabilityAtWarehouse(invoice,previous,warehouse){
   }
   return available;
 }
+/* r128: مرتجع البيع ممكن يدخل مخزن غير مخزن الفاتورة (زي الشراء). الفلوس بتفضل على فرع الفاتورة. */
+function snsWarehouseName(id){return (fatBranchList().find(branch=>branch.id===id)||{}).name||L('المخزن','Warehouse');}
+function snsSaleReturnWarehouseHintText(s,warehouse){
+  return warehouse&&s.branch&&warehouse!==s.branch?
+    L('الفاتورة اتباعت من','The invoice was sold from')+' «'+esc(snsWarehouseName(s.branch))+'». '+L('البضاعة هتدخل','The goods go into')+' «'+esc(snsWarehouseName(warehouse))+'».':
+    L('البضاعة هترجع نفس مخزن الفاتورة.','The goods go back to the invoice warehouse.');
+}
+function snsSaleReturnWarehouseHint(){const el=document.getElementById('snsSaleReturnWarehouseHint');if(el&&retCtx)el.innerHTML=snsSaleReturnWarehouseHintText(retCtx.s,retCtx.saleWarehouse);}
 function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
   snsOpenReturnWarehouse(s);
   if(!isSale&&(s.priceAdjustment||snsReceiptPriceDocument(s.id)))
@@ -13249,7 +13257,9 @@ function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const is
   const stockWarehouse=warehouses.find(branch=>branch.id===selectedWarehouse)?.id||warehouses[0]?.id||'';
   if(!isSale&&s.items.some(line=>line.receivedByWarehouse)&&(!stockWarehouse||!snsCanEditPurchase()))
     return toast(L('المالك يسجّل مرتجع الاستلام الموزّع من مخزن الاستلام.','The owner must return stock from a warehouse on the receipt.'),'err');
-  retCtx={kind,id,s,stockWarehouse};
+  const saleWarehouses=isSale&&(db.branches||[]).length>1?snsVisibleStockWarehouses():[];
+  const saleWarehouse=saleWarehouses.find(branch=>branch.id===selectedWarehouse)?.id||s.branch||'';
+  retCtx={kind,id,s,stockWarehouse,saleWarehouse};
   const availability=snsReturnAvailabilityAtWarehouse(s,snsInvoiceReturns(s,kind),stockWarehouse);
   retLines=availability.lines;
   const hasReturnable=retLines.some(line=>line._maxRet>0);
@@ -13258,6 +13268,10 @@ function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const is
   ${warehouses.length?`<label class="field">${L('المخزن اللي هتخرج منه البضاعة','Stock return warehouse')}
     <select id="snsReturnWarehouse" onchange="returnForm(retCtx.kind,retCtx.id,this.value)">${warehouses.map(branch=>
       `<option value="${esc(branch.id)}" ${branch.id===stockWarehouse?'selected':''}>${esc(branch.name)}</option>`).join('')}</select></label>`:''}
+  ${saleWarehouses.length>1?`<label class="field" data-sale-return-warehouse>${L('البضاعة المرتجعة تدخل مخزن','Returned goods go into')}
+    <select id="snsSaleReturnWarehouse" onchange="retCtx.saleWarehouse=this.value;snsSaleReturnWarehouseHint()">${saleWarehouses.map(branch=>
+      `<option value="${esc(branch.id)}" ${branch.id===saleWarehouse?'selected':''}>${esc(branch.name)}</option>`).join('')}</select>
+    <span class="muted" id="snsSaleReturnWarehouseHint" aria-live="polite">${snsSaleReturnWarehouseHintText(s,saleWarehouse)}</span></label>`:''}
   ${kind==='sale'&&retLines.some(snsIsFabricCutReturn)?`<p class="hint">${L('اكتب طول القماش المرتجع بالمتر حتى لو اتباع بالسنتيمتر أو الياردة. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned length in metres, even if sold in centimetres or yards. A manager records each cut separately.')}</p>`:''}
   ${!hasReturnable?`<div style="background:var(--danger-soft);color:var(--danger);padding:12px;border-radius:10px;font-weight:600">✋ ${availability.needsReview?L('فيه مرتجعات سابقة محتاجة مراجعة قبل ما تسجّل مرتجع جديد.','Review the previous returns for this invoice before recording another.'):L('هذه الفاتورة اترجعت بالكامل من قبل','This invoice was already fully returned')}</div>`:''}
   <table class="inv-items sns-own-labels"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الأصلية','Original')}</th><th>${L('مرتجع سابق','Prev returned')}</th><th>${L('يمكن إرجاعه','Returnable')}</th><th>${L('إرجاع','Return qty')}</th></tr></thead><tbody>
@@ -13424,6 +13438,9 @@ function saveReturn(opts){
   if(!retCtx||!document.getElementById('retTotals')||!snsCanSettleInvoice(retCtx.s))return;
   if(typeof fatCan==='function'&&!fatCan('refund'))return toast(L('مالكش صلاحية عمل مرتجعات','No refund permission'),'err');
   const {s,kind,stockWarehouse}=retCtx;
+  const saleWh=kind==='sale'&&retCtx.saleWarehouse&&retCtx.saleWarehouse!==(s.branch||'')?retCtx.saleWarehouse:'';
+  if(saleWh&&!snsVisibleStockWarehouses().some(branch=>branch.id===saleWh))
+    return toast(L('اختار مخزن من المخازن اللي عندك.','Pick one of your warehouses.'),'err');
   // r121: الخادم مابيسمحش للكاشير يزوّد رصيد صنف، والمرتجع بيرجّع بضاعة للمخزن؛ فنقول من الأول بدل مزامنة مرفوضة
   if(kind==='sale'&&CURRENT_ORG&&db.settings.role==='cashier')
     return toast(L('المرتجع بيرجّع بضاعة للمخزن، وده لصاحب المحل أو المحاسب. ابعت الفاتورة لصاحب المحل يعمله.','A return puts stock back, which the owner or accountant records. Send the invoice to the owner.'),'err');
@@ -13487,7 +13504,7 @@ function saveReturn(opts){
   if(lines.some(line=>adjustedCosts.has(line.pid)&&Math.abs((findProduct(line.pid)?.cost??-1)-adjustedCosts.get(line.pid))>1e-8))
     return toast(L('تكلفة المخزون اتغيّرت بعد تصحيح المورد. راجع تكلفة المرتجع مع المحاسب.','Stock cost changed after the supplier adjustment. Review the return valuation.'),'err');
   const cost=r2(lines.reduce((sum,line)=>sum+line.ret*(isSale?(adjustedCosts.get(line.pid)??line.cost):line.price),0));
-  const rec={id:uid(),no:db.seq.ret++,date:today(),ts:new Date().toISOString(),branch:s.branch||activeBranch(),type:retCtx.kind,refNo:s.no,refId:s.id,...(stockWarehouse?{stockReturnWarehouse:stockWarehouse}:{}),partyName:(isSale?s.customerName:s.supplierName)||L('نقدي','Cash'),...(reason?{reason}:{}),...(isSale&&opts.exchange?{exchange:true}:{}),items:lines.map(l=>({name:snsReturnLineName(l,s),qty:l.ret,price:l.price,lineId:l.lineId,...(l.pid?{pid:l.pid}:{})})),total,cost,vat:_retVat};
+  const rec={id:uid(),no:db.seq.ret++,date:today(),ts:new Date().toISOString(),branch:s.branch||activeBranch(),type:retCtx.kind,refNo:s.no,refId:s.id,...((stockWarehouse||saleWh)?{stockReturnWarehouse:stockWarehouse||saleWh}:{}),partyName:(isSale?s.customerName:s.supplierName)||L('نقدي','Cash'),...(reason?{reason}:{}),...(isSale&&opts.exchange?{exchange:true}:{}),items:lines.map(l=>({name:snsReturnLineName(l,s),qty:l.ret,price:l.price,lineId:l.lineId,...(l.pid?{pid:l.pid}:{})})),total,cost,vat:_retVat};
   const dueBefore=s.dueAmount||0;
   const cashBefore=db.cash.length;
   db.returns.push(rec);
@@ -13501,9 +13518,10 @@ function saveReturn(opts){
     if(cash>0)addCash('out',cash,note,rec.id,'cash');
     if(amount>cash)addCash('out',r2(amount-cash),note,rec.id,s.splitAcct);
   };
-  if(isSale){{const note=`مرتجع بيع #${rec.no}`;
-    saleStockIn(lines.filter(l=>!snsIsFabricCutReturn(l)).map(l=>({pid:l.pid,qty:l.ret})),note,rec.id);
-    snsReceiveFabricCuts(returnedCuts,rec,note);}
+  if(isSale){{const note=`مرتجع بيع #${rec.no}`+(saleWh?' — '+snsWarehouseName(saleWh):'');
+    fatWithSaleBranch({branch:saleWh||s.branch},()=>{
+      saleStockIn(lines.filter(l=>!snsIsFabricCutReturn(l)).map(l=>({pid:l.pid,qty:l.ret})),note,rec.id);
+      snsReceiveFabricCuts(returnedCuts,rec,note);});}
     if(dueReduction>0){
       const customer=findCustomer(s.customerId);
       s.dueAmount=r2(s.dueAmount-dueReduction);
@@ -13780,7 +13798,7 @@ views.returns=()=>{const sR=db.returns.filter(r=>r.type==='sale').reduce((s,r)=>
     <div class="cards" style="grid-template-columns:repeat(2,1fr)"><div class="card kpi-2"><div class="lbl">${L('مرتجعات البيع','Sales Returns')}</div><div class="val" style="font-size:21px;color:var(--accent)">${money(sR)}</div></div><div class="card kpi-1"><div class="lbl">${L('مرتجعات الشراء','Purchase Returns')}</div><div class="val" style="font-size:21px">${money(pR)}</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${L('سجل المرتجعات','Returns Log')}</h3></div><div class="panel-b">
     ${db.returns.length?`<table class="sns-ret-cards"><thead><tr><th>#</th><th>${L('النوع','Type')}</th><th>${L('التاريخ','Date')}</th><th>${L('الأصلية','Ref')}</th><th>${L('الطرف','Party')}</th><th>${L('القيمة','Value')}</th></tr></thead><tbody>
-    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">${r.noInvoice?`<span class="badge warn">${r.exchange?L('استبدال','Exchange'):L('من غير فاتورة','No invoice')}</span> <small>${esc(r.reason||'')}</small>`:'#'+r.refNo}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
+    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">${r.noInvoice?`<span class="badge warn">${r.exchange?L('استبدال','Exchange'):L('من غير فاتورة','No invoice')}</span> <small>${esc(r.reason||'')}</small>`:'#'+r.refNo+(r.type==='sale'&&r.stockReturnWarehouse?` <small class="muted" data-return-warehouse>${L('دخل','into')} ${esc(snsWarehouseName(r.stockReturnWarehouse))}</small>`:'')}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
 
 /* Quotes */
 views.quotes=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="invoiceForm('quote')">+ ${L('عرض سعر','Quotation')}</button>`;
@@ -22636,7 +22654,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r128';
+const SNS_RELEASE_ID='2026.12.25-r129';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){

@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r128",
+  "release": "2026.12.25-r129",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r128 round: User-supplied archive; local r128 round: deliver-later reservations get a clear name and a printable delivery note (ordered, delivered, remaining, deposit); not a new Git commit; not a new Git commit",
-  "parentRelease": "r127",
+  "source": "User-supplied archive; local r129 round: sale returns can go into another warehouse (owner/accountant), money stays on the invoice branch; not a new Git commit",
+  "parentRelease": "r128",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
