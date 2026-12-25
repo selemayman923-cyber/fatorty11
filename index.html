@@ -2890,6 +2890,8 @@ async function pullV2(opts){
   const org=CURRENT_ORG;
   const user=CURRENT_UID;
   if(!org){ throw new Error(L('لازم تسجّل دخول الأول','Sign in first')); }
+  // r123: لو اترفع تغيير من الجهاز أثناء السحب، اللي اتسحب ممكن يكون أقدم منه — نسحب تاني بدل ما ندمج على أساس اتغير
+  const snapAtStart=V2_SNAP;
   // 1) اسحب كل السجلات (صفحات من 1000)
   var all=[]; var page=0; var pageSize=1000;
   while(true){
@@ -2942,6 +2944,10 @@ async function pullV2(opts){
     _rebuildCustIdx();
     cacheLocal(user);
     return {records:all.length};
+  }
+  if(V2_SNAP!==snapAtStart){
+    if(!opts._again)return pullV2({...opts,_again:true});
+    throw new Error('SNS_SYNC_BUSY');
   }
   const merged={};
   for(const kind of V2_KINDS){
@@ -15344,6 +15350,48 @@ function snsStatementOpenInvoices(party){
       <div class="${buckets.older>0?'sns-st-bad':''}"><small>${L('متأخر أكتر من 60 يوم','Over 60 days late')}</small><b>${money(buckets.older)}</b></div>
     </div></section>`;
 }
+/* r123: «فواتير بتنخصم ومبتظهرش في حساب العميل» — الفاتورة وقيدها سليمين في الكشف، بس رقم الرصيد المحفوظ على العميل
+   ضاع منه تغيير (سحب تلقائي في نفس لحظة البيع، اتصلح في الدمج). الكشف بيقول الفرق وأنهي فاتورة، والمالك يطابق الرصيد على الكشف. */
+function snsPartyLedgerBalance(kind,party){
+  const isC=kind==='customer';
+  const sum=snsPartyStatementRows(kind,party).reduce((total,row)=>total+(+row.debit||0)-(+row.credit||0),0);
+  return r2(isC?sum:-sum);
+}
+function snsBalanceGapInvoices(kind,party,gap){
+  const list=kind==='customer'?db.sales.filter(row=>row.customerId===party.id):db.purchases.filter(row=>row.supplierId===party.id);
+  const sorted=list.filter(row=>!row.voided&&row.balanceAfter!=null&&row.balanceBefore!=null)
+    .sort((a,b)=>String(a.ts||a.date).localeCompare(String(b.ts||b.date)));
+  const matches=sorted.filter(row=>Math.abs(r2((+row.balanceAfter||0)-(+row.balanceBefore||0))-gap)<0.009);
+  // الفاتورة اللي بعدها بدأت من نفس رصيدها القديم = هي اللي اتنسيت (زي #65 و#66 عند عمر حسني)
+  const broken=matches.filter(row=>{const next=sorted[sorted.indexOf(row)+1];
+    return next&&Math.abs((+next.balanceBefore||0)-(+row.balanceBefore||0))<0.009;});
+  return (broken.length?broken:matches).map(row=>invNo(row));
+}
+function snsBalanceGapHtml(kind,party,ledger){
+  const gap=r2(ledger-r2(+party.balance||0));
+  if(Math.abs(gap)<0.009)return '';
+  const invoices=snsBalanceGapInvoices(kind,party,gap);
+  return `<div class="hint sns-balance-gap no-print" data-balance-gap="${gap}" role="status"><p>⚠️ ${L('الرصيد المحفوظ على الحساب','The saved balance')} (<bdi>${money(party.balance)}</bdi>) ${L('مختلف عن الكشف','differs from the statement')} (<bdi>${money(ledger)}</bdi>) ${L('بفرق','by')} <b><bdi>${money(Math.abs(gap))}</bdi></b>${invoices.length?` — ${L('غالبًا','most likely')} ${invoices.map(no=>`<bdi>${esc(no)}</bdi>`).join('، ')} ${L('مااتحسبتش في الرصيد','was not counted in the balance')}`:''}. ${L('الكشف هو الصح لأنه مبني على الفواتير والقيود.','The statement is right: it is built from the invoices and postings.')}</p>
+    ${isManager()?`<button type="button" class="btn btn-primary btn-sm" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="snsAlignPartyBalance(this.dataset.kind,this.dataset.id)">${L('صحّح الرصيد على الكشف','Match the balance to the statement')}</button>`:''}</div>`;
+}
+async function snsAlignPartyBalance(kind,id){
+  if(!isManager())return toast(L('التصحيح لصاحب المحل','Owner only'),'err');
+  const isC=kind==='customer',collection=isC?'customers':'suppliers';
+  const party=db[collection].find(row=>row.id===id);if(!party)return;
+  if(CURRENT_ORG&&(!V2_READY||!navigator.onLine||window._syncLock||V2_PENDING_BATCH||snsReadOutbox()||V2_SNAP[collection]?.[party.id]!==snapStr(party)))
+    return toast(L('استنى المزامنة تخلص وكون متصل بالنت، وبعدين صحّح.','Wait for sync to finish while online, then correct.'),'err');
+  const ledger=snsPartyLedgerBalance(kind,party),before=r2(+party.balance||0);
+  if(Math.abs(ledger-before)<0.009)return toast(L('الرصيد مطابق للكشف','The balance already matches'));
+  const ok=await confirmBox(L('الرصيد هيبقى','The balance will become')+' '+money(ledger)+' '+L('بدل','instead of')+' '+money(before)+'. '+
+    L('مفيش قيد جديد ولا فلوس بتتحرك — ده تصحيح للرقم المحفوظ بس عشان يطابق الكشف.','No new posting and no money moves — this only corrects the saved number to match the statement.'));
+  if(!ok)return;
+  const fresh=db[collection].find(row=>row.id===id);if(!fresh||r2(+fresh.balance||0)!==before)return toast(L('الرصيد اتغير، افتح الكشف تاني','The balance changed; reopen the statement'),'err');
+  fresh.balance=ledger;
+  logAudit(L('مطابقة رصيد على الكشف','Balance matched to statement'),fresh.name+': '+money(before)+' → '+money(ledger));
+  save();
+  toast(L('الرصيد اتصحح على الكشف','Balance corrected to the statement'));
+  statement(kind,id);
+}
 function statement(kind,id){
   const isC=kind==='customer';
   const p=(isC?db.customers:db.suppliers).find(x=>x.id===id);
@@ -15366,7 +15414,7 @@ function statement(kind,id){
     <button type="button" class="btn btn-ghost btn-sm" data-kind="${esc(kind)}" data-id="${esc(p.id)}" onclick="snsStatementSetRange(this.dataset.kind,this.dataset.id)">${L('عرض الفترة','Show period')}</button>
     ${ranged?`<button type="button" class="btn btn-ghost btn-sm" data-kind="${esc(kind)}" data-id="${esc(p.id)}" onclick="document.getElementById('st_from').value='';document.getElementById('st_to').value='';snsStatementSetRange(this.dataset.kind,this.dataset.id)">${L('كل الحركات','All movements')}</button>`:''}</div>
   ${rows.length?`<table class="sns-st-table"><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('البيان','Description')}</th><th>${L('مدين','Debit')}</th><th>${L('دائن','Credit')}</th><th>${isC?L('الرصيد (عليه)','Balance (owed by customer)'):L('الرصيد (مستحق للمورد)','Balance (owed to supplier)')}</th></tr></thead><tbody>${body}</tbody></table>`:`<div class="empty">${L('لا حركات','No transactions')}</div>`}
-  ${!ranged&&Math.abs(r2((isC?bal:-bal)-p.balance))>0.009?`<p class="hint">${L('فيه فرق بين كشف الحساب والرصيد المسجّل. راجع الأرصدة الافتتاحية والحركات القديمة.','The statement differs from the recorded balance. Review opening balances and legacy movements.')}</p>`:''}
+  ${!ranged?snsBalanceGapHtml(kind,p,r2(isC?bal:-bal)):''}
   <div class="inv-totals" style="margin-top:14px"><div class="row"><span>${L('عليه','Due')}</span><span>${money(sides.due)}</span></div>
     <div class="row"><span>${L('له','Credit')}</span><span>${money(sides.credit)}</span></div>
     <div class="row grand"><span>${L('الصافي','Net')} · ${balanceLabel}</span><span>${money(Math.abs(balance))}</span></div></div>
@@ -22428,7 +22476,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r123';
+const SNS_RELEASE_ID='2026.12.25-r124';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -33682,6 +33730,36 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     } catch (e) {}
   };
 
+  // r123: مقارنة بغض النظر عن ترتيب المفاتيح (الخادم بيرجّع jsonb بترتيب مختلف عن الجهاز)
+  window.snsCanonJson = function (value) {
+    var canon = function (v) {
+      if (Array.isArray(v)) return v.map(canon);
+      if (v && typeof v === 'object') {
+        var out = {};
+        Object.keys(v).sort().forEach(function (k) { if (!SKIP[k] && v[k] !== undefined) out[k] = canon(v[k]); });
+        return out;
+      }
+      return v;
+    };
+    try { return JSON.stringify(canon(value)); } catch (e) { return String(Math.random()); }
+  };
+  // الأرصدة اللي اتغيرت على الجهازين: رقم الخادم + حركتنا (زي إعادة المحاولة بعد التعارض r87)
+  window.SNS_MERGE_DELTA_FIELDS = { products: ['qty', 'bq'], customers: ['balance'], suppliers: ['balance'] };
+  window.snsMergeDelta = function (out, local, cloud, base, field) {
+    var num = function (v) { return Number.isFinite(+v) ? +v : 0; };
+    var round = function (v) { return Math.round(v * 1000000) / 1000000; };
+    if (field === 'bq') {
+      var lb = local.bq || {}, cb = cloud.bq || {}, bb = base.bq || {}, res = {};
+      Object.keys(Object.assign({}, lb, cb, bb)).forEach(function (k) {
+        res[k] = round(num(cb[k]) + num(lb[k]) - num(bb[k]));
+      });
+      out.bq = res;
+      return;
+    }
+    if (local[field] === undefined && cloud[field] === undefined) return;
+    out[field] = round(num(cloud[field]) + num(local[field]) - num(base[field]));
+  };
+
   (function () {
     var _mk = window.fatMergeKind;
     if (typeof _mk !== 'function' || window._fatMergeFixed) return;
@@ -33710,6 +33788,28 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
         }
 
         var c = merged[cloudMap[id]];
+        // r123: بلاغ «فواتير بتنخصم ومبتظهرش في حساب العميل» (#20 مصطفي هاشم، #65 عمر حسني):
+        // البيع حصل والسحب التلقائي شغّال (_syncLock) → save() مابيوسمش updatedAt → السجل المحلي (رصيد العميل/المخزن الجديد)
+        // ليه نفس طابع السحابي → «نفس اللحظة» → السحابي القديم كان بيكسب والتغيير يتبخر بصمت، والفاتورة نفسها تفضل.
+        // دلوقتي المقارنة بآخر نسخة اتزامنت: اللي اتغير هو اللي يكسب، ولو الاتنين اتغيروا الأرصدة بتتجمع.
+        var base = snap[id];
+        if (base !== undefined) {
+          var bObj = null;
+          try { bObj = JSON.parse(base); } catch (e) {}
+          if (bObj && typeof bObj === 'object') {
+            var localChanged = window.snsCanonJson(lr) !== window.snsCanonJson(bObj);
+            var cloudChanged = window.snsCanonJson(c) !== window.snsCanonJson(bObj);
+            if (!localChanged) return;                                   // المحلي زي آخر مزامنة → السحابي
+            if (!cloudChanged) { merged[cloudMap[id]] = lr; return; }    // السحابي ماتغيرش → تغييرنا المحلي يفضل ويترفع
+            var both = window.fatThreeWay(lr, c, base, kind);
+            var fields = (window.SNS_MERGE_DELTA_FIELDS || {})[kind] || [];
+            fields.forEach(function (f) { window.snsMergeDelta(both.rec, lr, c, bObj, f); });
+            merged[cloudMap[id]] = both.rec;
+            var real = both.conflicts.filter(function (x) { return fields.indexOf(x.field) < 0; });
+            if (real.length) conflictBatch.push({ rec: both.rec, conflicts: real });
+            return;
+          }
+        }
         var lt = (lr.updatedAt || lr.ts || '');
         var ct = (c && (c.updatedAt || c.ts)) || '';
 
