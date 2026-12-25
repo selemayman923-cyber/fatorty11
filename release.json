@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r127",
+  "release": "2026.12.25-r128",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r127 round: credit sale to a workshop with overdue invoices asks first (count, amount, oldest invoice); not a new Git commit",
-  "parentRelease": "r126",
+  "source": "User-supplied archive; local r128 round: User-supplied archive; local r128 round: deliver-later reservations get a clear name and a printable delivery note (ordered, delivered, remaining, deposit); not a new Git commit; not a new Git commit",
+  "parentRelease": "r127",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

@@ -5511,7 +5511,7 @@ views.pos=()=>{try{if(_activeShift&&_activeShift.openDate&&_activeShift.openDate
   document.getElementById('topActions').innerHTML=
     `<button class="btn btn-ghost btn-sm" id="heldBadge" onclick="openHeldList()" style="display:none">⏸️ ${L('معلّقة','Held')} (0)</button>`+
     `<button type="button" class="btn btn-ghost btn-sm" onclick="snsStockLookup()">${L('استعلام المخزون','Stock lookup')}</button>`+snsWarehouseRequestButton()+
-    `<button class="btn btn-ghost btn-sm" onclick="snsStockHoldList()">${L('حجوزات المخزون','Stock reservations')}</button>`+
+    `<button class="btn btn-ghost btn-sm" onclick="snsStockHoldList()">${L('حجز وتسليم بعدين','Reserve / deliver later')}</button>`+
     ((CURRENT_ORG?CURRENT_ROLE:db.settings.role)==='cashier'?`<button class="btn btn-ghost btn-sm" type="button" onclick="snsCashierInvoiceList()">${L('فواتيري اليوم','My invoices today')}</button>`:'')+
     `<button class="btn btn-ghost btn-sm" id="snsPosShiftAction" type="button" onclick="shiftSessionLoad()?shiftClose():shiftOpen()">${L('وردية الكاشير','Cashier shift')}</button>`+
     `<button class="btn btn-ghost btn-sm" onclick="shiftCloseModal()">🧾 ${L('تقفيل اليوم','Daily closing')}</button>` +
@@ -6509,7 +6509,7 @@ function renderCart(){const items=document.getElementById('cartItems'),foot=docu
     `<button class="btn btn-primary posCheckoutBtn" id="posCheckoutBtn" style="width:100%;justify-content:center;font-size:16px;padding:15px;font-weight:800;border-radius:13px;letter-spacing:.2px" onclick="posCheckout()">💳 ${L('إتمام البيع','Checkout')}</button>`+
     `<div class="pos-actions">`+
       `<button class="pa-btn" style="--c:#F59E0B;--cd:#D97706" onclick="holdSale()" title="${L('علّق الفاتورة دي وابدأ عميل تاني — تقدر ترجعلها بعدين','Hold this bill & start another customer')}">⏸️<span>${L('عميل تاني','Next cust.')}</span></button>`+
-      `<button class="pa-btn" style="--c:#0d9488;--cd:#0f766e" onclick="snsOpenStockHold()" title="${L('احجز كمية لعميل لحد ما ييجي','Reserve stock for a customer')}">🔖<span>${L('حجز المخزون','Reserve stock')}</span></button>`+
+      `<button class="pa-btn" style="--c:#0d9488;--cd:#0f766e" onclick="snsOpenStockHold()" title="${L('بضاعة لعميل هيستلمها بعدين أو على دفعات، بعربون أو مدفوعة','Goods a customer collects later or in parts')}">🔖<span>${L('حجز / تسليم بعدين','Reserve / deliver later')}</span></button>`+
       `<button class="pa-btn" style="--c:#EC4899;--cd:#DB2777" onclick="posSplitBill()" title="${L('تقسيم الحساب','Split bill')}">🧾<span>${L('تقسيم','Split')}</span></button>`+
       `<button class="pa-btn" style="--c:#7C3AED;--cd:#6D28D9" onclick="posAddCustomer()" title="${L('إضافة عميل','Add customer')}">👤<span>${L('عميل','Customer')}</span></button>`+
       `<button class="pa-btn" style="--c:#06B6D4;--cd:#0891B2" onclick="document.getElementById('posDisc')?.focus();document.getElementById('posDisc')?.select()" title="${L('خصم','Discount')}">٪<span>${L('خصم','Discount')}</span></button>`+
@@ -7648,8 +7648,9 @@ function snsStockHoldStatusLabel(status){
 }
 function snsStockHoldList(returnTo){
   if(snsViewAccess('pos')!=='open')return;
-  openModal(`<div class="modal-h"><h3>${L('حجوزات المخزون','Stock reservations')}</h3><button class="x" onclick="closeModal()">×</button></div>
+  openModal(`<div class="modal-h"><h3>${L('حجز وتسليم بعدين','Reserve / deliver later')}</h3><button class="x" onclick="closeModal()">×</button></div>
     <div class="modal-b">
+      <p class="hint" data-hold-explain>${L('هنا البضاعة اللي عميل حجزها أو اشتراها وهيستلمها بعدين أو على دفعات: العربون، واللي اتسلم، واللي فاضل. البضاعة دي محجوزة ومحدش تاني يقدر يبيعها.','Goods a customer reserved or bought to collect later or in parts: the advance, what was delivered and what is left. Reserved goods cannot be sold to anyone else.')}</p>
       <p>${esc(branchName(activeBranch()))}</p>
       <div class="grid2">
         <label class="field">${L('ابحث باسم العميل أو رقم الحجز','Search by customer or reservation reference')}
@@ -7717,6 +7718,43 @@ function snsPageStockHolds(offset){
   results.dataset.page=String(Math.max(0,(+results.dataset.page||0)+offset));
   snsFilterStockHolds();
 }
+/* r126-3 (فحص 3.4): إذن تسليم يتطبع للحجز / التسليم بعدين: المطلوب، واللي اتسلم، واللي فاضل، والعربون، وفواتير الدفعات.
+   قراءة بس — طريقة الحجز نفسها (r113/r114) ماتغيرتش. */
+function snsDeliveryNoteHtml(id){
+  const hold=db.heldSales.find(row=>row.id===id&&row.type===SNS_STOCK_HOLD);
+  if(!hold)return '';
+  const remaining=snsStockHoldRemaining(hold);
+  const rows=(hold.items||[]).map((line,i)=>{
+    const left=hold.remaining?.[i]??(hold.status==='sold'?0:line.qty);
+    return {name:lineName(line),qty:+line.qty||0,delivered:snsQuantityLeft(line.qty,left),left};
+  });
+  const invoices=db.sales.filter(sale=>sale.stockHoldId===id&&!sale.voided).sort((a,b)=>String(a.ts||a.date).localeCompare(String(b.ts||b.date)));
+  const deposit=hold.deposit;
+  const status=snsStockHoldStatusLabel(snsStockHoldStatus(hold));
+  const customer=findCustomer(hold.customerId);
+  return `<div class="sns-delivery-note" data-delivery-note="${esc(id)}" dir="rtl">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--ink,#111);padding-bottom:8px;margin-bottom:10px">
+      <div><h2 style="margin:0">${esc(db.settings.company||'')}</h2><div>${esc(branchName(hold.branch))}</div></div>
+      <div style="text-align:left"><h3 style="margin:0">${L('إذن تسليم','Delivery note')}</h3><div><bdi>${esc(dsp(today()))}</bdi></div><div class="muted">${L('الحجز من','Reserved on')} <bdi>${esc(dsp(String(hold.at||'').slice(0,10)))}</bdi></div></div></div>
+    <p><b>${L('العميل','Customer')}:</b> ${esc(hold.customerName||customer?.name||'')}${customer?.phone?` · <bdi>${esc(customer.phone)}</bdi>`:''} · <b>${L('الحالة','Status')}:</b> ${esc(status)}</p>
+    <table class="tbl" style="width:100%"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('المطلوب','Ordered')}</th><th>${L('اتسلّم','Delivered')}</th><th>${L('الفاضل','Remaining')}</th></tr></thead><tbody>
+      ${rows.map(row=>`<tr><td>${esc(row.name)}</td><td class="t-num">${esc(row.qty)}</td><td class="t-num">${esc(row.delivered)}</td><td class="t-num" style="font-weight:800">${esc(row.left)}</td></tr>`).join('')}
+    </tbody></table>
+    ${invoices.length?`<p><b>${L('فواتير الدفعات','Shipment invoices')}:</b> ${invoices.map(sale=>`<bdi>${esc(invNo(sale))}</bdi> (<bdi>${esc(dsp(sale.date))}</bdi>)`).join('، ')}</p>`:`<p class="muted">${L('لسه مفيش دفعة اتسلمت','Nothing delivered yet')}</p>`}
+    ${deposit?`<p><b>${L('العربون','Advance')}:</b> ${money(deposit.amount)} · ${L('اتخصم في الفواتير','Applied')} ${money(r2(hold.depositApplied||0))} · ${L('الباقي منه','Left')} ${money(snsStockHoldBalance(hold))}</p>`:''}
+    ${rows.some(row=>row.left>0)?`<p style="font-weight:800">${L('الفاضل محجوز للعميل لحد','The remainder stays reserved until')} <bdi>${esc(dsp(String(hold.expiresAt||'').slice(0,10)))}</bdi></p>`:''}
+    <div style="display:flex;justify-content:space-between;gap:24px;margin-top:36px"><div style="flex:1;border-top:1px solid #999;padding-top:6px">${L('توقيع المستلم','Received by')}</div><div style="flex:1;border-top:1px solid #999;padding-top:6px">${L('توقيع المخزن','Issued by')}</div></div>
+  </div>`;
+}
+function snsDeliveryNote(id){
+  const html=snsDeliveryNoteHtml(id);
+  if(!html)return toast(L('الحجز مش موجود','Reservation not found'),'err');
+  openModal(`<div class="modal-h no-print"><h3>🖨️ ${L('إذن تسليم','Delivery note')}</h3><button type="button" class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+    <div class="modal-b" id="printArea">${html}</div>
+    <div class="modal-f no-print"><button type="button" class="btn btn-primary" style="min-height:46px" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>
+      <button type="button" class="btn btn-ghost" style="min-height:46px" data-hold="${esc(id)}" onclick="snsStockHoldDetails(this.dataset.hold)">${L('رجوع لتفاصيل الحجز','Back to the reservation')}</button></div>`,true);
+  document.getElementById('modal').classList.add('sns-invoice-preview');
+}
 function snsStockHoldDetails(id){
   if(snsViewAccess('pos')!=='open')return;
   const hold=db.heldSales.find(row=>row.id===id&&row.type===SNS_STOCK_HOLD&&row.branch===activeBranch());
@@ -7776,7 +7814,8 @@ function snsStockHoldDetails(id){
           ${sale.voided?' · '+L('ملغاة','Voided'):''}</li>`;
       }).join('')+'</ul>':`<p class="hint">${L('مفيش فواتير تسليم لسه','No delivery invoices yet')}</p>`}
     </div>
-    <div class="modal-f"><button type="button" class="btn btn-ghost" data-query="${esc(query)}" data-status="${esc(status)}"
+    <div class="modal-f"><button type="button" class="btn btn-primary" style="min-height:46px" data-hold="${esc(id)}" onclick="snsDeliveryNote(this.dataset.hold)">🖨️ ${L('إذن تسليم','Delivery note')}</button>
+      <button type="button" class="btn btn-ghost" data-query="${esc(query)}" data-status="${esc(status)}"
       data-page="${esc(page)}" onclick="snsStockHoldList(this)">${L('الرجوع للحجوزات','Back to reservations')}</button></div>`,true);
 }
 function snsOpenStockHoldInvoice(id){
@@ -22597,7 +22636,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r127';
+const SNS_RELEASE_ID='2026.12.25-r128';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
