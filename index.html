@@ -7180,6 +7180,28 @@ function posStockAvailable(lines,branch=activeBranch(),restored=[],reservationId
   const issues=snsSaleStockShortages(needed,branch,previous,reservationId);
   return !issues.length||snsShowStockShortages(issues);
 }
+/* r126 (فحص 6.4): الكاشير كان فيه تنبيه صغير بس للورشة المتأخرة، والآجل بيكمل عادي. دلوقتي سؤال بالعدد والمبلغ وأقدم فاتورة.
+   الموافقة بتعيد posCheckout نفسها بكل الـwrappers، والعلامة بتتشال بعدها على طول. */
+function snsOverdueSales(customerId){
+  const now=today();
+  return db.sales.filter(row=>row.customerId===customerId&&!row.voided&&(+row.dueAmount||0)>0.009&&row.dueDate&&row.dueDate<now)
+    .sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+}
+function snsAskOverdueThenCheckout(customerId,late){
+  if(window._snsOverdueAsking)return;
+  const customer=findCustomer(customerId),oldest=late[0];
+  const amount=r2(late.reduce((sum,row)=>sum+(+row.dueAmount||0),0));
+  const days=Math.max(1,Math.round((Date.parse(today())-Date.parse(oldest.dueDate))/864e5));
+  const text=`⏰ ${customer?.name||''} ${L('عليه','has')} ${late.length} ${L('فاتورة متأخرة بإجمالي','overdue invoice(s) totalling')} ${money(amount)}. ${L('أقدم واحدة','The oldest is')} ${invNo(oldest)} ${L('متأخرة','late by')} ${days} ${L('يوم','days')}.\n${L('تكمل البيع آجل برضه؟','Continue selling on credit anyway?')}`;
+  window._snsOverdueAsking=true;
+  Promise.resolve(confirmBox(text)).then(ok=>{
+    window._snsOverdueAsking=false;
+    if(!ok||current!=='pos')return;
+    // الموافقة صالحة لضغطة واحدة بس (حتى لو wrapper تاني زي «تجاوز الحد» سأل وكمّل بعدها)
+    window._snsOverdueOk={cid:customerId,until:Date.now()+20000};
+    window.posCheckout();
+  },()=>{window._snsOverdueAsking=false;});
+}
 function posCheckout(){
   if(window._posCheckingOut||!cart.length||!snsCanPost(today()))return;
   const branch=activeBranch();
@@ -7234,6 +7256,10 @@ function posCheckout(){
       const _cp=findCustomer(cid);if(!_cp)return toast(L('اختر عميلًا مسجّلًا للبيع الآجل','Select a registered customer for credit'),'err');
       if(_cp.creditStop)return toast(`${L('البيع بالأجل موقوف للعميل ده','Credit is suspended for this customer')} (${_cp.name}). ${L('ادفع كاش، أو المالك يشيل الإيقاف من «تعديل البيانات».','Pay now, or the owner can lift it from Edit details.')}`,'err');
       if(_cp.creditLimit>0&&((_cp.balance||0)+dueNow)>_cp.creditLimit&&!(window._snsCreditLimitOverride&&isManager()))return toast(`${L('تجاوز حد الائتمان','Credit limit exceeded')} — ${L('الحد','Limit')}: ${money(_cp.creditLimit)} · ${L('عليه حاليًا','Current balance')}: ${money(_cp.balance||0)}`,'err');}
+      // r126 (فحص 6.4): ورشة عليها فاتورة عدّت ميعادها — سؤال قبل ما الآجل يكمل (الموافقة بتعيد نفس الضغطة)
+      if(dueNow>0&&cid){const _ok=window._snsOverdueOk;
+        if(_ok&&_ok.cid===cid&&Date.now()<_ok.until)window._snsOverdueOk=null; // الموافقة بتتصرف مرة واحدة
+        else{const _late=snsOverdueSales(cid);if(_late.length){snsAskOverdueThenCheckout(cid,_late);return;}}}
     const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(c.color?{color:c.color}:{}),...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
     const cost=items.reduce((s,i)=>s+i.cost*i.qty,0);const party=cid?findCustomer(cid):null;let _ptsU=0,_ptsV=0;if(window.posPointsUse&&party&&posPointsUse.cid===party.id&&(T.ptsVal||0)>0){_ptsV=T.ptsVal;const pv=db.settings.loyaltyValue||0.1;_ptsU=Math.min(party.points||0,Math.ceil(_ptsV/pv));}let _wal=(T.walVal||0),_wel=(T.welVal||0);
     if(db.sales.some(s=>s.no===db.seq.sale)){db.seq.sale=Math.max(...db.sales.map(s=>s.no||0))+1;}const rec={id:uid(),no:db.seq.sale++,...snsDeviceNoField(),date:today(),ts:new Date().toISOString(),customerId:cid,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,cost,profit:r2(T.total-(T.tip||0)-T.vat-cost),...(T.tip?{tip:T.tip}:{}),paidAmount:r2(paidNow+advance),dueAmount:dueNow,dueDate:dueNow>0?posDue:'',payMethod,received,change,splitCash,splitCard,priceTier:posPriceTier,branch:activeBranch(),orderType:posOrderType||'dinein',deliveryFee:T.deliv||0,tableNo:posTable||'',...snsSaleOperator(),pointsUsed:_ptsU,pointsValue:_ptsV,walletUsed:_wal,welcomeDisc:_wel,shiftSessionId:(_activeShift?_activeShift.id:''),source:'pos',promoCode:(posPromo&&findPromoterByCode(posPromo))?posPromo.toUpperCase():''};
@@ -22571,7 +22597,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r126';
+const SNS_RELEASE_ID='2026.12.25-r127';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
