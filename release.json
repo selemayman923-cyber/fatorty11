@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.23-r122",
+  "release": "2026.12.25-r123",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r122 round: permissions-only hardening SQL with a no-row-touched guard (shop deletion from outside the app, old backups writes, anonymous admin functions), roll alerts and reorder list, fabric settings, payment methods test; not a new Git commit",
-  "parentRelease": "r121",
+  "source": "User-supplied archive; local r123 round: shop report fixes (loyalty tier discount by button and from paid sales only, weight in kilos with colour, purchase invoices in other warehouses shown, exact reasons when an invoice cannot be edited) and an off-site daily backup kit; not a new Git commit",
+  "parentRelease": "r122",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
