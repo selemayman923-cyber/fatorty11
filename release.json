@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r138",
+  "release": "2026.12.25-r139",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r138 round: final polish: Arabic message for every server rejection, quote prints itself, offline day verified; not a new Git commit",
-  "parentRelease": "r137",
+  "source": "User-supplied archive; local r139 round: independent review fixes: paid-invoice shortage stays as supplier credit, cheques table in day close, recount question, account classes, cash flow, cheque account name, request polling cache; not a new Git commit",
+  "parentRelease": "r138",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

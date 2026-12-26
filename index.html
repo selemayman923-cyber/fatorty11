@@ -2455,7 +2455,7 @@ function snsServerErrorToast(code){
   if(Date.now()-(snsServerErrorShown[code]||0)<600000)return; // مرة كل 10 دقايق لنفس السبب
   snsServerErrorShown[code]=Date.now();
   try{console.warn('server rejected',code);}catch(_){}
-  toast('⚠️ '+snsServerErrorText(code),'err');
+  toast(snsServerErrorText(code),'err',{duration:8000});
 }
 function snsSyncFailed(){
   const wait=SNS_SYNC_BACKOFF_MS[Math.min(snsSyncBackoff.fails,SNS_SYNC_BACKOFF_MS.length-1)];
@@ -3613,7 +3613,7 @@ const findSupplier=id=>db.suppliers.find(s=>s.id===id);
 const cashBalance=()=>db.cash.filter(m=>!m.acct||m.acct==='cash').reduce((s,m)=>s+(m.type==='in'?m.amount:-m.amount),0);
 const bankBalance=id=>{const b=db.banks.find(x=>x.id===id);const open=b?(+b.opening||0):0;return open+db.cash.filter(m=>m.acct===id).reduce((s,m)=>s+(m.type==='in'?m.amount:-m.amount),0);};
 const findBank=id=>db.banks.find(b=>b.id===id);
-const acctName=id=>(!id||id==='cash')?L('الخزينة النقدية','Cash Drawer'):(findBank(id)?.name||'—');
+const acctName=id=>(!id||id==='cash')?L('الخزينة النقدية','Cash Drawer'):id==='cheques'?L('شيكات','Cheques'):(findBank(id)?.name||'—');
 const addDays=(dateStr,n)=>{const d=new Date(dateStr);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
 function addCash(type,amount,note,ref,acct,date=today()){if(amount>0)db.cash.push({id:uid(),date,ts:new Date().toISOString(),user:currentUserName(),type,amount:+amount,note,ref,acct:acct||'cash'});}
 function moveStock(pid,delta,kind,note,ref,date=today()){const p=findProduct(pid);if(!p)return;p.qty=upholsteryKind(p)?upholsteryQty(p,p.qty+delta):p.qty+delta;
@@ -13374,11 +13374,12 @@ function snsPurchaseShortageNext(form){
     const input=inputs.find(el=>el.getAttribute('oninput')?.includes('retLines['+i+']'));
     if(input){input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));}else if(retLines[i])retLines[i].ret=value;
   }
+  retCtx.supplierCredit=true;
   calcRet();
   const reason=document.getElementById('retReason');
   if(reason){if(![...reason.options].some(o=>o.value===SNS_SHORTAGE_REASON[0]))reason.add(new Option(L(SNS_SHORTAGE_REASON[0],SNS_SHORTAGE_REASON[1]),SNS_SHORTAGE_REASON[0]));reason.value=SNS_SHORTAGE_REASON[0];}
   const head=document.querySelector('#modal .modal-b');
-  if(head)head.insertAdjacentHTML('afterbegin',`<div class="hint" data-shortage-note>⚖️ ${L('الفرق اتحط في خانة «إرجاع». راجعه ودوس «تأكيد».','The difference is filled in. Review it and press Confirm.')}</div>`);
+  if(head)head.insertAdjacentHTML('afterbegin',`<div class="hint" data-shortage-note>⚖️ ${L('الفرق اتحط في خانة «إرجاع». راجعه ودوس «تأكيد». لو الفاتورة مدفوعة، الفرق بيتساب رصيد ليك عند المورد، مش فلوس داخلة الدرج.','The difference is filled in. Review it and press Confirm. If the invoice is paid, the difference stays as credit with the supplier, not cash in the drawer.')}</div>`);
 }
 function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
   snsOpenReturnWarehouse(s);
@@ -13569,6 +13570,7 @@ function saveReturn(opts){
   if(!retCtx||!document.getElementById('retTotals')||!snsCanSettleInvoice(retCtx.s))return;
   if(typeof fatCan==='function'&&!fatCan('refund'))return toast(L('مالكش صلاحية عمل مرتجعات','No refund permission'),'err');
   const {s,kind,stockWarehouse}=retCtx;
+  const supplierCredit=kind==='purchase'&&!!retCtx.supplierCredit;
   const saleWh=kind==='sale'&&retCtx.saleWarehouse&&retCtx.saleWarehouse!==(s.branch||'')?retCtx.saleWarehouse:'';
   if(saleWh&&!snsVisibleStockWarehouses().some(branch=>branch.id===saleWh))
     return toast(L('اختار مخزن من المخازن اللي عندك.','Pick one of your warehouses.'),'err');
@@ -13687,6 +13689,21 @@ function saveReturn(opts){
     }
     const postedLines=postingLines.filter(line=>line.debit||line.credit);
     if(postedLines.length)rec.posting={date:rec.date,lines:postedLines};
+  }
+  // r139: نقص/فرق وزن على فاتورة مدفوعة: الفلوس مارجعتش للدرج، فالفرق بيتساب رصيد ليك عند المورد (الدرج صافيه صفر)
+  if(!isSale&&supplierCredit&&s.supplierId){
+    const supplier=findSupplier(s.supplierId);
+    const refunds=db.cash.slice(cashBefore).filter(move=>move.type==='in'&&move.ref===rec.id);
+    if(supplier&&refunds.length){
+      for(const refund of refunds){
+        supplier.balance=r2(supplier.balance-refund.amount);
+        addCash('out',refund.amount,L('فرق وزن/نقص','Shortage')+' #'+rec.no+' '+L('اتساب رصيد عند','kept as credit with')+' '+supplier.name,supplier.id,refund.acct);
+        const movement=db.cash.at(-1);
+        movement.cashPurpose='supplierPayment';movement.returnCredit=rec.id;
+        movement.postingLines=[snsPostingLine('2100',refund.amount),snsPostingLine(snsCashAccount(refund.acct),-refund.amount)];
+      }
+      rec.keptAsCredit=r2(refunds.reduce((sum,move)=>sum+move.amount,0));
+    }
   }
   if(isSale&&snsReturnRefundTo==='credit'&&!opts?.exchange&&s.customerId){
     const party=findCustomer(s.customerId);
@@ -20940,7 +20957,19 @@ views.stocktake=()=>{
   '<table><thead><tr><th>'+L('التاريخ','Date')+'</th><th>'+L('بواسطة','By')+'</th><th>'+L('أصناف','Items')+'</th><th>'+L('تسويات','Adj.')+'</th><th>'+L('إجمالي الفرق','Total variance')+'</th></tr></thead><tbody>'+
   (db.stockTakes||[]).slice().reverse().slice(0,20).map(function(t){return '<tr><td>'+t.date+'</td><td>'+esc(t.user)+'</td><td class="t-num">'+t.count+'</td><td class="t-num">'+(t.adjs||0)+'</td><td class="t-num" style="color:'+(t.totalDiff?'var(--danger)':'var(--ok)')+'">'+fmt(t.totalDiff||0)+'</td></tr>';}).join('')+
   '</tbody></table></div></div>':'');}
-function stkSet(pid,val){if(val===''||val==null){delete _stk[pid];delete _stkBase[pid];}else{_stk[pid]=Math.max(0,+val||0);if(!Number.isFinite(_stkBase[pid])){const p=findProduct(pid);if(p)_stkBase[pid]=snsCountSystemQty(p,upholsteryActive()?window._snsStockTakeBranch:'');}}views.stocktake();}
+function stkSet(pid,val){if(val===''||val==null){delete _stk[pid];delete _stkBase[pid];views.stocktake();return;}
+  const p=findProduct(pid);if(!p)return;const branch=upholsteryActive()?window._snsStockTakeBranch:'';const now=snsCountSystemQty(p,branch);
+  const value=Math.max(0,+val||0),had=_stk[pid]!=null;_stk[pid]=value;
+  if(!Number.isFinite(_stkBase[pid]))_stkBase[pid]=now;
+  // r139: لو غيّرت رقم صنف اتعد قبل كده والرصيد اتحرك بعدها، نسأل: عدّيته من جديد ولا بتصلّح رقم بس؟
+  else if(had&&Math.abs(_stkBase[pid]-now)>1e-9){
+    views.stocktake();
+    return Promise.resolve(confirmBox(L('عدّيت','Did you recount')+' «'+snsStockItemName(p)+'» '+L('من جديد دلوقتي؟','just now?')+'\n'+
+      L('أيوه: الفرق يتحسب على رصيده دلوقتي','Yes: the variance uses the stock now')+' ('+fmtQty(now)+').\n'+
+      L('إلغاء: بتصلّح الرقم بس، والفرق يفضل على رصيد أول عدّة','Cancel: you are only fixing the figure; the variance keeps the first count stock')+' ('+fmtQty(_stkBase[pid])+').'))
+      .then(ok=>{if(ok)_stkBase[pid]=now;views.stocktake();});
+  }
+  views.stocktake();}
 function stkSetFilter(f){window._stkFilter=f;views.stocktake();}
 function stkReset(){_stk={};_stkBase={};views.stocktake();}
 async function stkSave(){
@@ -22793,7 +22822,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r138';
+const SNS_RELEASE_ID='2026.12.25-r139';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25692,6 +25721,8 @@ window.fatClassifyAcct=function(name){
   var a=fatAcctByName(name);
   if(a&&a.type)return a.type;
   var n=String(name||'');
+  if(n===L('شيكات لموردين تحت الصرف','Cheques payable'))return 'liability'; // r139
+  if(n===L('شيكات تحت التحصيل','Cheques receivable')||n===L('جمعيات (فلوس محوشة)','Savings circles'))return 'asset';
   if(n.indexOf('\u0645\u0635\u0631\u0648\u0641')>-1||/expense/i.test(n))return 'expense';
   if(n.indexOf('\u0625\u064a\u0631\u0627\u062f')>-1||/revenue|income/i.test(n))return 'revenue';
   if(n.indexOf('\u0636\u0631\u064a\u0628\u0629')>-1||/vat|tax/i.test(n))return 'liability';
@@ -26725,7 +26756,7 @@ function snsZPartyMoney(date){
     refunds:sum(row=>row.type==='out'&&(row.cashPurpose==='customerRefund'||db.returns?.some(ret=>ret.id===row.ref&&ret.type==='sale'))),
     supplierPaid:sum(row=>row.type==='out'&&row.acct!=='cheques'&&(row.invoicePayment?.kind==='purchase'||row.cashPurpose==='supplierPayment'||row.supplierFinance)),
     chequesIn:sum(row=>row.cheque?.dir==='in'),chequesOut:sum(row=>row.cheque?.dir==='out'),
-    chequesCleared:sum(row=>row.chequeOf&&row.acct!=='cheques'),
+    chequesClearedIn:sum(row=>row.chequeEvent==='clear'&&row.type==='in'),chequesClearedOut:sum(row=>row.chequeEvent==='clear'&&row.type==='out'),
   };
 }
 function snsZPartyMoneyHtml(date){
@@ -26737,10 +26768,13 @@ function snsZPartyMoneyHtml(date){
     line(L('دفعات مقدمة وتحصيل عام من العملاء','Advances and general receipts'),z.advances,'var(--ok)')+
     line(L('اترد للعملاء (مرتجعات وعرابين)','Refunded to customers'),z.refunds,'var(--danger)')+
     line(L('اتدفع للموردين','Paid to suppliers'),z.supplierPaid,'var(--danger)')+
-    line('🧾 '+L('شيكات استلمتها من ورش (لسه مادخلتش الدرج)','Customer cheques received (not in the drawer)'),z.chequesIn,'var(--muted)')+
-    line('🧾 '+L('شيكات اديتها لموردين (لسه ماتخصمتش)','Cheques given to suppliers (not yet paid)'),z.chequesOut,'var(--muted)')+
-    line('🧾 '+L('شيكات اتصرفت النهارده','Cheques cleared today'),z.chequesCleared,'var(--ok)')+
-    '</tbody></table>'+(typeof snsChequeDue==='function'&&snsChequeDue(2).length?'<p class="hint" data-z-cheques-due>⏰ '+L('شيكات مستحقة خلال يومين','Cheques due within two days')+': '+snsChequeDue(2).map(row=>esc((snsChequeParty(row)?.name||'')+' '+money(row.amount)+' ('+snsChequeDueText(row)+')')).join(' · ')+'</p>':'')+'<p class="hint">'+L('دول جوّه «داخل» و«خارج» اللي فوق — التفصيل بس عشان تعرف الدرج جاله منين.','These are already inside In/Out above — shown so you know where the drawer money came from.')+'</p>';
+    '</tbody></table>'+
+    (z.chequesIn+z.chequesOut+z.chequesClearedIn+z.chequesClearedOut>0.009?'<h4 style="margin:12px 0 6px">🧾 '+L('الشيكات النهارده','Cheques today')+'</h4><table class="tbl" data-z-cheques><tbody>'+
+      line(L('شيكات استلمتها من ورش','Customer cheques received'),z.chequesIn,'var(--muted)')+
+      line(L('شيكات اديتها لموردين','Cheques given to suppliers'),z.chequesOut,'var(--muted)')+
+      line(L('شيكات ورش اتصرفت (دخلت فلوس)','Customer cheques cleared (money in)'),z.chequesClearedIn,'var(--ok)')+
+      line(L('شيكات موردين اتصرفت (طلعت فلوس)','Supplier cheques cleared (money out)'),z.chequesClearedOut,'var(--danger)')+
+      '</tbody></table><p class="hint">'+L('الشيكات مش جوّه الدرج غير اللي اتصرف نقدي.','Cheques are not in the drawer unless cleared in cash.')+'</p>':'')+(typeof snsChequeDue==='function'&&snsChequeDue(2).length?'<p class="hint" data-z-cheques-due>⏰ '+L('شيكات مستحقة خلال يومين','Cheques due within two days')+': '+snsChequeDue(2).map(row=>esc((snsChequeParty(row)?.name||'')+' '+money(row.amount)+' ('+snsChequeDueText(row)+')')).join(' · ')+'</p>':'')+'<p class="hint">'+L('دول جوّه «داخل» و«خارج» اللي فوق — التفصيل بس عشان تعرف الدرج جاله منين.','These are already inside In/Out above — shown so you know where the drawer money came from.')+'</p>';
 }
 window.snsZPartyMoney=snsZPartyMoney;window.snsZPartyMoneyHtml=snsZPartyMoneyHtml;
 views.zreport=function(){
@@ -26909,7 +26943,8 @@ window.fatCashFlow=function(f,t){
       const from=original?.supplierFinance?'purch':m.voidOf.kind==='receipt'?'sales':'purch';cats[from].v-=m.amount;return;}
     const bucket=m.supplierFinance?(m.type==='in'?'supplierIn':'purch'):m.cashPurpose==='saleCorrection'?(m.type==='in'?'sales':'ret'):m.invoicePayment?(m.invoicePayment.kind==='sale'?'sales':'purch'):
       ({customerReceipt:'sales',supplierPayment:'purch',ownerDeposit:'financingIn',loanIn:'loanIn',loanRepay:'loanOut',
-        ownerWithdrawal:'financingOut',otherIncome:'otherIn',operatingExpense:'exp',staffTipPayout:'tipsOut',landedCost:'purch'})[m.cashPurpose];
+        ownerWithdrawal:'financingOut',otherIncome:'otherIn',operatingExpense:'exp',staffTipPayout:'tipsOut',landedCost:'purch'})[m.cashPurpose]||
+      (m.chequeEvent==='clear'?(m.type==='in'?'sales':'purch'):undefined); // r139: صرف الشيكات تحصيل أو سداد
     if(bucket){cats[bucket].v+=m.amount;return;}
     if(m.ref==='archive'){opening+=(m.type==='in'?m.amount:-m.amount);return;}
     if(note.indexOf('\u2192')>-1||note.indexOf('\u2190')>-1){if(m.type==='in')transferIn+=m.amount;else transferOut+=m.amount;return;}
@@ -47881,9 +47916,13 @@ async function snsPollOwnerRequests(force){
   if(!snsOwnerRequestsOn()||snsOwnerRequests.busy)return;
   const org=CURRENT_ORG;
   if(!force&&snsOwnerRequests.org===org&&Date.now()-snsOwnerRequests.at<60000)return;
+  const missingKey='snsWarehouseRequestsMissing:'+org;
+  try{if(Date.now()-(+localStorage.getItem(missingKey)||0)<864e5)return;}catch(_){}
   snsOwnerRequests.busy=true;
   try{
-    const rows=(await snsWarehouseRequestCall({p_action:'list'})||[]).filter(row=>row.status==='pending');
+    const rows=(await snsWarehouseRequestCall({p_action:'list'}).catch(error=>{
+      if(error?.code==='PGRST202'||error?.status===404||/could not find the function/i.test(error?.message||''))try{localStorage.setItem(missingKey,String(Date.now()));}catch(_){}
+      throw error;})||[]).filter(row=>row.status==='pending');
     if(org!==CURRENT_ORG)return;
     const before=snsOwnerRequests.org===org?snsOwnerRequests.count:-1;
     snsOwnerRequests={org,count:rows.length,rows,at:Date.now(),busy:false};

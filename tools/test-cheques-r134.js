@@ -38,7 +38,7 @@ const tick=(ms=30)=>new Promise(r=>setTimeout(r,ms));
   A.call(()=>go('dashboard'));await tick();
   assert.match(A.call(()=>document.querySelector('[data-cheque-alert]')?.textContent||''),/1 شيك مستحق خلال يومين · ورشة الأمل 600\.00 ج\.م \(فاضل 1 يوم\)/);
   A.call(()=>go('zreport'));
-  assert.match(A.call(()=>document.querySelector('[data-z-party-money]').textContent),/شيكات استلمتها من ورش \(لسه مادخلتش الدرج\)600\.00/);
+  assert.match(A.call(()=>document.querySelector('[data-z-cheques]').textContent),/شيكات استلمتها من ورش600\.00/);
   assert.match(A.call(()=>document.querySelector('[data-z-cheques-due]').textContent),/ورشة الأمل 600\.00 ج\.م \(فاضل 1 يوم\)/);
   console.log('PASS receive: the workshop balance drops by 600 now, cash and bank do not move, a «due within two days» bar shows on the dashboard and in the day close');
 
