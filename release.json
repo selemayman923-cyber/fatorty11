@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r130",
+  "release": "2026.12.25-r131",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r130 round: quotes get a validity period and warn before converting when they ended or a price changed (quoted prices kept); not a new Git commit",
-  "parentRelease": "r129",
+  "source": "User-supplied archive; local r131 round: review fixes: a quote is marked converted only when its invoice is saved; over-limit plus overdue asks each question once; not a new Git commit",
+  "parentRelease": "r130",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

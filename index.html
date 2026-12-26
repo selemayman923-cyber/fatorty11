@@ -7233,12 +7233,15 @@ function snsAskOverdueThenCheckout(customerId,late){
   const days=Math.max(1,Math.round((Date.parse(today())-Date.parse(oldest.dueDate))/864e5));
   const text=`⏰ ${customer?.name||''} ${L('عليه','has')} ${late.length} ${L('فاتورة متأخرة بإجمالي','overdue invoice(s) totalling')} ${money(amount)}. ${L('أقدم واحدة','The oldest is')} ${invNo(oldest)} ${L('متأخرة','late by')} ${days} ${L('يوم','days')}.\n${L('تكمل البيع آجل برضه؟','Continue selling on credit anyway?')}`;
   window._snsOverdueAsking=true;
+  const limitApproved=!!window._snsCreditLimitOverride&&isManager(); // r131: المدير وافق على «تجاوز الحد» قبل السؤال ده
   Promise.resolve(confirmBox(text)).then(ok=>{
     window._snsOverdueAsking=false;
     if(!ok||current!=='pos')return;
     // الموافقة صالحة لضغطة واحدة بس (حتى لو wrapper تاني زي «تجاوز الحد» سأل وكمّل بعدها)
     window._snsOverdueOk={cid:customerId,until:Date.now()+20000};
-    window.posCheckout();
+    if(!limitApproved)return window.posCheckout();
+    window._snsCreditLimitOverride=true;
+    try{window.posCheckout();}finally{window._snsCreditLimitOverride=false;}
   },()=>{window._snsOverdueAsking=false;});
 }
 function posCheckout(){
@@ -11731,7 +11734,7 @@ function snsPurchaseDistribution(line,product,quantity){
 function invoiceForm(kind,fromQuote,preSupplierId){
   if(kind==='purchase'&&!snsCanEditPurchase()&&!snsPurchaseOrderReceiver(db.purchaseOrders.find(row=>row.id===pendingPurchaseOrderId)))
     return toast(L('إنشاء وتعديل فاتورة المورد للمالك. أمين المخزن يستلم من أمر الشراء.','The owner issues and edits supplier invoices. Stockkeepers receive against purchase orders.'),'err');
-  invKind=kind;invLines=(window._poPrefill&&window._poPrefill.length)?window._poPrefill:[{pid:'',qty:1,price:0}];window._poPrefill=null;activePurchaseOrderId=kind==='purchase'?pendingPurchaseOrderId:null;pendingPurchaseOrderId=null;
+  invKind=kind;window._snsInvQuoteId=kind==='sale'&&fromQuote?fromQuote:null;invLines=(window._poPrefill&&window._poPrefill.length)?window._poPrefill:[{pid:'',qty:1,price:0}];window._poPrefill=null;activePurchaseOrderId=kind==='purchase'?pendingPurchaseOrderId:null;pendingPurchaseOrderId=null;
   const isSale=kind!=='purchase';const parties=isSale?db.customers:db.suppliers;let preCust=preSupplierId||'';
   if(fromQuote){const qd=db.quotes.find(x=>x.id===fromQuote);invLines=qd.items.map(it=>({pid:it.pid,qty:it.qty,price:it.price,label:it.name,measure:it.measure,lineDiscPct:it.lineDiscPct}));preCust=qd.customerId||'';}
   const accountOptions=fatPosAcctOptions('cash');
@@ -12095,6 +12098,8 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
     const rec={id:saleId,no:saleNo,date,ts:new Date().toISOString(),customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,cost,profit:r2(T.total-T.tip-T.vat-cost),...(T.tip?{tip:T.tip}:{}),paidAmount:paid,dueAmount:due,dueDate,payMethod:pm,acct,shiftSessionId:historicalSale?(original.shiftSessionId||''):(_activeShift?.id||''),...(!isSale?purchExtraRead():{}),invoiceImage:window._invImg||'',branch,orderType:((document.getElementById('inv_channel')||{}).value)||((editSaleCtx&&editSaleCtx.orig&&editSaleCtx.orig.orderType)||'dinein'),...snsSaleOperator(editSaleCtx?.orig),promoCode:((document.getElementById('inv_promo')||{}).value||'').trim().toUpperCase()||'',source:src,edited:!!editSaleCtx,...(correction?{replacesSaleId:original.id,correctionReason:original.voided.reason,invoiceNote:original.invoiceNote||''}:{})};
     if(original&&!correction){if(original.devNo)rec.devNo=original.devNo;}else Object.assign(rec,snsDeviceNoField());
     snsPostInvoice(rec,'sale');db.sales.push(rec);
+    if(!original&&window._snsInvQuoteId){const quote=db.quotes.find(x=>x.id===window._snsInvQuoteId);
+      if(quote&&quote.status!=='converted'){quote.status='converted';quote.saleId=rec.id;}window._snsInvQuoteId=null;}
     if(!historicalSale){
       saleStockOut(items,`بيع #${rec.no}`,rec.id,date);
       addCash('in',paid,`بيع #${rec.no}`,rec.id,acct,date);
@@ -13853,7 +13858,7 @@ function convertQuote(id,checked){const q=db.quotes.find(x=>x.id===id);if(!q)ret
   if(!checked&&q.status!=='converted'){const warn=snsQuoteConvertWarning(q);
     if(warn){confirmBox(warn).then(ok=>{if(ok)convertQuote(id,true);});return;}}
   if(q.items.some(it=>it.measure||it.boxStock))return upholsteryQuote(q);
-  q.status='converted';closeModal();invoiceForm('sale',id);}
+  closeModal();invoiceForm('sale',id);} /* r131: العرض بيتعلّم «تحوّل» لما الفاتورة تتحفظ فعلاً، مش لما الشاشة تتفتح */
 async function delQuote(id){if(!await confirmBox(L('حذف العرض؟ تقدر ترجّعه من السلة','Delete quote? Restore from trash')))return;var _oq=db.quotes.find(x=>x.id===id);if(_oq)trashAdd('quote',_oq,'#'+(_oq.no||''));db.quotes=db.quotes.filter(x=>x.id!==id);save();views.quotes();toast(L('تم الحذف','Deleted'));}
 
 /* Customers / Suppliers */
@@ -22695,7 +22700,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r130';
+const SNS_RELEASE_ID='2026.12.25-r131';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -30256,7 +30261,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
       var g = null;
       try { g = window.fatCreditCheck(); } catch (e) {}
       // r91: الكاشير مايقدرش يتخطى الحد (الفحص الأساسي بيوقفه برسالة). المدير بيأكد مرة واحدة والبيع بيكمل فعلًا
-      if (!g || !isManager()) return _c.apply(this, arguments);
+      if (!g || !isManager() || window._snsCreditLimitOverride) return _c.apply(this, arguments);
 
       var self = this, args = arguments;
       var msg = '⚠️ ' + L('تجاوز الحد الائتماني', 'Credit limit exceeded') + '\n\n' +
