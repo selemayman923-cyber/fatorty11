@@ -6540,6 +6540,44 @@ function calcKey(k){
   if(k==='='){try{var ex=d.value.replace(/×/g,'*').replace(/÷/g,'/');var r=Function('"use strict";return ('+ex+')')();d.value=(Math.round(r*10000)/10000);window._calcVal=String(d.value);}catch(e){d.value='Error';window._calcVal='';}return;}
   d.value+=k;window._calcVal=d.value;
 }
+/* r129: عرض السعر ليه مدة (افتراضي 7 أيام)، وبيحفظ سعر الصنف وقت العرض.
+   عند التحويل: لو العرض انتهى أو السعر اتغيّر، البرنامج بيقول قبل ما يكمل. الفاتورة بتطلع بأسعار العرض زي ما هي. */
+function snsDateAddDays(ymd,n){const d=new Date(String(ymd||today()).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function snsQuoteValidDays(v){const d=Math.round(+(v??db.settings.quoteValidDays));return d>=1&&d<=365?d:7;}
+function snsQuoteStamp(rec,days){
+  rec.validDays=snsQuoteValidDays(days);rec.validUntil=snsDateAddDays(rec.date,rec.validDays);
+  for(const it of rec.items||[]){const p=it.pid?findProduct(it.pid):null;if(p&&Number.isFinite(+p.price))it.listPrice=+p.price;}
+  return rec;
+}
+function snsQuoteExpired(q){return !!q.validUntil&&q.status!=='converted'&&today()>q.validUntil;}
+function snsQuotePriceChanges(q){
+  return (q.items||[]).map(it=>{const p=it.pid?findProduct(it.pid):null;
+    if(!p||!Number.isFinite(+it.listPrice))return null;const now=+p.price||0;
+    return Math.abs(now-it.listPrice)>0.005?{name:it.name||p.name,was:+it.listPrice,now}:null;}).filter(Boolean);
+}
+function snsQuoteConvertWarning(q){
+  const expired=snsQuoteExpired(q),changes=snsQuotePriceChanges(q);
+  if(!expired&&!changes.length)return '';
+  return '⚠️ '+L('عرض السعر','Quote')+' #'+q.no+'\n'+
+    (expired?'⏰ '+L('العرض انتهى يوم','The quote ended on')+' '+dsp(q.validUntil)+'\n':'')+
+    (changes.length?L('أسعار اتغيرت من وقت العرض:','Prices changed since the quote:')+'\n'+
+      changes.map(c=>'• '+c.name+': '+L('في العرض','in the quote')+' '+money(c.was)+' '+L('ودلوقتي','now')+' '+money(c.now)).join('\n')+'\n':'')+
+    L('الفاتورة هتطلع بأسعار العرض زي ما هي، وتقدر تعدّلها قبل الحفظ. تكمل؟','The invoice keeps the quoted prices; you can edit them before saving. Continue?');
+}
+function snsQuoteStatusHtml(q){
+  if(q.status==='converted')return `<span class="badge ok">${L('تحوّل','Converted')}</span>`;
+  if(snsQuoteExpired(q))return `<span class="badge warn" data-quote-expired>${L('انتهى','Ended')} <bdi>${dsp(q.validUntil)}</bdi></span>`;
+  return `<span class="badge info">${L('مفتوح','Open')}</span>${q.validUntil?` <small class="muted" data-quote-valid>${L('لحد','until')} <bdi>${dsp(q.validUntil)}</bdi></small>`:''}`;
+}
+function snsQuoteNoticeHtml(q){
+  if(q.status==='converted')return '';
+  const changes=snsQuotePriceChanges(q);
+  return `${q.validUntil?`<div class="hint" data-quote-validity>${snsQuoteExpired(q)?'⏰ '+L('العرض انتهى يوم','The quote ended on'):'📅 '+L('العرض ساري لحد','Valid until')} <bdi>${dsp(q.validUntil)}</bdi></div>`:''}
+  ${changes.length?`<div class="hint" data-quote-price-change style="background:var(--warn-soft,#fff4e5);border-radius:10px;padding:10px">⚠️ ${L('أسعار اتغيرت من وقت العرض:','Prices changed since the quote:')}<br>${changes.map(c=>`${esc(c.name)}: ${L('في العرض','in the quote')} ${money(c.was)} ← ${L('دلوقتي','now')} ${money(c.now)}`).join('<br>')}</div>`:''}`;
+}
+function snsQuoteValidField(){
+  return `<div class="field"><label for="inv_validDays">${L('العرض صالح لمدة (يوم)','Valid for (days)')}</label><input id="inv_validDays" type="number" inputmode="numeric" min="1" max="365" step="1" value="${snsQuoteValidDays()}"></div>`;
+}
 function posSaveAsQuote(){
   if(!cart.length)return toast(L('السلة فاضية — ضيف أصناف الأول','Cart is empty'),'err');
   if(!upholsteryStockCheck(cart))return;
@@ -6548,6 +6586,7 @@ function posSaveAsQuote(){
   var partyId=(document.getElementById('posCustomer')||{}).value||'';
   var party=partyId?findCustomer(partyId):null;
   var rec={id:uid(),no:db.seq.quote++,date:today(),customerId:partyId,customerName:party?party.name:'',items:items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,status:'open'};
+  snsQuoteStamp(rec);
   db.quotes.push(rec);
   logAudit(L('فاتورة بيان','Price inquiry'),'#'+rec.no+' — '+money(T.total));
   save();
@@ -11698,7 +11737,7 @@ function invoiceForm(kind,fromQuote,preSupplierId){
   const accountOptions=fatPosAcctOptions('cash');
   const creditReceipt=!isSale&&!!activePurchaseOrderId&&!snsCanEditPurchase();
   const partyLocked=!isSale&&(!!activePurchaseOrderId||!!editPurchaseCtx);
-  const payRow=kind==='quote'?'':`<div class="grid3"><div class="field"><label>${L('طريقة الدفع','Payment')}</label><select id="inv_pm" onchange="togglePaid()" ${creditReceipt?'disabled':''}>${creditReceipt?'':`<option value="cash">${L('نقدي بالكامل','Full cash')}</option><option value="partial">${L('دفع جزئي','Partial')}</option>`}<option value="credit">${L('آجل بالكامل','Full credit')}</option></select></div>
+  const payRow=kind==='quote'?snsQuoteValidField():`<div class="grid3"><div class="field"><label>${L('طريقة الدفع','Payment')}</label><select id="inv_pm" onchange="togglePaid()" ${creditReceipt?'disabled':''}>${creditReceipt?'':`<option value="cash">${L('نقدي بالكامل','Full cash')}</option><option value="partial">${L('دفع جزئي','Partial')}</option>`}<option value="credit">${L('آجل بالكامل','Full credit')}</option></select></div>
     <div class="field" id="paidWrap" style="display:none"><label>${L('المدفوع الآن','Paid now')}</label><input id="inv_paid" type="number" inputmode="decimal" value="0" oninput="calcInv()"></div>
     <div class="field"><label>&nbsp;</label><div style="padding:9px 0;color:var(--muted);font-size:12px" id="dueHint"></div></div></div>
     <div class="grid2">${db.banks.length&&!creditReceipt?`<div class="field"><label>${isSale?L('استُلم في','Received in'):L('دُفع من','Paid from')}</label><select id="inv_acct" onchange="calcInv()">${accountOptions}</select></div>`:''}
@@ -11995,7 +12034,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
     ...(isSale&&l.measure?{measure:l.measure,
       ...(l.lineDiscPct?{lineDiscPct:l.lineDiscPct,grossUnit:upholsteryPrice({...l,price:undefined},p)}:{})}:{}),
     ...(snsCartonBoxes(p)?{boxStock:true}:{}),...(!isSale&&p?{stockFactor:fatUnitFactor(p)}:{})};});
-  if(invKind==='quote'){const party=partyId?findCustomer(partyId):null;db.quotes.push({id:uid(),no:db.seq.quote++,date,customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,status:'open'});save();closeModal();go('quotes');toast(L('تم حفظ العرض','Quote saved'));return;}
+  if(invKind==='quote'){const party=partyId?findCustomer(partyId):null;db.quotes.push(snsQuoteStamp({id:uid(),no:db.seq.quote++,date,customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,total:T.total,status:'open'},document.getElementById('inv_validDays')?.value));save();closeModal();go('quotes');toast(L('تم حفظ العرض','Quote saved'));return;}
   if(!snsCanPost(date,editSaleCtx?.orig?.date))return;
   const branch=isSale?activeBranch():snsPurchaseWarehouse();
   if(!db.branches.some(row=>row.id===branch)||(!isSale&&window._fatMyBranch&&branch!==window._fatMyBranch))return toast(L('اختار فرع قبل حفظ الفاتورة','Select a branch before saving the invoice'),'err');
@@ -13804,13 +13843,15 @@ views.returns=()=>{const sR=db.returns.filter(r=>r.type==='sale').reduce((s,r)=>
 views.quotes=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="invoiceForm('quote')">+ ${L('عرض سعر','Quotation')}</button>`;
   document.getElementById('content').innerHTML=`<div class="panel"><div class="panel-h"><h3>${L('عروض الأسعار','Quotations')}</h3></div><div class="panel-b">
   ${db.quotes.length?`<table class="sns-quote-cards"><thead><tr><th>#</th><th>${L('التاريخ','Date')}</th><th>${L('العميل','Customer')}</th><th>${L('القيمة','Value')}</th><th>${L('الحالة','Status')}</th><th></th></tr></thead><tbody>
-  ${[...db.quotes].reverse().map(q=>`<tr><td class="sns-q-no"><b>#${q.no}</b></td><td class="sns-q-date">${dsp(q.date)}</td><td class="sns-q-cust">${esc(q.customerName)||'—'}</td><td class="t-num sns-q-total">${money(q.total)}</td><td class="sns-q-status">${q.status==='converted'?`<span class="badge ok">${L('تحوّل','Converted')}</span>`:`<span class="badge info">${L('مفتوح','Open')}</span>`}</td><td class="sns-q-act"><div class="row-acts"><button class="iconbtn" onclick="viewQuote('${q.id}')">👁️</button>${q.status!=='converted'?`<button class="btn btn-primary btn-sm" onclick="convertQuote('${q.id}')">${L('تحويل لفاتورة','To invoice')}</button>`:''}<button class="iconbtn del" onclick="delQuote('${q.id}')">🗑️</button></div></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">📝</span>${L('لا توجد عروض','No quotations')}</div>`}</div></div>`;};
+  ${[...db.quotes].reverse().map(q=>`<tr><td class="sns-q-no"><b>#${q.no}</b></td><td class="sns-q-date">${dsp(q.date)}</td><td class="sns-q-cust">${esc(q.customerName)||'—'}</td><td class="t-num sns-q-total">${money(q.total)}</td><td class="sns-q-status">${snsQuoteStatusHtml(q)}</td><td class="sns-q-act"><div class="row-acts"><button class="iconbtn" onclick="viewQuote('${q.id}')">👁️</button>${q.status!=='converted'?`<button class="btn btn-primary btn-sm" onclick="convertQuote('${q.id}')">${L('تحويل لفاتورة','To invoice')}</button>`:''}<button class="iconbtn del" onclick="delQuote('${q.id}')">🗑️</button></div></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">📝</span>${L('لا توجد عروض','No quotations')}</div>`}</div></div>`;};
 function viewQuote(id){const q=db.quotes.find(x=>x.id===id);openModal(`<div class="modal-h"><h3>${L('عرض سعر','Quote')} #${q.no}</h3><button class="x" onclick="closeModal()">×</button></div>
-  <div class="modal-b"><div style="margin-bottom:12px">${L('العميل','Customer')}: <b>${esc(q.customerName)||'—'}</b> • ${dsp(q.date)}</div>
+  <div class="modal-b"><div style="margin-bottom:12px">${L('العميل','Customer')}: <b>${esc(q.customerName)||'—'}</b> • ${dsp(q.date)}</div>${snsQuoteNoticeHtml(q)}
   <table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th></tr></thead><tbody>${q.items.map(it=>`<tr><td>${esc(it.name)}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num">${money(it.price)}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`).join('')}</tbody></table>
   <div class="inv-totals" style="margin-top:12px"><div class="row grand"><span>${L('الإجمالي','Total')}</span><span>${money(q.total)}</span></div></div></div>
   <div class="modal-f"><button class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>${q.status!=='converted'?`<button class="btn btn-primary" onclick="closeModal();convertQuote('${q.id}')">${L('تحويل لفاتورة','Convert')}</button>`:''}</div>`,true);}
-function convertQuote(id){const q=db.quotes.find(x=>x.id===id);if(!q)return;
+function convertQuote(id,checked){const q=db.quotes.find(x=>x.id===id);if(!q)return;
+  if(!checked&&q.status!=='converted'){const warn=snsQuoteConvertWarning(q);
+    if(warn){confirmBox(warn).then(ok=>{if(ok)convertQuote(id,true);});return;}}
   if(q.items.some(it=>it.measure||it.boxStock))return upholsteryQuote(q);
   q.status='converted';closeModal();invoiceForm('sale',id);}
 async function delQuote(id){if(!await confirmBox(L('حذف العرض؟ تقدر ترجّعه من السلة','Delete quote? Restore from trash')))return;var _oq=db.quotes.find(x=>x.id===id);if(_oq)trashAdd('quote',_oq,'#'+(_oq.no||''));db.quotes=db.quotes.filter(x=>x.id!==id);save();views.quotes();toast(L('تم الحذف','Deleted'));}
@@ -22654,7 +22695,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r129';
+const SNS_RELEASE_ID='2026.12.25-r130';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
