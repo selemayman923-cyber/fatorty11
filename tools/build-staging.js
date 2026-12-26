@@ -53,6 +53,10 @@ async function build() {
       'disclaimer.html','404.html','offline-license-public.json','vercel.json']) {
       await fs.cp(path.join(root, asset), path.join(fresh, asset), { recursive: true });
     }
+    // The staging folder is already plain static files: drop the hosting build step (r141) from its copy.
+    const hosting = JSON.parse(await fs.readFile(path.join(fresh, 'vercel.json'), 'utf8'));
+    delete hosting.buildCommand; delete hosting.outputDirectory; delete hosting.installCommand;
+    await fs.writeFile(path.join(fresh, 'vercel.json'), JSON.stringify(hosting, null, 2) + '\n');
     try {
       await fs.rename(output, previous);
       oldMoved = true;

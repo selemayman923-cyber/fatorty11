@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r140",
+  "release": "2026.12.25-r141",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r140 round: dates read the same way inside Arabic text; money chaos 2 mixing cheques, shortages, returns and circles; not a new Git commit",
-  "parentRelease": "r139",
+  "source": "User-supplied archive; local r141 round: faster opening: the program is served as its own cached file by the hosting build; not a new Git commit",
+  "parentRelease": "r140",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

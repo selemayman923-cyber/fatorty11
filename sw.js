@@ -1,5 +1,5 @@
 /* SNS service worker. Prefer revalidated network assets and keep an offline copy. */
-const CACHE = 'sns-production-audit-v140';
+const CACHE = 'sns-production-audit-v141';
 const ASSETS = [
   '/',
   '/assets/public.css',
@@ -64,10 +64,26 @@ self.addEventListener('activate', event => {
   })());
 });
 
+/* The release build moves the program into /app.<hash>.js and lists it in ASSETS.
+   Its name changes whenever its content does, so a saved copy is always right: serve it from the cache first,
+   which also lets the browser keep the program ready between openings. */
+const IMMUTABLE_APP = /^\/app\.[0-9a-f]{12}\.js$/;
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== location.origin || !ASSETS.includes(url.pathname)) return;
+  if (IMMUTABLE_APP.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE).catch(() => null);
+      const saved = await cache?.match(url.pathname).catch(() => null);
+      if (saved) return saved;
+      const response = await fetch(event.request);
+      if (response.ok && cache) await cache.put(url.pathname, response.clone()).catch(() => {});
+      return response;
+    })());
+    return;
+  }
   const shell = url.pathname === '/' || url.pathname === '/index.html';
   const key = url.pathname;
   event.respondWith((async () => {
