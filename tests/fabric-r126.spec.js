@@ -118,3 +118,24 @@ test('quotes: validity in the list and a price-change notice before converting',
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('transfer request: the cashier asks the owner, and the owner sees a bar of waiting requests',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{db.products.push({id:'zz',name:'فوم كحلي',unit:'لوح',qty:6,bq:{main:0,home:6},cost:130,price:150});_rebuildProdIdx();
+    CURRENT_ORG='org-1';CURRENT_UID='u-1';CURRENT_ROLE='cashier';V2_READY=true;
+    sb.rpc=async(name)=>({data:name==='sns_warehouse_request'?[{id:'r1',status:'pending',product_id:'zz',quantity:4,source_branch:'home',target_branch:'main'}]:null,error:null});
+    go('pos');posTap('zz');});
+  await expect(page.locator('[data-request-transfer]')).toHaveText('📨 اطلب تحويل من صاحب المحل');
+  await expect(page.locator('[data-request-hint]')).toContainText('البيع مابيخصمش من المخزن التاني لوحده');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await big(page.locator('#modal [data-request-transfer]'));
+  await shots(page,'transfer-ask',page.locator('#modal'));
+  await page.evaluate(()=>{closeModal();CURRENT_ROLE='manager';snsOwnerRequests={org:'',count:-1,rows:[],at:0,busy:false};});
+  await page.evaluate(()=>snsPollOwnerRequests(true));await page.evaluate(()=>go('pos'));
+  const bar=page.locator('#snsOwnerRequestsBar');
+  await expect(bar).toContainText('1 طلب تحويل مستني موافقتك');await expect(bar).toContainText('فوم كحلي 4 لوح من مخزن البيت');
+  await big(bar.locator('button'));
+  await shots(page,'owner-requests-bar',bar);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

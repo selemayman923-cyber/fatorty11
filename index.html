@@ -22705,7 +22705,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r132';
+const SNS_RELEASE_ID='2026.12.25-r133';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47483,14 +47483,49 @@ function snsFocusPosSearchAfterInvoice(){
   setTimeout(()=>observer.disconnect(),10*60*1000);
 }
 try{fatOn('sale:completed',()=>setTimeout(snsFocusPosSearchAfterInvoice,0));}catch(_){}
+/* r133: صاحب المحل بيشوف طلبات التحويل اللي مستنياه (شريط في الكاشير ولوحة المالك + تنبيه أول ما طلب جديد يوصل) */
+let snsOwnerRequests={org:'',count:-1,rows:[],at:0,busy:false};
+function snsOwnerRequestsOn(){return snsWarehouseRequestsAvailable()&&CURRENT_ROLE==='manager'&&navigator.onLine;}
+async function snsPollOwnerRequests(force){
+  if(!snsOwnerRequestsOn()||snsOwnerRequests.busy)return;
+  const org=CURRENT_ORG;
+  if(!force&&snsOwnerRequests.org===org&&Date.now()-snsOwnerRequests.at<60000)return;
+  snsOwnerRequests.busy=true;
+  try{
+    const rows=(await snsWarehouseRequestCall({p_action:'list'})||[]).filter(row=>row.status==='pending');
+    if(org!==CURRENT_ORG)return;
+    const before=snsOwnerRequests.org===org?snsOwnerRequests.count:-1;
+    snsOwnerRequests={org,count:rows.length,rows,at:Date.now(),busy:false};
+    if(before>=0&&rows.length>before)toast('📨 '+snsOwnerRequestText(rows[0]),'info',{actionLabel:L('افتح الطلبات','Open requests'),onAction:()=>snsWarehouseRequests('',true),duration:9000});
+  }catch(e){}finally{snsOwnerRequests.busy=false;snsRenderOwnerRequests();}
+}
+function snsOwnerRequestText(row){
+  const product=findProduct(row.product_id);
+  return L('طلب تحويل','Transfer request')+': '+(product?product.name:'—')+' '+(product?snsStockQuantityLabel(product,+row.quantity||0):row.quantity)+
+    ' '+L('من','from')+' '+branchName(row.source_branch)+' '+L('لـ','to')+' '+branchName(row.target_branch);
+}
+function snsRenderOwnerRequests(){
+  document.getElementById('snsOwnerRequestsBar')?.remove();
+  if(!snsOwnerRequestsOn()||snsOwnerRequests.org!==CURRENT_ORG||!(snsOwnerRequests.count>0)||!['pos','dashboard'].includes(current))return;
+  const anchor=document.getElementById('content');if(!anchor)return;
+  const bar=document.createElement('div');bar.id='snsOwnerRequestsBar';bar.className='sns-owner-requests no-print';bar.setAttribute('role','status');bar.dataset.ownerRequests=snsOwnerRequests.count;
+  bar.innerHTML=`<span>📨 <b>${snsOwnerRequests.count}</b> ${L('طلب تحويل مستني موافقتك','transfer request(s) waiting for you')} · ${esc(snsOwnerRequestText(snsOwnerRequests.rows[0]))}</span>
+    <button type="button" class="btn btn-primary btn-sm" style="min-height:46px" onclick="snsWarehouseRequests('',true)">${L('افتح الطلبات','Open requests')}</button>`;
+  anchor.prepend(bar);
+}
+try{fatOn('view:changed',()=>{setTimeout(()=>{try{snsRenderOwnerRequests();void snsPollOwnerRequests(false);}catch(_){}},0);});}catch(_){} // بعد ما الشاشة تترسم
+try{setInterval(()=>{try{if(document.visibilityState!=='hidden')void snsPollOwnerRequests(false);}catch(_){}},60000);}catch(_){}
 function snsWhereIsStock(pid){
   const product=findProduct(pid);if(!product)return;
   const current=fatCurBranch(),rows=snsElsewhere(product);
+  const staff=!!CURRENT_ORG&&!isManager(); // r133: الموظف بيطلب من صاحب المحل بدل ما يبيع من المخزن التاني على طول (اختيار صاحب المحل)
   openModal(`<div class="modal-h"><h3>📍 ${esc(product.name)}</h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
   <div class="modal-b"><p class="hint">${L('مفيش رصيد متاح في','No stock available in')} <b>${esc(branchName(current))}</b></p>
     ${rows.map(row=>`<div class="sns-where-row"><b>${esc(row.name)} · ${esc(snsStockQuantityLabel(product,row.qty))}</b>
       ${snsCanDirectWarehouseTransfer()?`<button type="button" class="btn btn-primary btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsBringStock(this)">🔄 ${L('حوّل منه لهنا','Transfer here')}</button>`:''}
-      <button type="button" class="btn btn-ghost btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsSellFrom(this.dataset.source,this.dataset.product)">🛒 ${L('بيع من المخزن ده','Sell from it')}</button></div>`).join('')}
+      ${staff?(snsWarehouseRequestsAvailable()?`<button type="button" class="btn btn-primary btn-sm" style="min-height:46px" data-request-transfer data-product="${esc(pid)}" data-source="${esc(row.id)}" data-quantity="1" onclick="snsWarehouseRequestOpen(this)">📨 ${L('اطلب تحويل من صاحب المحل','Ask the owner for a transfer')}</button>`:''):
+      `<button type="button" class="btn btn-ghost btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsSellFrom(this.dataset.source,this.dataset.product)">🛒 ${L('بيع من المخزن ده','Sell from it')}</button>`}</div>`).join('')}
+    ${staff?`<p class="hint" data-request-hint>${snsWarehouseRequestsAvailable()?L('صاحب المحل هيوصله الطلب ويوافق عليه بتحويل. البيع مابيخصمش من المخزن التاني لوحده.','The owner gets the request and approves it with a transfer. Sales never take stock from the other warehouse on their own.'):L('كلّم صاحب المحل يحوّل الكمية لهنا.','Ask the owner to transfer the quantity here.')}</p>`:''}
     ${snsStuckStockPanel(product)}</div>`);
 }
 function snsBringStock(button){
@@ -47857,6 +47892,10 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+/* r133: شريط طلبات التحويل لصاحب المحل */
+.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
+.sns-owner-requests .btn{min-height:46px}
+.sns-where-row [data-request-transfer]{min-height:46px}
 /* r125: أزرار تنبيهات الكشف والكاشير بمقاس اللمس */
 .sns-credit-apply .btn,.sns-balance-gap .btn,.sns-branch-notice .btn{min-height:44px}
 .sns-credit-apply p,.sns-balance-gap p{margin:0 0 8px}

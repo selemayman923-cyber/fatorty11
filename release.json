@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r132",
+  "release": "2026.12.25-r133",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r132 round: phase 1 findings: Arabic-only screens (day close and system words), developer docs owner-only, no repeated wholesale 404; not a new Git commit",
-  "parentRelease": "r131",
+  "source": "User-supplied archive; local r133 round: item out of stock here: staff ask the owner for a transfer; the owner sees waiting requests and is alerted; not a new Git commit",
+  "parentRelease": "r132",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
