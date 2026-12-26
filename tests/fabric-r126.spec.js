@@ -186,3 +186,12 @@ test('short delivery: enter what arrived, the difference fills a supplier return
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('count while selling: the row says how much sold during the count',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{go('stocktake');stkSet('fm',35);const p=findProduct('fm');p.bq.main=37;p.qty=47;views.stocktake();});
+  await expect(page.locator('[data-stk-moved]')).toContainText('اتباع أثناء العد 3 · دلوقتي 37');
+  expect(await english(page.locator('#content'))).toEqual([]);
+  await shots(page,'count-while-selling',page.locator('#content table').first());
+  expect(errors).toEqual([]);
+});
