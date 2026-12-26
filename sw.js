@@ -1,5 +1,5 @@
 /* SNS service worker. Prefer revalidated network assets and keep an offline copy. */
-const CACHE = 'sns-production-audit-v142';
+const CACHE = 'sns-production-audit-v143';
 const ASSETS = [
   '/',
   '/assets/public.css',

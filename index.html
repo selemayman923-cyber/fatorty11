@@ -2973,6 +2973,7 @@ async function pullV2(opts){
     V2_SNAP=cloudSnap;
     V2_IDMAP=cloudIds;
     migrate();
+    if(!fresh.branches.some(branch=>branch.id===active))snsPickDeviceBranch();
     _rebuildProdIdx();
     _rebuildCustIdx();
     cacheLocal(user);
@@ -3298,7 +3299,7 @@ async function load(){
         V2_SNAP.__settings=snapStr(setRow.data);
       }
       db.settings.role=CURRENT_ROLE;               // role comes from the server, not local
-      migrate(); V2_READY=true; cacheLocal(uid); if(!db.settings.termsAccepted){setTimeout(function(){if(!snsIndustryState)showTermsIfNeeded();},800);} try{if(typeof fatInstallMonitoring==='function')fatInstallMonitoring();}catch(e){}try{if(typeof initOfflineIndicator==='function')initOfflineIndicator();}catch(e){}setTimeout(function(){try{initSupportFab();maybeShowFirstGuide();}catch(e){}},1000);setTimeout(function(){try{if(!db.settings._guideShown)return;maybeShowDailyDigest();}catch(e){}},2200);
+      migrate(); snsPickDeviceBranch(); V2_READY=true; cacheLocal(uid); if(!db.settings.termsAccepted){setTimeout(function(){if(!snsIndustryState)showTermsIfNeeded();},800);} try{if(typeof fatInstallMonitoring==='function')fatInstallMonitoring();}catch(e){}try{if(typeof initOfflineIndicator==='function')initOfflineIndicator();}catch(e){}setTimeout(function(){try{initSupportFab();maybeShowFirstGuide();}catch(e){}},1000);setTimeout(function(){try{if(!db.settings._guideShown)return;maybeShowDailyDigest();}catch(e){}},2200);
   setTimeout(function(){try{ fatCheckExpiryWarning(); }catch(e){}},1500);
   setTimeout(function(){try{ fatCheckBackupReminder(); }catch(e){}},3000);
   setTimeout(function(){try{ fatCheckStorageHealth(); }catch(e){}},4500);
@@ -3473,7 +3474,18 @@ function migrate(){
   if(s.autoBackup===undefined)s.autoBackup='daily';if(s.lastAutoExport===undefined)s.lastAutoExport='';
   db.customers.forEach(c=>{if(c.points===undefined)c.points=0;if(c.creditLimit===undefined)c.creditLimit=0;});
   if(!db.branches.length){const b={id:uid(),name:'الفرع الرئيسي',phone:'',address:''};db.branches.push(b);s.activeBranch=b.id;}
+  // r143: الخادم بيرجّع المخازن بترتيب عشوائي؛ نرتّبها بترتيب إنشائها (أول جزء من uid هو وقت الإنشاء) عشان الرئيسي يفضل الأول
+  db.branches.sort((a,b)=>snsBranchAge(a)-snsBranchAge(b));
   if(!s.activeBranch||!db.branches.find(b=>b.id===s.activeBranch))s.activeBranch=db.branches[0].id;}
+function snsBranchAge(branch){const m=/^([0-9a-z]{7,9})-/.exec(String(branch?.id||''));return m?parseInt(m[1],36):-1;}
+// r143: المخزن اللي الجهاز شغال عليه بيخص الجهاز ده. جهاز جديد بيفتح على المخزن الرئيسي، مش على اللي المالك كان بيبص عليه.
+function snsDeviceBranchKey(){return CURRENT_ORG?'sns_active_branch:'+CURRENT_ORG:null;}
+function snsPickDeviceBranch(){
+  const s=db.settings,branches=fatBranchList?fatBranchList():db.branches;if(!branches.length)return;
+  if(window._fatMyBranch&&branches.some(b=>b.id===window._fatMyBranch)){s.activeBranch=window._fatMyBranch;return;}
+  const key=snsDeviceBranchKey();let mine=null;try{mine=key&&localStorage.getItem(key);}catch(_){}
+  s.activeBranch=mine&&(mine==='__ALL__'&&isManager()||branches.some(b=>b.id===mine))?mine:branches[0].id;
+}
 const activeBranch=()=>db.settings.activeBranch;
 const branchName=id=>{const b=db.branches.find(x=>x.id===id);return b?b.name:typeof id==='string'&&id.startsWith('__sns_transit_')?L('في الطريق','In transit'):'—';};
 // Role is authoritative from the server (org membership). Local settings cannot elevate it.
@@ -4041,7 +4053,7 @@ function renderBranchSel(){const s=document.getElementById('branchSel');if(!s)re
   s.style.display=db.branches.length>1?'block':'none';
   var allOpt=`<option value="__ALL__" ${activeBranch()==='__ALL__'?'selected':''}>📊 ${L('كل الفروع (مجمّع)','All branches')}</option>`;
   s.innerHTML=allOpt+db.branches.map(b=>`<option value="${b.id}" ${b.id===activeBranch()?'selected':''}>🏢 ${esc(b.name)}</option>`).join('');}
-function switchBranch(id){db.settings.activeBranch=id;save();go(current);toast(id==='__ALL__'?L('عرض كل الفروع 📊','All branches'):(L('الفرع: ','Branch: ')+branchName(id)));}
+function switchBranch(id){db.settings.activeBranch=id;try{const key=snsDeviceBranchKey();if(key)localStorage.setItem(key,id);}catch(_){}save();go(current);toast(id==='__ALL__'?L('عرض كل الفروع 📊','All branches'):(L('الفرع: ','Branch: ')+branchName(id)));}
 
 function applyLang(){LANG=db.settings.lang;snsRefreshOwnerStockButton();document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
   document.getElementById('langBtn').textContent=LANG==='ar'?'EN':'ع';
@@ -22822,7 +22834,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r142';
+const SNS_RELEASE_ID='2026.12.25-r143';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
