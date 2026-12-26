@@ -1,5 +1,0 @@
-User-agent: *
-Disallow: /tools/
-Disallow: /supabase/
-Disallow: /verification/
-Sitemap: https://sns-business.vercel.app/sitemap.xml
