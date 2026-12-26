@@ -165,3 +165,24 @@ test('cheques: agenda screen, receive form, due alert on the dashboard',async({p
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('short delivery: enter what arrived, the difference fills a supplier return',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{db.suppliers=[{id:'s',name:'مصنع المحلة',phone:'01200000001',balance:1000}];
+    db.products.push({id:'gl',name:'غرا',unit:'كيلو',qty:25,bq:{main:25,home:0},cost:40,price:70,allowFraction:true});_rebuildProdIdx();
+    db.purchases=[{id:'p1',no:1,date:today(),ts:new Date().toISOString(),supplierId:'s',supplierName:'مصنع المحلة',branch:'main',items:[{pid:'gl',name:'غرا',qty:25,price:40,lineId:'l1'}],sub:1000,disc:0,vat:0,vatP:0,total:1000,paidAmount:0,dueAmount:1000,payMethod:'credit',
+      posting:{date:today(),lines:[{code:'1400',debit:1000,credit:0},{code:'2100',debit:0,credit:1000}]}}];
+    viewInvoice('purchase','p1');});
+  await page.locator('[data-purchase-shortage]').click();
+  await expect(page.locator('[data-shortage]')).toContainText('اكتب اللي وصل فعلاً');
+  await page.locator('[data-shortage] [data-line="0"]').fill('23.5');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await shots(page,'shortage-form',page.locator('#modal'));
+  await page.getByRole('button',{name:'احسب الفرق'}).click();
+  await expect(page.locator('[data-shortage-note]')).toContainText('الفرق اتحط في خانة «إرجاع»');
+  await expect(page.locator('#retReason')).toHaveValue('فرق وزن/نقص من المورد');
+  await expect(page.locator('#modal .inv-items input[type=number]').first()).toHaveValue('1.5');
+  await shots(page,'shortage-return',page.locator('#modal'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

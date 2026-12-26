@@ -12451,6 +12451,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     ${!isSale&&!s.voided&&!s.priceAdjustment&&snsCanEditPurchase()?`<button type="button" class="btn btn-ghost btn-sm" onclick="snsEditPurchase(this.parentElement.dataset.invoiceId)">${snsPurchaseCorrectionLabel(s)}</button>
       <button type="button" class="btn btn-ghost btn-sm" onclick="snsOpenReceiptPrice(this.parentElement.dataset.invoiceId)">${L('تصحيح السعر بعد البيع','Correct price after sale')}</button>`:''}
     ${!s.voided&&fatCan('refund')?`<button type="button" class="btn btn-ghost btn-sm" onclick="returnForm(this.parentElement.dataset.invoiceKind,this.parentElement.dataset.invoiceId)">${L('مرتجع','Return')}</button>`:''}
+    ${!isSale&&!s.voided&&fatCan('refund')&&!s.priceAdjustment&&!snsReceiptPriceDocument(s.id)?`<button type="button" class="btn btn-ghost btn-sm" data-purchase-shortage onclick="snsPurchaseShortage(this.parentElement.dataset.invoiceId)">⚖️ ${L('وصلت ناقصة / فرق وزن','Short delivery / weight difference')}</button>`:''}
     ${isSale&&s.exchangeOf?`<button type="button" class="btn btn-ghost btn-sm" data-exchange-slip-open onclick="snsExchangeSlip(this.parentElement.dataset.invoiceId)">🔄 ${L('ورقة الاستبدال','Exchange slip')}</button>`:''}
     <button class="btn btn-ghost" onclick="printThermal('${kind}','${id}')">🧾 ${L('إيصال حراري','Thermal receipt')}</button>${(kind==='sale'&&fatBizHasOrderTypes())?`<button class="btn btn-ghost" onclick="printKitchen('${id}')">🍳 ${L('أمر تجهيز','Prep ticket')}</button>`:''}<button class="btn btn-ghost" onclick="snsPrintInvoiceA4(this)">🖨️ ${L('طباعة A4','Print A4')}</button><button class="btn" style="background:#25D366;color:#fff" onclick="waSend('${kind}','${id}')">📱 ${L('واتساب','WhatsApp')}</button>${kind==='sale'?`<button class="btn btn-ghost" onclick="saveAsRecurring('${id}')">🔁 ${L('حفظ كمتكررة','Save recurring')}</button>`:''}<button class="btn btn-primary" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`,true);
   document.getElementById('modal').classList.add('sns-invoice-preview');
@@ -13298,6 +13299,47 @@ function snsSaleReturnWarehouseHintText(s,warehouse){
     L('البضاعة هترجع نفس مخزن الفاتورة.','The goods go back to the invoice warehouse.');
 }
 function snsSaleReturnWarehouseHint(){const el=document.getElementById('snsSaleReturnWarehouseHint');if(el&&retCtx)el.innerHTML=snsSaleReturnWarehouseHintText(retCtx.s,retCtx.saleWarehouse);}
+/* r135: بضاعة المورد وصلت ناقصة أو وزنها أقل (صاحب المحل قال «شوف الصح»):
+   تكتب اللي وصل فعلاً، والفرق بيتسجل مرتجع شراء من نفس الفاتورة بسبب «فرق وزن/نقص من المورد»، فحساب المورد بيقل والمخزن بيبقى على اللي وصل.
+   بنستخدم مرتجع الشراء الموجود بكل حمايته (مفيش طريقة خصم جديدة). */
+const SNS_SHORTAGE_REASON=['فرق وزن/نقص من المورد','Supplier short / weight difference'];
+function snsPurchaseShortage(id,warehouse){
+  const s=db.purchases.find(row=>row.id===id);if(!s||s.voided||!fatCan('refund'))return;
+  const warehouses=snsPurchaseReturnWarehouses(s);
+  const wh=warehouses.find(branch=>branch.id===warehouse)?.id||warehouses[0]?.id||'';
+  if(s.items.some(line=>line.receivedByWarehouse)&&(!wh||!snsCanEditPurchase()))
+    return toast(L('الفاتورة دي اتوزعت على أكتر من مخزن، وصاحب المحل هو اللي يسجّل الفرق.','This receipt was split across warehouses; the owner records the difference.'),'err');
+  const lines=snsReturnAvailabilityAtWarehouse(s,snsInvoiceReturns(s,'purchase'),wh).lines;
+  openModal(`<div class="modal-h"><h3>⚖️ ${L('البضاعة وصلت ناقصة','Short delivery')} ${esc(invNo(s))}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-shortage="${esc(id)}" onsubmit="event.preventDefault();snsPurchaseShortageNext(this)"><div class="modal-b">
+      <p class="hint">${L('اكتب اللي وصل فعلاً (بالوزن أو العدد أو المتر). الفرق هيتسجل مرتجع للمورد من الفاتورة دي، فحسابه هيقل والمخزن هيبقى على اللي وصل.','Enter what actually arrived. The difference becomes a supplier return on this invoice, so their balance drops and stock matches what arrived.')}</p>
+      ${warehouses.length?`<label class="field">${L('المخزن اللي استلم','Receiving warehouse')}<select name="wh" onchange="closeModal();snsPurchaseShortage('${esc(id)}',this.value)">${warehouses.map(branch=>`<option value="${esc(branch.id)}" ${branch.id===wh?'selected':''}>${esc(branch.name)}</option>`).join('')}</select></label>`:''}
+      <table class="inv-items sns-own-labels"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('في الفاتورة','On the invoice')}</th><th>${L('وصل فعلاً','Actually arrived')}</th></tr></thead><tbody>
+      ${lines.map((line,i)=>line._maxRet>0&&line.measure?.mode!=='weighed_piece'?`<tr><td>${esc(snsInvoiceItemName(line))}</td><td class="t-num">${line._maxRet}</td>
+        <td><input type="number" inputmode="decimal" step="any" min="0" max="${line._maxRet}" value="${line._maxRet}" data-line="${i}" data-max="${line._maxRet}" aria-label="${esc(L('اللي وصل فعلاً','Actually arrived')+' · '+snsInvoiceItemName(line))}"></td></tr>`:'').join('')}
+      </tbody></table></div>
+    <div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('احسب الفرق','Work out the difference')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+  document.querySelector('[data-shortage]').dataset.wh=wh;
+}
+function snsPurchaseShortageNext(form){
+  const id=form.dataset.shortage,wh=form.dataset.wh||'';
+  const diffs=[...form.querySelectorAll('[data-line]')].map(input=>({i:+input.dataset.line,diff:r3(Math.max(0,(+input.dataset.max)-Math.max(0,+input.value||0)))})).filter(row=>row.diff>0);
+  if(!diffs.length)return toast(L('مفيش فرق — كله وصل','No difference — everything arrived'),'err');
+  closeModal();
+  returnForm('purchase',id,wh||undefined);
+  if(!retCtx||retCtx.id!==id)return;
+  const inputs=[...document.querySelectorAll('#modal .inv-items input[type=number]')];
+  for(const {i,diff} of diffs){
+    const max=retLines[i]?._maxRet||0;const value=Math.min(max,diff);
+    const input=inputs.find(el=>el.getAttribute('oninput')?.includes('retLines['+i+']'));
+    if(input){input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));}else if(retLines[i])retLines[i].ret=value;
+  }
+  calcRet();
+  const reason=document.getElementById('retReason');
+  if(reason){if(![...reason.options].some(o=>o.value===SNS_SHORTAGE_REASON[0]))reason.add(new Option(L(SNS_SHORTAGE_REASON[0],SNS_SHORTAGE_REASON[1]),SNS_SHORTAGE_REASON[0]));reason.value=SNS_SHORTAGE_REASON[0];}
+  const head=document.querySelector('#modal .modal-b');
+  if(head)head.insertAdjacentHTML('afterbegin',`<div class="hint" data-shortage-note>⚖️ ${L('الفرق اتحط في خانة «إرجاع». راجعه ودوس «تأكيد».','The difference is filled in. Review it and press Confirm.')}</div>`);
+}
 function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
   snsOpenReturnWarehouse(s);
   if(!isSale&&(s.priceAdjustment||snsReceiptPriceDocument(s.id)))
@@ -22705,7 +22747,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r134';
+const SNS_RELEASE_ID='2026.12.25-r135';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
