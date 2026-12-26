@@ -139,3 +139,29 @@ test('transfer request: the cashier asks the owner, and the owner sees a bar of 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('cheques: agenda screen, receive form, due alert on the dashboard',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{db.suppliers=[{id:'s',name:'مصنع المحلة',phone:'01200000001',balance:1500}];db.banks=[{id:'b1',name:'بنك مصر',opening:0}];
+    const d=n=>{const x=new Date(today()+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+    const add=(dir,ref,no,amount,due)=>db.cash.push({id:'c'+no,date:today(),ts:new Date().toISOString(),type:dir==='in'?'in':'out',amount,acct:'cheques',ref,cashPurpose:dir==='in'?'customerReceipt':'supplierPayment',
+      note:'شيك رقم '+no,cheque:{dir,no,bank:'بنك القاهرة',due:d(due)},postingLines:dir==='in'?[snsPostingLine('1150',amount),snsPostingLine('1300',-amount)]:[snsPostingLine('2100',amount),snsPostingLine('2150',-amount)]});
+    add('in','w','1001',600,1);add('in','late','1002',300,12);add('out','s','5001',250,5);go('cheques');});
+  await expect(page.locator('[data-cheques-in]')).toHaveText('900.00 ج.م');
+  await expect(page.locator('[data-cheques-out]')).toHaveText('250.00 ج.م');
+  await expect(page.locator('tr[data-cheque]')).toHaveCount(3);
+  await expect(page.locator('tr[data-cheque="c1001"]')).toContainText('فاضل 1 يوم');
+  expect(await english(page.locator('#content'))).toEqual([]);
+  await big(page.locator('[data-cheque-act]'));
+  await shots(page,'cheques');
+  await page.evaluate(()=>snsChequeForm('in'));
+  await expect(page.locator('[data-cheque-form]')).toContainText('حساب الورشة هيقل بالمبلغ دلوقتي');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await shots(page,'cheque-form',page.locator('#modal'));
+  await page.evaluate(()=>{closeModal();go('dashboard');});
+  await expect(page.locator('[data-cheque-alert]')).toContainText('1 شيك مستحق خلال يومين');
+  await big(page.locator('[data-cheque-alert] button'));
+  await shots(page,'cheque-alert',page.locator('#snsChequeAlertBar'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

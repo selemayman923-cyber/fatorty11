@@ -15432,7 +15432,7 @@ function snsPartyStatementRows(kind,party){
     if(!isCustomer&&movement.supplierFinance?.supplierId===party.id){fromPosting(movement.date,movement.note+snsMoneyDocTag(movement),movement.postingLines);}
     else if(movement.invoicePayment?.kind===sourceKind&&byId.has(movement.ref)){
       fromPosting(movement.date,(movement.voidOf?movement.note:L(isCustomer?'تحصيل فاتورة':'سداد مورد',isCustomer?'Collection':'Supplier payment')+' #'+movement.invoicePayment.number)+snsMovementAccount(movement)+snsMoneyDocTag(movement),movement.postingLines);
-    }else if(movement.ref===party.id&&(movement.cashPurpose===(isCustomer?'customerReceipt':'supplierPayment')||isCustomer&&movement.cashPurpose==='customerRefund')){
+    }else if(movement.ref===party.id&&(movement.cashPurpose===(isCustomer?'customerReceipt':'supplierPayment')||isCustomer&&movement.cashPurpose==='customerRefund'||movement.cashPurpose==='chequeBounce')){
       fromPosting(movement.date,movement.note+snsMovementAccount(movement)+snsMoneyDocTag(movement),movement.postingLines);
     }
   }
@@ -15708,7 +15708,7 @@ function snsAllStatements(){
 
 /* Treasury */
 views.treasury=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="cashForm('in')">+ ${L('إيداع','Deposit')}</button><button class="btn btn-accent" onclick="cashForm('out')">- ${L('صرف','Withdraw')}</button><button class="btn btn-blue" onclick="transferForm()">🔁 ${L('تحويل','Transfer')}</button><button class="btn btn-ghost" onclick="bankForm()">🏦 ${L('حساب بنكي','Bank account')}</button>`;
-  const inT=db.cash.filter(c=>c.type==='in').reduce((s,c)=>s+c.amount,0),outT=db.cash.filter(c=>c.type==='out').reduce((s,c)=>s+c.amount,0);
+  const inT=db.cash.filter(c=>c.type==='in'&&c.acct!=='cheques').reduce((s,c)=>s+c.amount,0),outT=db.cash.filter(c=>c.type==='out'&&c.acct!=='cheques').reduce((s,c)=>s+c.amount,0); // r134: الشيكات مش فلوس لسه
   const acctMap={cash:cashBalance()};db.banks.forEach(b=>acctMap[b.id]=bankBalance(b.id));
   // حساب مبيعات كل طريقة دفع للشهر الحالي
   const _pm30={card:0,wallet:0,transfer:0,split_card:0};
@@ -22705,7 +22705,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r133';
+const SNS_RELEASE_ID='2026.12.25-r134';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -22862,6 +22862,7 @@ async function trashEmpty(){
    ═══════════════════════════════════════════════════════════════ */
 function fatAcctName(acctId){
   if(!acctId||acctId==='cash') return L('الخزينة النقدية','Cash');
+  if(acctId==='cheques') return L('شيكات','Cheques');
   var bk=(db.banks||[]).find(function(b){return b.id===acctId;});
   return bk?bk.name:L('حساب بنكي','Bank account');
 }
@@ -22871,6 +22872,8 @@ function snsPostingLine(code,amount){
 }
 function snsAccountLabel(code){
   if(code.startsWith('bank:'))return fatAcctName(code.slice(5));
+  if(code==='1150')return L('شيكات تحت التحصيل','Cheques receivable');
+  if(code==='2150')return L('شيكات لموردين تحت الصرف','Cheques payable');
   if(!db.accounts?.some(account=>account.code===code))window.fatEnsureAccounts?.();
   return db.accounts?.find(account=>account.code===code)?.name||code;
 }
@@ -26629,9 +26632,11 @@ function snsZPartyMoney(date){
   const sum=filter=>r2(rows.filter(filter).reduce((total,row)=>total+(+row.amount||0),0));
   return {
     collected:sum(row=>row.type==='in'&&row.invoicePayment?.kind==='sale'),
-    advances:sum(row=>row.type==='in'&&row.cashPurpose==='customerReceipt'),
+    advances:sum(row=>row.type==='in'&&row.cashPurpose==='customerReceipt'&&row.acct!=='cheques'),
     refunds:sum(row=>row.type==='out'&&(row.cashPurpose==='customerRefund'||db.returns?.some(ret=>ret.id===row.ref&&ret.type==='sale'))),
-    supplierPaid:sum(row=>row.type==='out'&&(row.invoicePayment?.kind==='purchase'||row.cashPurpose==='supplierPayment'||row.supplierFinance)),
+    supplierPaid:sum(row=>row.type==='out'&&row.acct!=='cheques'&&(row.invoicePayment?.kind==='purchase'||row.cashPurpose==='supplierPayment'||row.supplierFinance)),
+    chequesIn:sum(row=>row.cheque?.dir==='in'),chequesOut:sum(row=>row.cheque?.dir==='out'),
+    chequesCleared:sum(row=>row.chequeOf&&row.acct!=='cheques'),
   };
 }
 function snsZPartyMoneyHtml(date){
@@ -26643,7 +26648,10 @@ function snsZPartyMoneyHtml(date){
     line(L('دفعات مقدمة وتحصيل عام من العملاء','Advances and general receipts'),z.advances,'var(--ok)')+
     line(L('اترد للعملاء (مرتجعات وعرابين)','Refunded to customers'),z.refunds,'var(--danger)')+
     line(L('اتدفع للموردين','Paid to suppliers'),z.supplierPaid,'var(--danger)')+
-    '</tbody></table><p class="hint">'+L('دول جوّه «داخل» و«خارج» اللي فوق — التفصيل بس عشان تعرف الدرج جاله منين.','These are already inside In/Out above — shown so you know where the drawer money came from.')+'</p>';
+    line('🧾 '+L('شيكات استلمتها من ورش (لسه مادخلتش الدرج)','Customer cheques received (not in the drawer)'),z.chequesIn,'var(--muted)')+
+    line('🧾 '+L('شيكات اديتها لموردين (لسه ماتخصمتش)','Cheques given to suppliers (not yet paid)'),z.chequesOut,'var(--muted)')+
+    line('🧾 '+L('شيكات اتصرفت النهارده','Cheques cleared today'),z.chequesCleared,'var(--ok)')+
+    '</tbody></table>'+(typeof snsChequeDue==='function'&&snsChequeDue(2).length?'<p class="hint" data-z-cheques-due>⏰ '+L('شيكات مستحقة خلال يومين','Cheques due within two days')+': '+snsChequeDue(2).map(row=>esc((snsChequeParty(row)?.name||'')+' '+money(row.amount)+' ('+snsChequeDueText(row)+')')).join(' · ')+'</p>':'')+'<p class="hint">'+L('دول جوّه «داخل» و«خارج» اللي فوق — التفصيل بس عشان تعرف الدرج جاله منين.','These are already inside In/Out above — shown so you know where the drawer money came from.')+'</p>';
 }
 window.snsZPartyMoney=snsZPartyMoney;window.snsZPartyMoneyHtml=snsZPartyMoneyHtml;
 views.zreport=function(){
@@ -26782,7 +26790,7 @@ window.snsZFabric=snsZFabric;window.snsZFabricHtml=snsZFabricHtml;window.snsZFab
 /* ───────── 4) قائمة التدفقات النقدية ───────── */
 window.fatCashFlow=function(f,t){
   var inR=function(dt){return (!f||dt>=f)&&(!t||dt<=t);};
-  var C=(db.cash||[]).filter(function(m){return m&&inR(m.date||'');});
+  var C=(db.cash||[]).filter(function(m){return m&&inR(m.date||'')&&m.acct!=='cheques';}); // r134: الشيكات مش فلوس لسه
   var cats={
     sales:   {label:'\ud83d\uded2 '+L('مبيعات وتحصيلات','Sales & collections'),dir:'in',v:0,kw:['\u0628\u064a\u0639','POS','\u062a\u062d\u0635\u064a\u0644','\u062f\u0641\u0639\u0629']},
     advRet:  {label:'\u21a9\ufe0f '+L('سداد سلف','Advance repayments'),dir:'in',v:0,kw:['\u0633\u062f\u0627\u062f \u0633\u0644\u0641\u0629']},
@@ -45699,7 +45707,7 @@ function snsPrepareAppUpdate(){
     { id:'inventory', ar:'الأصناف والمخزون', en:'Products & stock', icon:'▦', views:'products branchStock transfers stocktake cyclecount dailystock batches waste labels invIntel warranties' },
     { id:'purchasing', ar:'المشتريات والموردون', en:'Purchases & suppliers', icon:'▧', views:'purchases suppliers purchaseOrders supcompare wholesale' },
     { id:'customers', ar:'العملاء والتحصيل', en:'Customers & collections', icon:'◎', views:'customers aging installments loyalty giftCards members renew subdelivery promos promoters satisfaction' },
-    { id:'finance', ar:'الخزنة والحسابات', en:'Cash & accounting', icon:'◉', views:'treasury expenses cashcount zreport accounting ledger bankRecon budget budgets fixedAssets costCenters taxReport currency' },
+    { id:'finance', ar:'الخزنة والحسابات', en:'Cash & accounting', icon:'◉', views:'treasury cheques expenses cashcount zreport accounting ledger bankRecon budget budgets fixedAssets costCenters taxReport currency' },
     { id:'clinic', ar:'العيادة', en:'Clinic', icon:'✚', views:'clinic patients appointments apptcal queue recall reminders clinicreports' },
     { id:'operations', ar:'تشغيل النشاط', en:'Operations', icon:'◇', views:'reservations services drivers floorPlan kds production recipes academy' },
     { id:'reports', ar:'التقارير والتحليلات', en:'Reports & analytics', icon:'▥', views:'reports reportshub insights forecast periodcompare cashierperf targets rfm abc basket' },
@@ -47483,6 +47491,180 @@ function snsFocusPosSearchAfterInvoice(){
   setTimeout(()=>observer.disconnect(),10*60*1000);
 }
 try{fatOn('sale:completed',()=>setTimeout(snsFocusPosSearchAfterInvoice,0));}catch(_){}
+/* ───────── r134: أجندة الشيكات (صاحب المحل وافق) ─────────
+   شيك من ورشة: رصيدها بيقل يوم الاستلام (قيد 1150 مدين / 1300 دائن)، والفلوس ماتدخلش الخزنة ولا البنك غير يوم الصرف.
+   شيك لمورد: حسابه بيقل يوم الإصدار (2100 / 2150)، والبنك مايتخصمش غير يوم الصرف.
+   الشيك المرفوض بيرجّع المبلغ على حساب الطرف ويبان في الكشف. التظهير: شيك ورشة بيتدّي لمورد.
+   الحركات كلها صفوف خزنة على حساب «شيكات» (مش الخزنة ولا بنك)، فالخادم بيقبلها بنفس قاعدة التحصيل والسداد. */
+const SNS_CHEQUE_ACCT='cheques';
+function snsChequeRows(){return (db.cash||[]).filter(row=>row.cheque&&!row.voidOf);}
+// الحركة الأصلية مابتتعدلش (الخادم بيقفل أي حركة ليها قيد)، فالحالة بتتحسب من الحركة اللي بعدها: صرف أو رفض أو تظهير
+function snsChequeEvent(row){return (db.cash||[]).find(next=>next.chequeOf===row.id&&next.chequeEvent&&!next.voidOf)||null;}
+function snsChequeStatus(row){const e=snsChequeEvent(row);return e?{clear:'cleared',bounce:'bounced',endorse:'endorsed'}[e.chequeEvent]||'pending':'pending';}
+function snsChequeCanBounce(){return isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED);}
+function snsChequeDaysLeft(row){return Math.round((Date.parse(row.cheque.due)-Date.parse(today()))/864e5);}
+function snsChequeParty(row){return row.cheque.dir==='in'?findCustomer(row.ref):findSupplier(row.ref);}
+function snsChequeStatusLabel(status){
+  return {pending:L('مستني','Pending'),cleared:L('اتصرف','Cleared'),bounced:L('اترفض','Bounced'),endorsed:L('اتظهّر','Endorsed')}[status]||status;
+}
+function snsChequeDue(days=2){return snsChequeRows().filter(row=>snsChequeStatus(row)==='pending'&&snsChequeDaysLeft(row)<=days);}
+function snsChequeCanManage(){return isManager()||isAccountant();}
+function snsChequeDueText(row){
+  const d=snsChequeDaysLeft(row);
+  return d<0?L('متأخر','Overdue')+' '+(-d)+' '+L('يوم','day(s)'):d===0?L('مستحق النهارده','Due today'):L('فاضل','In')+' '+d+' '+L('يوم','day(s)');
+}
+views.cheques=function(){
+  const manage=snsChequeCanManage();
+  document.getElementById('topActions').innerHTML=manage?`<button class="btn btn-primary" onclick="snsChequeForm('in')">+ ${L('استلام شيك من ورشة','Receive a cheque')}</button>
+    <button class="btn btn-ghost" onclick="snsChequeForm('out')">+ ${L('إصدار شيك لمورد','Issue a cheque')}</button>`:'';
+  const filter=window._snsChequeFilter||'pending';
+  const rows=snsChequeRows().filter(row=>filter==='all'||snsChequeStatus(row)===filter).sort((a,b)=>String(a.cheque.due).localeCompare(String(b.cheque.due)));
+  const pending=snsChequeRows().filter(row=>snsChequeStatus(row)==='pending');
+  const sum=list=>r2(list.reduce((t,row)=>t+(+row.amount||0),0));
+  const due=snsChequeDue(2);
+  const tab=(id,label)=>`<button type="button" class="btn btn-sm ${filter===id?'btn-primary':'btn-ghost'}" style="min-height:44px" onclick="window._snsChequeFilter='${id}';views.cheques()">${label}</button>`;
+  document.getElementById('content').innerHTML=`<div class="panel" data-cheques><div class="panel-h"><h3>🧾 ${L('الشيكات','Cheques')}</h3></div><div class="panel-b">
+    <div class="cards">
+      <div class="card"><div class="lbl">${L('شيكات ورش تحت التحصيل','Customer cheques to collect')}</div><div class="val" data-cheques-in>${money(sum(pending.filter(row=>row.cheque.dir==='in')))}</div></div>
+      <div class="card"><div class="lbl">${L('شيكات لموردين لسه ماتصرفتش','Supplier cheques not yet cleared')}</div><div class="val" data-cheques-out>${money(sum(pending.filter(row=>row.cheque.dir==='out')))}</div></div>
+      <div class="card"><div class="lbl">${L('مستحق خلال يومين','Due within two days')}</div><div class="val" style="color:${due.length?'var(--danger)':'inherit'}">${due.length}</div></div>
+    </div>
+    <p class="hint">${L('شيك الورشة بيقلل حسابها يوم ما تستلمه، والفلوس بتدخل الخزنة أو البنك يوم الصرف بس. لو اترفض، المبلغ بيرجع على حسابها.','A customer cheque lowers their balance when received; money enters cash or the bank only when it clears. A bounced cheque goes back on their account.')}</p>
+    <div class="row-acts" style="flex-wrap:wrap;gap:6px;margin:10px 0">${tab('pending',L('مستني','Pending'))}${tab('cleared',L('اتصرف','Cleared'))}${tab('bounced',L('اترفض','Bounced'))}${tab('endorsed',L('اتظهّر','Endorsed'))}${tab('all',L('الكل','All'))}</div>
+    ${rows.length?`<div class="sns-table-scroll"><table><thead><tr><th>${L('رقم الشيك','Cheque no.')}</th><th>${L('من / لـ','From / to')}</th><th>${L('البنك','Bank')}</th><th>${L('المبلغ','Amount')}</th><th>${L('الاستحقاق','Due')}</th><th>${L('الحالة','Status')}</th><th></th></tr></thead><tbody>
+    ${rows.map(row=>{const c={...row.cheque,status:snsChequeStatus(row),endorsedTo:snsChequeEvent(row)?.chequeEvent==='endorse'?snsChequeEvent(row).ref:''},party=snsChequeParty(row),late=c.status==='pending'&&snsChequeDaysLeft(row)<=2;
+      return `<tr data-cheque="${esc(row.id)}"><td><bdi>${esc(c.no)}</bdi></td><td>${c.dir==='in'?'⬅️ ':'➡️ '}${esc(party?.name||'—')}</td><td>${esc(c.bank||'—')}</td><td class="t-num">${money(row.amount)}</td>
+        <td><bdi>${esc(c.due)}</bdi>${c.status==='pending'?` <small style="color:${late?'var(--danger)':'var(--muted)'}">${snsChequeDueText(row)}</small>`:''}</td>
+        <td><span class="badge ${c.status==='cleared'?'ok':c.status==='bounced'?'warn':'info'}">${snsChequeStatusLabel(c.status)}</span>${c.status==='endorsed'&&c.endorsedTo?` <small>${esc(findSupplier(c.endorsedTo)?.name||'')}</small>`:''}</td>
+        <td>${manage&&c.status==='pending'?`<div class="row-acts">
+          <button type="button" class="btn btn-primary btn-sm" style="min-height:44px" data-cheque-act="clear" onclick="snsChequeClearForm('${esc(row.id)}')">✅ ${L('اتصرف','Cleared')}</button>
+          ${snsChequeCanBounce()?`<button type="button" class="btn btn-ghost btn-sm" style="min-height:44px" data-cheque-act="bounce" onclick="snsChequeBounce('${esc(row.id)}')">❌ ${L('اترفض','Bounced')}</button>`:''}
+          ${c.dir==='in'?`<button type="button" class="btn btn-ghost btn-sm" style="min-height:44px" data-cheque-act="endorse" onclick="snsChequeEndorseForm('${esc(row.id)}')">↪️ ${L('ظهّره لمورد','Endorse to supplier')}</button>`:''}</div>`:''}</td></tr>`;}).join('')}
+    </tbody></table></div>`:`<div class="empty"><span class="big">🧾</span>${L('مفيش شيكات هنا','No cheques here')}</div>`}
+  </div></div>`;
+};
+function snsChequeAccountOptions(){
+  return `<option value="cash">${esc(L('الخزينة النقدية','Cash drawer'))}</option>`+(db.banks||[]).map(bank=>`<option value="${esc(bank.id)}">${esc(bank.name)}</option>`).join('');
+}
+function snsChequeForm(dir){
+  if(!snsChequeCanManage())return;
+  const parties=(dir==='in'?db.customers:db.suppliers).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  if(!parties.length)return toast(dir==='in'?L('ضيف الورشة الأول','Add the customer first'):L('ضيف المورد الأول','Add the supplier first'),'err');
+  openModal(`<div class="modal-h"><h3>🧾 ${dir==='in'?L('استلام شيك من ورشة','Receive a cheque'):L('إصدار شيك لمورد','Issue a cheque')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-cheque-form="${dir}" onsubmit="event.preventDefault();snsSaveCheque(this)"><div class="modal-b">
+      <label class="field">${dir==='in'?L('الورشة أو العميل','Customer'):L('المورد','Supplier')}<select name="party" required>${parties.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${money(+p.balance||0)}</option>`).join('')}</select></label>
+      <div class="grid2"><label class="field">${L('رقم الشيك','Cheque number')}<input name="no" required maxlength="30" inputmode="numeric" autocomplete="off"></label>
+      <label class="field">${L('البنك','Bank')}<input name="bank" maxlength="60" autocomplete="off"></label></div>
+      <div class="grid2"><label class="field">${L('المبلغ','Amount')}<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <label class="field">${L('تاريخ الاستحقاق','Due date')}<input name="due" type="date" required value="${today()}"></label></div>
+      <p class="hint">${dir==='in'?L('حساب الورشة هيقل بالمبلغ دلوقتي، والفلوس هتدخل الخزنة أو البنك يوم ما تدوس «اتصرف».','The customer balance drops now; money enters cash or the bank when you mark it cleared.'):L('حساب المورد هيقل دلوقتي، والبنك مش هيتخصم غير يوم الصرف.','The supplier balance drops now; the bank is charged only when it clears.')}</p>
+    </div><div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('حفظ الشيك','Save cheque')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+}
+async function snsSaveCheque(form){
+  if(!snsChequeCanManage()||form.dataset.busy)return;
+  const dir=form.dataset.chequeForm,data=new FormData(form);
+  const party=dir==='in'?findCustomer(String(data.get('party'))):findSupplier(String(data.get('party')));
+  const no=String(data.get('no')||'').trim(),bank=String(data.get('bank')||'').trim(),amount=r2(+data.get('amount')),due=String(data.get('due')||'');
+  if(!party||!no||!(amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(due))return toast(L('راجع الطرف ورقم الشيك والمبلغ والتاريخ','Check the party, number, amount and date'),'err');
+  if(!snsCanPost(today()))return;
+  if(snsChequeRows().some(row=>row.cheque.dir===dir&&row.cheque.no===no&&(row.cheque.bank||'')===bank&&snsChequeStatus(row)!=='bounced'))
+    return toast(L('الشيك ده متسجل قبل كده','This cheque is already recorded'),'err');
+  form.dataset.busy='1';
+  const isIn=dir==='in';
+  const row={id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:isIn?'in':'out',amount,acct:SNS_CHEQUE_ACCT,ref:party.id,
+    cashPurpose:isIn?'customerReceipt':'supplierPayment',
+    note:(isIn?L('شيك من','Cheque from')+' '+party.name:L('شيك لـ','Cheque to')+' '+party.name)+' · '+L('رقم','no.')+' '+no+(bank?' · '+bank:'')+' · '+L('يستحق','due')+' '+due,
+    cheque:{dir,no,bank,due},
+    postingLines:isIn?[snsPostingLine('1150',amount),snsPostingLine('1300',-amount)]:[snsPostingLine('2100',amount),snsPostingLine('2150',-amount)]};
+  db.cash.push(row);
+  party.balance=r2((+party.balance||0)-amount);
+  logAudit(isIn?L('استلام شيك','Cheque received'):L('إصدار شيك','Cheque issued'),party.name+' · '+no+' · '+money(amount));
+  closeModal();await save();
+  toast('✓ '+(isIn?L('اتسجل الشيك، وحساب الورشة قل','Cheque saved; the customer balance dropped'):L('اتسجل الشيك، وحساب المورد قل','Cheque saved; the supplier balance dropped')));
+  if(current==='cheques')views.cheques();
+}
+function snsChequeClearForm(id){
+  const row=snsChequeRows().find(x=>x.id===id);if(!row||snsChequeStatus(row)!=='pending'||!snsChequeCanManage())return;
+  openModal(`<div class="modal-h"><h3>✅ ${L('الشيك اتصرف','Cheque cleared')} · <bdi>${esc(row.cheque.no)}</bdi></h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-cheque-clear="${esc(id)}" onsubmit="event.preventDefault();snsChequeClear(this)"><div class="modal-b"><p>${money(row.amount)} · ${esc(snsChequeParty(row)?.name||'')}</p>
+      <label class="field">${row.cheque.dir==='in'?L('الفلوس دخلت فين؟','Where did the money go?'):L('اتخصم من فين؟','Paid from')}<select name="acct">${snsChequeAccountOptions()}</select></label></div>
+    <div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('تأكيد','Confirm')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+}
+async function snsChequeClear(form){
+  const row=snsChequeRows().find(x=>x.id===form.dataset.chequeClear);if(!row||snsChequeStatus(row)!=='pending'||!snsChequeCanManage())return;
+  const acct=String(new FormData(form).get('acct')||'cash'),isIn=row.cheque.dir==='in',amount=+row.amount;
+  if(acct!=='cash'&&!findBank(acct))return;
+  if(!snsCanPost(today()))return;
+  if(!isIn){const have=acct==='cash'?cashBalance():bankBalance(acct);
+    if(amount>have+1e-8)return toast(L('الحساب ده فيه','This account has')+' '+money(have)+' '+L('بس','only'),'err');}
+  db.cash.push({id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:isIn?'in':'out',amount,acct,ref:row.ref,chequeOf:row.id,chequeEvent:'clear',
+    note:L('صرف شيك رقم','Cheque cleared no.')+' '+row.cheque.no+' · '+(snsChequeParty(row)?.name||''),
+    postingLines:isIn?[snsPostingLine(snsCashAccount(acct),amount),snsPostingLine('1150',-amount)]:[snsPostingLine('2150',amount),snsPostingLine(snsCashAccount(acct),-amount)]});
+  logAudit(L('صرف شيك','Cheque cleared'),row.cheque.no+' · '+money(amount)+' · '+fatAcctName(acct));
+  closeModal();await save();toast('✓ '+(isIn?L('الفلوس دخلت','Money received'):L('اتخصم','Paid'))+' '+fatAcctName(acct));
+  if(current==='cheques')views.cheques();
+}
+async function snsChequeBounce(id){
+  const row=snsChequeRows().find(x=>x.id===id);if(!row||snsChequeStatus(row)!=='pending'||!snsChequeCanManage())return;
+  // رفض الشيك بيرفع حساب الطرف تاني، والخادم مابيسمحش بده غير لصاحب الحساب
+  if(!snsChequeCanBounce())return toast(L('رفض الشيك بيرجّع المبلغ على الحساب، وده لصاحب المحل.','Recording a bounced cheque raises the account again; only the owner can do it.'),'err');
+  const party=snsChequeParty(row),isIn=row.cheque.dir==='in',amount=+row.amount;
+  if(!party)return;
+  if(!await confirmBox('❌ '+L('الشيك رقم','Cheque no.')+' '+row.cheque.no+' '+L('اترفض؟','bounced?')+'\n'+money(amount)+' '+L('هيرجع على حساب','goes back on the account of')+' '+party.name+'.'))return;
+  if(!snsCanPost(today()))return;
+  const fresh=snsChequeRows().find(x=>x.id===id);if(!fresh||snsChequeStatus(fresh)!=='pending')return;
+  // حركة جديدة بترجّع القيد وتبان في الكشف؛ الحركة الأصلية زي ما هي
+  db.cash.push({id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:isIn?'out':'in',amount,acct:SNS_CHEQUE_ACCT,ref:party.id,chequeOf:fresh.id,chequeEvent:'bounce',cashPurpose:'chequeBounce',
+    note:L('شيك رقم','Cheque no.')+' '+fresh.cheque.no+' '+L('اترفض — المبلغ رجع على الحساب','bounced — back on the account'),
+    postingLines:isIn?[snsPostingLine('1300',amount),snsPostingLine('1150',-amount)]:[snsPostingLine('2150',amount),snsPostingLine('2100',-amount)]});
+  party.balance=r2((+party.balance||0)+amount);
+  logAudit(L('شيك مرفوض','Cheque bounced'),party.name+' · '+fresh.cheque.no+' · '+money(amount));
+  await save();toast('↩️ '+money(amount)+' '+L('رجع على حساب','is back on the account of')+' '+party.name);
+  if(current==='cheques')views.cheques();
+}
+function snsChequeEndorseForm(id){
+  const row=snsChequeRows().find(x=>x.id===id);if(!row||snsChequeStatus(row)!=='pending'||row.cheque.dir!=='in'||!snsChequeCanManage())return;
+  const suppliers=(db.suppliers||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  if(!suppliers.length)return toast(L('ضيف المورد الأول','Add the supplier first'),'err');
+  openModal(`<div class="modal-h"><h3>↪️ ${L('ظهّر الشيك لمورد','Endorse the cheque')} · <bdi>${esc(row.cheque.no)}</bdi></h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-cheque-endorse="${esc(id)}" onsubmit="event.preventDefault();snsChequeEndorse(this)"><div class="modal-b"><p>${money(row.amount)} · ${L('من','from')} ${esc(snsChequeParty(row)?.name||'')}</p>
+      <label class="field">${L('المورد','Supplier')}<select name="supplier">${suppliers.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${money(+s.balance||0)}</option>`).join('')}</select></label>
+      <p class="hint">${L('حساب المورد هيقل بالمبلغ، والشيك هيطلع من عندك.','The supplier balance drops by the amount and the cheque leaves your hands.')}</p></div>
+    <div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('تأكيد','Confirm')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+}
+async function snsChequeEndorse(form){
+  const row=snsChequeRows().find(x=>x.id===form.dataset.chequeEndorse);if(!row||snsChequeStatus(row)!=='pending'||row.cheque.dir!=='in'||!snsChequeCanManage())return;
+  const supplier=findSupplier(String(new FormData(form).get('supplier')||''));if(!supplier)return;
+  if(!snsCanPost(today()))return;
+  const amount=+row.amount;
+  db.cash.push({id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:'out',amount,acct:SNS_CHEQUE_ACCT,ref:supplier.id,chequeOf:row.id,chequeEvent:'endorse',cashPurpose:'supplierPayment',
+    note:L('تظهير شيك رقم','Endorsed cheque no.')+' '+row.cheque.no+' '+L('لـ','to')+' '+supplier.name,
+    postingLines:[snsPostingLine('2100',amount),snsPostingLine('1150',-amount)]});
+  supplier.balance=r2((+supplier.balance||0)-amount);
+  logAudit(L('تظهير شيك','Cheque endorsed'),row.cheque.no+' → '+supplier.name+' · '+money(amount));
+  closeModal();await save();toast('✓ '+L('الشيك اتظهّر لـ','Cheque endorsed to')+' '+supplier.name);
+  if(current==='cheques')views.cheques();
+}
+function snsChequeAlertHtml(){
+  if(!snsChequeCanManage())return '';
+  const due=snsChequeDue(2);if(!due.length)return '';
+  return `<div class="sns-cheque-alert no-print" data-cheque-alert role="status"><span>⏰ <b>${due.length}</b> ${L('شيك مستحق خلال يومين','cheque(s) due within two days')} · ${due.slice(0,3).map(row=>esc((snsChequeParty(row)?.name||'')+' '+money(row.amount)+' ('+snsChequeDueText(row)+')')).join(' · ')}</span>
+    <button type="button" class="btn btn-primary btn-sm" style="min-height:46px" onclick="window._snsChequeFilter='pending';go('cheques')">${L('افتح الشيكات','Open cheques')}</button></div>`;
+}
+function snsRenderChequeAlert(){
+  document.getElementById('snsChequeAlertBar')?.remove();
+  if(!['dashboard','treasury','pos'].includes(current))return;
+  const html=snsChequeAlertHtml();if(!html)return;
+  const anchor=document.getElementById('content');if(!anchor)return;
+  const box=document.createElement('div');box.id='snsChequeAlertBar';box.innerHTML=html;anchor.prepend(box);
+}
+try{fatOn('view:changed',()=>{setTimeout(()=>{try{snsRenderChequeAlert();}catch(_){}},0);});}catch(_){}
+try{
+  PG.cheques=[['الشيكات','شيكات الورش والموردين ومواعيد الاستحقاق'],['Cheques','Customer and supplier cheques']];
+  const _cvCheques=window.canView||canView;
+  window.canView=function(v){if(v==='cheques')return _cvCheques('treasury');return _cvCheques(v);};
+}catch(e){}
+
 /* r133: صاحب المحل بيشوف طلبات التحويل اللي مستنياه (شريط في الكاشير ولوحة المالك + تنبيه أول ما طلب جديد يوصل) */
 let snsOwnerRequests={org:'',count:-1,rows:[],at:0,busy:false};
 function snsOwnerRequestsOn(){return snsWarehouseRequestsAvailable()&&CURRENT_ROLE==='manager'&&navigator.onLine;}
@@ -47892,9 +48074,10 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
-/* r133: شريط طلبات التحويل لصاحب المحل */
-.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
-.sns-owner-requests .btn{min-height:46px}
+/* r133: شريط طلبات التحويل لصاحب المحل — r134: وتنبيه الشيكات */
+.sns-cheque-alert,.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
+.sns-owner-requests .btn,.sns-cheque-alert .btn{min-height:46px}
+.sns-cheque-alert{border-color:var(--warn,#d97706)}
 .sns-where-row [data-request-transfer]{min-height:46px}
 /* r125: أزرار تنبيهات الكشف والكاشير بمقاس اللمس */
 .sns-credit-apply .btn,.sns-balance-gap .btn,.sns-branch-notice .btn{min-height:44px}
