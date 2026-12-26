@@ -195,3 +195,23 @@ test('count while selling: the row says how much sold during the count',async({p
   await shots(page,'count-while-selling',page.locator('#content table').first());
   expect(errors).toEqual([]);
 });
+
+test('savings circles: screen, new circle form, instalment alert',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{db.settings.savingsCircles=[{id:'c1',name:'جمعية الحاج محمود',amount:1000,months:10,turn:3,start:today().slice(0,7),day:+today().slice(8,10)}];
+    db.cash.push({id:'cp1',date:today(),type:'out',amount:1000,acct:'cash',circle:{id:'c1',kind:'pay',month:1},note:'قسط جمعية',postingLines:[snsPostingLine('1160',1000),snsPostingLine('1100',-1000)]});
+    go('circles');});
+  await expect(page.locator('[data-circle-paid]')).toContainText('1,000.00');
+  await expect(page.locator('[data-circle-pay]')).toContainText('ادفع قسط شهر 2');
+  expect(await english(page.locator('#content'))).toEqual([]);
+  await big(page.locator('[data-circle-pay],[data-circle-payout]'));
+  await shots(page,'circles');
+  await page.evaluate(()=>snsCircleForm());
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await shots(page,'circle-form',page.locator('#modal'));
+  await page.evaluate(()=>{closeModal();const c=db.settings.savingsCircles[0];c.start=today().slice(0,7);db.cash=db.cash.filter(r=>r.id!=='cp1');go('dashboard');});
+  await expect(page.locator('#snsCircleAlertBar')).toContainText('قسط «جمعية الحاج محمود»');
+  await shots(page,'circle-alert',page.locator('#snsCircleAlertBar'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

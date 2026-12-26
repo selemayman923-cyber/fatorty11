@@ -22757,7 +22757,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r136';
+const SNS_RELEASE_ID='2026.12.25-r137';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -22926,6 +22926,7 @@ function snsAccountLabel(code){
   if(code.startsWith('bank:'))return fatAcctName(code.slice(5));
   if(code==='1150')return L('شيكات تحت التحصيل','Cheques receivable');
   if(code==='2150')return L('شيكات لموردين تحت الصرف','Cheques payable');
+  if(code==='1160')return L('جمعيات (فلوس محوشة)','Savings circles');
   if(!db.accounts?.some(account=>account.code===code))window.fatEnsureAccounts?.();
   return db.accounts?.find(account=>account.code===code)?.name||code;
 }
@@ -45759,7 +45760,7 @@ function snsPrepareAppUpdate(){
     { id:'inventory', ar:'الأصناف والمخزون', en:'Products & stock', icon:'▦', views:'products branchStock transfers stocktake cyclecount dailystock batches waste labels invIntel warranties' },
     { id:'purchasing', ar:'المشتريات والموردون', en:'Purchases & suppliers', icon:'▧', views:'purchases suppliers purchaseOrders supcompare wholesale' },
     { id:'customers', ar:'العملاء والتحصيل', en:'Customers & collections', icon:'◎', views:'customers aging installments loyalty giftCards members renew subdelivery promos promoters satisfaction' },
-    { id:'finance', ar:'الخزنة والحسابات', en:'Cash & accounting', icon:'◉', views:'treasury cheques expenses cashcount zreport accounting ledger bankRecon budget budgets fixedAssets costCenters taxReport currency' },
+    { id:'finance', ar:'الخزنة والحسابات', en:'Cash & accounting', icon:'◉', views:'treasury cheques circles expenses cashcount zreport accounting ledger bankRecon budget budgets fixedAssets costCenters taxReport currency' },
     { id:'clinic', ar:'العيادة', en:'Clinic', icon:'✚', views:'clinic patients appointments apptcal queue recall reminders clinicreports' },
     { id:'operations', ar:'تشغيل النشاط', en:'Operations', icon:'◇', views:'reservations services drivers floorPlan kds production recipes academy' },
     { id:'reports', ar:'التقارير والتحليلات', en:'Reports & analytics', icon:'▥', views:'reports reportshub insights forecast periodcompare cashierperf targets rfm abc basket' },
@@ -47717,6 +47718,126 @@ try{
   window.canView=function(v){if(v==='cheques')return _cvCheques('treasury');return _cvCheques(v);};
 }catch(e){}
 
+/* ───────── r137: الجمعيات (للجديد بس — صاحب المحل اختار كده) ─────────
+   الجمعيات القديمة المسجلة كموردين ماتتلمسش. الجديدة ليها شاشة لوحدها: القسط الشهري، وعدد الشهور، ودورك في القبض.
+   القسط بيطلع من الخزنة أو البنك، والقبض بيدخل يوم دورك. القيد على «جمعيات (فلوس محوشة)» عشان الأرباح ماتتأثرش:
+   القسط فلوس محوشة مش مصروف، والقبض بيرجّعها. البيانات في إعدادات صاحب المحل، والحركات صفوف خزنة عادية. */
+function snsCircles(){return Array.isArray(db.settings.savingsCircles)?db.settings.savingsCircles:[];}
+function snsCircleCanManage(){return isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED);}
+function snsCircleMonthDate(circle,k){
+  const [y,m]=String(circle.start).split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(k-1),1));
+  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  d.setUTCDate(Math.min(Math.max(1,+circle.day||1),last));return d.toISOString().slice(0,10);
+}
+function snsCircleMoves(circle){return (db.cash||[]).filter(row=>row.circle?.id===circle.id&&!row.voidOf);}
+function snsCirclePaidMonths(circle){return new Set(snsCircleMoves(circle).filter(row=>row.circle.kind==='pay').map(row=>row.circle.month));}
+function snsCirclePayout(circle){return r2((+circle.amount||0)*(+circle.months||0));}
+function snsCircleReceived(circle){return snsCircleMoves(circle).some(row=>row.circle.kind==='payout');}
+function snsCircleNext(circle){
+  const paid=snsCirclePaidMonths(circle);
+  for(let k=1;k<=circle.months;k++)if(!paid.has(k))return {month:k,date:snsCircleMonthDate(circle,k)};
+  return null;
+}
+function snsCircleDays(date){return Math.round((Date.parse(date)-Date.parse(today()))/864e5);}
+function snsCircleAlerts(){
+  if(!snsCircleCanManage())return [];
+  const out=[];
+  for(const circle of snsCircles()){
+    const next=snsCircleNext(circle);
+    if(next&&snsCircleDays(next.date)<=2)out.push({circle,kind:'pay',date:next.date,text:L('قسط','Instalment')+' «'+circle.name+'» '+money(circle.amount)+' · '+snsCircleWhen(next.date)});
+    const payDate=snsCircleMonthDate(circle,+circle.turn);
+    if(!snsCircleReceived(circle)&&snsCircleDays(payDate)<=2)out.push({circle,kind:'payout',date:payDate,text:L('قبض','Payout')+' «'+circle.name+'» '+money(snsCirclePayout(circle))+' · '+snsCircleWhen(payDate)});
+  }
+  return out;
+}
+function snsCircleWhen(date){const d=snsCircleDays(date);return d<0?L('متأخر','overdue')+' '+(-d)+' '+L('يوم','day(s)'):d===0?L('النهارده','today'):L('بعد','in')+' '+d+' '+L('يوم','day(s)');}
+views.circles=function(){
+  const manage=snsCircleCanManage();
+  document.getElementById('topActions').innerHTML=manage?`<button class="btn btn-primary" onclick="snsCircleForm()">+ ${L('جمعية جديدة','New circle')}</button>`:'';
+  const circles=snsCircles();
+  document.getElementById('content').innerHTML=`<div class="panel" data-circles><div class="panel-h"><h3>🤝 ${L('الجمعيات','Savings circles')}</h3></div><div class="panel-b">
+    <p class="hint">${L('القسط بيطلع من الخزنة أو البنك وبيتحسب «فلوس محوشة» مش مصروف، فأرباحك ماتقلش. ويوم دورك القبض بيدخل. الجمعيات القديمة اللي متسجلة كموردين زي ما هي.','Instalments leave the drawer or bank as savings, not expenses, so profit is unchanged; your payout comes in on your turn. Older circles recorded as suppliers stay as they are.')}</p>
+    ${circles.length?circles.map(circle=>{
+      const paid=snsCirclePaidMonths(circle),next=snsCircleNext(circle),received=snsCircleReceived(circle);
+      const paidTotal=r2(paid.size*(+circle.amount||0));
+      return `<div class="sns-circle" data-circle="${esc(circle.id)}"><h4>${esc(circle.name)}</h4>
+        <div class="cards">
+          <div class="card"><div class="lbl">${L('القسط الشهري','Monthly instalment')}</div><div class="val">${money(circle.amount)}</div></div>
+          <div class="card"><div class="lbl">${L('دفعت لحد دلوقتي','Paid so far')}</div><div class="val" data-circle-paid>${money(paidTotal)} <small>(${paid.size}/${circle.months})</small></div></div>
+          <div class="card"><div class="lbl">${L('القبض في دورك','Your payout')} · ${L('الشهر','month')} ${circle.turn}</div><div class="val">${money(snsCirclePayout(circle))}</div><small>${received?'✅ '+L('اتقبض','Received'):'<bdi>'+snsCircleMonthDate(circle,+circle.turn)+'</bdi>'}</small></div>
+        </div>
+        ${manage?`<div class="row-acts" style="flex-wrap:wrap;gap:6px;margin:10px 0">
+          ${next?`<button type="button" class="btn btn-primary" style="min-height:46px" data-circle-pay onclick="snsCircleMoveForm('${esc(circle.id)}','pay')">💸 ${L('ادفع قسط شهر','Pay instalment, month')} ${next.month} · <bdi>${next.date}</bdi></button>`:`<span class="badge ok">${L('كل الأقساط اتدفعت','All instalments paid')}</span>`}
+          ${!received?`<button type="button" class="btn btn-ghost" style="min-height:46px" data-circle-payout onclick="snsCircleMoveForm('${esc(circle.id)}','payout')">💰 ${L('استلمت القبض','I received the payout')}</button>`:''}</div>`:''}
+        <details><summary>${L('جدول الشهور','Month schedule')}</summary><table><thead><tr><th>${L('الشهر','Month')}</th><th>${L('التاريخ','Date')}</th><th>${L('القسط','Instalment')}</th><th></th></tr></thead><tbody>
+        ${Array.from({length:+circle.months},(_,i)=>i+1).map(k=>`<tr${k===+circle.turn?' style="font-weight:700"':''}><td>${k}${k===+circle.turn?' · '+L('دورك','your turn'):''}</td><td><bdi>${snsCircleMonthDate(circle,k)}</bdi></td><td class="t-num">${money(circle.amount)}</td><td>${paid.has(k)?'✅ '+L('اتدفع','Paid'):snsCircleDays(snsCircleMonthDate(circle,k))<0?'⏰ '+L('متأخر','Overdue'):''}</td></tr>`).join('')}
+        </tbody></table></details></div>`;}).join('<hr>'):`<div class="empty"><span class="big">🤝</span>${L('مفيش جمعيات جديدة لسه','No circles yet')}</div>`}
+  </div></div>`;
+};
+function snsCircleForm(){
+  if(!snsCircleCanManage())return;
+  openModal(`<div class="modal-h"><h3>🤝 ${L('جمعية جديدة','New savings circle')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-circle-form onsubmit="event.preventDefault();snsSaveCircle(this)"><div class="modal-b">
+      <label class="field">${L('اسم الجمعية','Circle name')}<input name="name" required maxlength="60" placeholder="${L('مثال: جمعية الحاج محمود','e.g. Hagg Mahmoud circle')}"></label>
+      <div class="grid2"><label class="field">${L('القسط الشهري','Monthly instalment')}<input name="amount" type="number" inputmode="decimal" min="1" step="0.01" required></label>
+      <label class="field">${L('عدد الشهور','Number of months')}<input name="months" type="number" inputmode="numeric" min="2" max="60" step="1" required value="10"></label></div>
+      <div class="grid2"><label class="field">${L('دورك في القبض (رقم الشهر)','Your payout turn (month number)')}<input name="turn" type="number" inputmode="numeric" min="1" max="60" step="1" required value="1"></label>
+      <label class="field">${L('أول شهر','First month')}<input name="start" type="month" required value="${today().slice(0,7)}"></label></div>
+      <label class="field">${L('يوم الدفع في الشهر','Day of the month to pay')}<input name="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="1"></label>
+    </div><div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('حفظ','Save')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+}
+async function snsSaveCircle(form){
+  if(!snsCircleCanManage())return;
+  const d=new FormData(form),name=String(d.get('name')||'').trim(),amount=r2(+d.get('amount')),months=Math.round(+d.get('months')),turn=Math.round(+d.get('turn')),start=String(d.get('start')||''),day=Math.round(+d.get('day')||1);
+  if(!name||!(amount>0)||!(months>=2&&months<=60)||!(turn>=1&&turn<=months)||!/^\d{4}-\d{2}$/.test(start)||!(day>=1&&day<=31))
+    return toast(L('راجع الاسم والقسط وعدد الشهور ودورك','Check the name, instalment, months and your turn'),'err');
+  db.settings.savingsCircles=[...snsCircles(),{id:uid(),name,amount,months,turn,start,day,createdAt:new Date().toISOString()}];
+  logAudit(L('جمعية جديدة','New savings circle'),name+' · '+money(amount)+' × '+months);
+  closeModal();await save();toast('✓ '+L('اتسجلت الجمعية','Circle saved'));if(current==='circles')views.circles();
+}
+function snsCircleMoveForm(id,kind){
+  const circle=snsCircles().find(c=>c.id===id);if(!circle||!snsCircleCanManage())return;
+  const next=snsCircleNext(circle);if(kind==='pay'&&!next)return;
+  if(kind==='payout'&&snsCircleReceived(circle))return;
+  const amount=kind==='pay'?+circle.amount:snsCirclePayout(circle);
+  openModal(`<div class="modal-h"><h3>${kind==='pay'?'💸 '+L('دفع قسط','Pay instalment'):'💰 '+L('استلام القبض','Receive payout')} · ${esc(circle.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <form data-circle-move="${esc(id)}" data-kind="${kind}" onsubmit="event.preventDefault();snsCircleMove(this)"><div class="modal-b">
+      <p><b>${money(amount)}</b>${kind==='pay'?' · '+L('الشهر','month')+' '+next.month:''}</p>
+      <label class="field">${kind==='pay'?L('هيطلع من','Paid from'):L('دخل فين؟','Received into')}<select name="acct">${snsChequeAccountOptions()}</select></label></div>
+    <div class="modal-f"><button class="btn btn-primary" style="min-height:46px">${L('تأكيد','Confirm')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div></form>`);
+}
+async function snsCircleMove(form){
+  const circle=snsCircles().find(c=>c.id===form.dataset.circleMove);if(!circle||!snsCircleCanManage())return;
+  const kind=form.dataset.kind,acct=String(new FormData(form).get('acct')||'cash');
+  if(acct!=='cash'&&!findBank(acct))return;
+  if(!snsCanPost(today()))return;
+  const next=snsCircleNext(circle);
+  if(kind==='pay'&&!next||kind==='payout'&&snsCircleReceived(circle))return;
+  const amount=kind==='pay'?+circle.amount:snsCirclePayout(circle);
+  if(kind==='pay'){const have=acct==='cash'?cashBalance():bankBalance(acct);if(amount>have+1e-8)return toast(L('الحساب ده فيه','This account has')+' '+money(have)+' '+L('بس','only'),'err');}
+  db.cash.push({id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:kind==='pay'?'out':'in',amount,acct,
+    circle:{id:circle.id,kind,...(kind==='pay'?{month:next.month}:{})},
+    note:(kind==='pay'?L('قسط جمعية','Circle instalment')+' «'+circle.name+'» · '+L('شهر','month')+' '+next.month:L('قبض جمعية','Circle payout')+' «'+circle.name+'»'),
+    postingLines:kind==='pay'?[snsPostingLine('1160',amount),snsPostingLine(snsCashAccount(acct),-amount)]:[snsPostingLine(snsCashAccount(acct),amount),snsPostingLine('1160',-amount)]});
+  logAudit(kind==='pay'?L('قسط جمعية','Circle instalment'):L('قبض جمعية','Circle payout'),circle.name+' · '+money(amount));
+  closeModal();await save();toast('✓ '+(kind==='pay'?L('اتدفع القسط','Instalment paid'):L('اتسجل القبض','Payout recorded')));if(current==='circles')views.circles();
+}
+function snsRenderCircleAlert(){
+  document.getElementById('snsCircleAlertBar')?.remove();
+  if(!['dashboard','treasury'].includes(current))return;
+  const alerts=snsCircleAlerts();if(!alerts.length)return;
+  const anchor=document.getElementById('content');if(!anchor)return;
+  const box=document.createElement('div');box.id='snsCircleAlertBar';box.className='sns-cheque-alert no-print';box.setAttribute('role','status');box.dataset.circleAlert=alerts.length;
+  box.innerHTML=`<span>🤝 ${alerts.map(a=>esc(a.text)).join(' · ')}</span><button type="button" class="btn btn-primary btn-sm" style="min-height:46px" onclick="go('circles')">${L('افتح الجمعيات','Open circles')}</button>`;
+  anchor.prepend(box);
+}
+try{fatOn('view:changed',()=>{setTimeout(()=>{try{snsRenderCircleAlert();}catch(_){}},0);});}catch(_){}
+try{
+  PG.circles=[['الجمعيات','القسط ودورك في القبض'],['Savings circles','Instalments and your payout turn']];
+  const _cvCircles=window.canView||canView;
+  window.canView=function(v){if(v==='circles')return _cvCircles('treasury')&&isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED);return _cvCircles(v);};
+}catch(e){}
+
 /* r133: صاحب المحل بيشوف طلبات التحويل اللي مستنياه (شريط في الكاشير ولوحة المالك + تنبيه أول ما طلب جديد يوصل) */
 let snsOwnerRequests={org:'',count:-1,rows:[],at:0,busy:false};
 function snsOwnerRequestsOn(){return snsWarehouseRequestsAvailable()&&CURRENT_ROLE==='manager'&&navigator.onLine;}
@@ -48130,6 +48251,7 @@ const SNS_R83_CSS=`
 .sns-cheque-alert,.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
 .sns-owner-requests .btn,.sns-cheque-alert .btn{min-height:46px}
 .sns-cheque-alert{border-color:var(--warn,#d97706)}
+.sns-circle h4{margin:6px 0 10px}.sns-circle details{margin-top:8px}.sns-circle summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 .sns-where-row [data-request-transfer]{min-height:46px}
 /* r125: أزرار تنبيهات الكشف والكاشير بمقاس اللمس */
 .sns-credit-apply .btn,.sns-balance-gap .btn,.sns-branch-notice .btn{min-height:44px}
