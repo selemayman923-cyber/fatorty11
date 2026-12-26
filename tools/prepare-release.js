@@ -13,7 +13,7 @@ async function main(){
   for(const entry of runtime)await fs.cp(path.join(root,entry),path.join(out,entry),{recursive:true});
   const entries=await files(out),hashes=[];
   for(const entry of entries){const source=await fs.readFile(path.join(root,entry)),copy=await fs.readFile(path.join(out,entry));if(!source.equals(copy))throw Error('Runtime differs: '+entry);hashes.push(createHash('sha256').update(copy).digest('hex')+'  '+entry);}
-  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r131 round: review fixes: a quote is marked converted only when its invoice is saved; over-limit plus overdue asks each question once; not a new Git commit',parentRelease:'r130',parentArchiveSha256:'unrecorded',files:entries.length};
+  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r132 round: phase 1 findings: Arabic-only screens (day close and system words), developer docs owner-only, no repeated wholesale 404; not a new Git commit',parentRelease:'r131',parentArchiveSha256:'unrecorded',files:entries.length};
   await fs.writeFile(path.join(out,'release.json'),JSON.stringify(metadata,null,2)+'\n');
   hashes.push(createHash('sha256').update(await fs.readFile(path.join(out,'release.json'))).digest('hex')+'  release.json');
   await fs.writeFile(path.join(out,'SHA256SUMS.txt'),hashes.join('\n')+'\n');

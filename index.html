@@ -3737,9 +3737,14 @@ function snsDiscoverWholesale(){
   const user=CURRENT_UID,org=CURRENT_ORG;
   if(snsWholesaleDiscovery.user===user&&snsWholesaleDiscovery.org===org&&
      (snsWholesaleDiscovery.pending||Date.now()-snsWholesaleDiscovery.checkedAt<60000))return;
+  // r132: لو ميزة الجملة مش متركبة على الخادم، مانسألش تاني لمدة يوم (كانت بتطلع خطأ 404 في اللوجز مع كل دخول موظف)
+  const missingKey='snsWholesaleMissing:'+org;
+  try{if(Date.now()-(+localStorage.getItem(missingKey)||0)<864e5)return;}catch(e){}
   const request={user,org,pending:true,enabled:false,checkedAt:Date.now()};
   snsWholesaleDiscovery=request;
   Promise.resolve(sb.rpc('sns_wholesale_status',{p_org:org})).then(({data,error})=>{
+    if(error&&(error.code==='PGRST202'||error.status===404||/could not find the function/i.test(error.message||'')))
+      try{localStorage.setItem(missingKey,String(Date.now()));}catch(e){}
     if(snsWholesaleDiscovery!==request||CURRENT_UID!==user||CURRENT_ORG!==org)return;
     request.enabled=!error&&data?.enabled===true;
     if(request.enabled)renderNav();
@@ -16280,7 +16285,7 @@ views.settings=()=>{const st=db.settings;
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
       ${[[L('مصر','Egypt')+' 🇪🇬','ج.م','14'],[L('السعودية','Saudi Arabia')+' 🇸🇦','ر.س','15'],[L('الإمارات','UAE')+' 🇦🇪','د.إ','5'],[L('الكويت','Kuwait')+' 🇰🇼','د.ك','0'],[L('قطر','Qatar')+' 🇶🇦','ر.ق','0'],[L('البحرين','Bahrain')+' 🇧🇭','د.ب','10'],[L('عمان','Oman')+' 🇴🇲','ر.ع','5']].map(([n,c,v])=>`<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('s_currency').value='${c}';document.getElementById('s_vat').value='${v}';this.style.background='var(--primary-soft)';setTimeout(()=>this.style.background='',600)">${n}</button>`).join('')}
     </div></div>
-    <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="s_posvat" ${st.posVat?'checked':''} style="width:auto"> ${L('تطبيق الضريبة على مبيعات الكاشير (POS)','Apply tax on POS (cashier) sales')}</label><div style="font-size:11px;color:var(--muted);margin-top:4px">${L('عند التفعيل تُحسب الضريبة تلقائيًا في شاشة الكاشير وتظهر بالفاتورة والتقارير.','When on, tax is auto-applied at the cashier and shown on receipts and reports.')}</div></div>
+    <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="s_posvat" ${st.posVat?'checked':''} style="width:auto"> ${L('تطبيق الضريبة على مبيعات الكاشير','Apply tax on POS (cashier) sales')}</label><div style="font-size:11px;color:var(--muted);margin-top:4px">${L('عند التفعيل تُحسب الضريبة تلقائيًا في شاشة الكاشير وتظهر بالفاتورة والتقارير.','When on, tax is auto-applied at the cashier and shown on receipts and reports.')}</div></div>
     <div class="field" style="border-top:1px solid var(--line);padding-top:14px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="s_invnum_on" ${st.invNumOn?'checked':''} style="width:auto"> ${L('ترقيم مخصص للفواتير','Custom invoice numbering')}</label></div>
     <div class="grid3"><div class="field"><label>${L('بادئة','Prefix')}</label><input id="s_invprefix" value="${esc(st.invPrefix||'INV')}" placeholder="INV"></div>
       <div class="field"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="s_invyear" ${st.invYear!==false?'checked':''} style="width:auto"> ${L('تضمين السنة','Include year')}</label></div>
@@ -16293,8 +16298,8 @@ views.settings=()=>{const st=db.settings;
       <div class="field"><label>${L('شروط السداد في فاتورة الآجل (بتظهر فوق توقيع العميل)','Credit invoice payment terms (shown above the customer signature)')}</label><textarea id="s_credit_terms" rows="2" placeholder="${esc(SNS_CREDIT_TERMS_DEFAULT)}">${esc(st.creditTerms||'')}</textarea></div>
       <div class="field"><label>${L('شعار نصي (يظهر كبير في الفاتورة)','Text Logo (shown large on invoice)')}</label><input id="s_logo_text" value="${esc(st.logoText||st.company||'')}" placeholder="${L('مثال: متجر النور','e.g. Al Nour Store')}"></div>
       <div class="grid2">
-        <div class="field"><label>${L('لون رئيسي (hex)','Primary color (hex)')}</label><input id="s_color" type="color" value="${esc(st.primaryColor||'#0a2c56')}" style="height:38px;padding:3px 6px"></div>
-        <div class="field"><label>${L('شعار URL (اختياري)','Logo URL (optional)')}</label><input id="s_logo_url" value="${esc(st.logoUrl||'')}" placeholder="https://..."></div>
+        <div class="field"><label>${L('اللون الرئيسي (كود اللون)','Primary color (hex)')}</label><input id="s_color" type="color" value="${esc(st.primaryColor||'#0a2c56')}" style="height:38px;padding:3px 6px"></div>
+        <div class="field"><label>${L('رابط الشعار (اختياري)','Logo URL (optional)')}</label><input id="s_logo_url" value="${esc(st.logoUrl||'')}" placeholder="https://..."></div>
       </div>
       <button class="btn btn-primary" onclick="saveBrand()">${L('تطبيق','Apply')}</button>
       <div class="hint" style="margin-top:12px">💡 ${L('اللون الرئيسي يغير لون النظام كله. الشعار يظهر على الفواتير المطبوعة.','Primary color changes the whole system. Logo appears on printed invoices.')}</div>
@@ -16856,7 +16861,7 @@ function doExport(manual){try{db.settings._lastBackupDate=Date.now();}catch(e){}
   if(manual){
     // تأكيد مع إرشاد واضح بضرورة نسخ الملف في مكان آمن
     setTimeout(function(){
-      try{toast('✅ '+L('تم تنزيل النسخة — انقلها لـ Google Drive أو USB أو إيميل لأمان أكثر','Backup downloaded — move it to Google Drive, USB, or email for safety'),'',{duration:6000});}catch(_){}
+      try{toast('✅ '+L('تم تنزيل النسخة — انقلها لـ Google Drive أو فلاشة أو إيميل لأمان أكتر','Backup downloaded — move it to Google Drive, USB, or email for safety'),'',{duration:6000});}catch(_){}
     },500);
   }
 }
@@ -16917,7 +16922,7 @@ function tryUnlock(){if(document.getElementById('lockPin').value===db.settings.p
 function fatUploadLogo(event){
   var file=event.target.files[0];
   if(!file)return;
-  if(file.size>5242880)return toast(L('حجم الصورة أكبر من 5MB','Image too large (max 5MB)'),'err');
+  if(file.size>5242880)return toast(L('حجم الصورة أكبر من 5 ميجا','Image too large (max 5MB)'),'err');
   var reader=new FileReader();
   reader.onload=function(e){
     var img=new Image();
@@ -19831,7 +19836,7 @@ function refSettingsPanel(){var st=db.settings;
     '<div class="field"><label>'+L('صلاحية الكاش باك (أيام)','Validity (days)')+'</label><input type="number" inputmode="decimal" id="rf_val" value="'+(st.cashbackValidityDays||0)+'"></div>'+
     '<div class="field"><label>'+L('حد أقصى للكاش باك من إحالة (0 = بلا حد)','Max per referral (0 = none)')+'</label><input type="number" inputmode="decimal" id="rf_max" value="'+(st.refMaxCashback||0)+'"></div></div>'+
   '<div class="field"><label>'+L('كاش باك مستمر % على كل مشتريات المُحال (0 = أول طلب فقط)','Ongoing % (0 = first order only)')+'</label><input type="number" inputmode="decimal" id="rf_ong" step="0.5" value="'+(st.refOngoingPct||0)+'"></div>'+
-  '<div class="hint" style="font-size:11.5px">💡 '+L('مثال: أحمد كوده F3K9Q، صاحبه اشترى بـ300ج → أحمد +15ج في محفظته، وصاحبه خصم 10% فورًا. يصلح لأي نشاط: محل، صيدلية، كافيه، خدمات…','Example: friend buys for 300 → referrer gets +15 wallet, friend gets 10% off. Works for any business.')+'</div>'+
+  '<div class="hint" style="font-size:11.5px">💡 '+L('مثال: أحمد كوده ٣٨٢٩، صاحبه اشترى بـ300ج → أحمد +15ج في محفظته، وصاحبه خصم 10% فورًا. يصلح لأي نشاط: محل، صيدلية، كافيه، خدمات…','Example: friend buys for 300 → referrer gets +15 wallet, friend gets 10% off. Works for any business.')+'</div>'+
   '<button class="btn btn-primary" style="margin-top:8px" onclick="saveReferralSettings()">'+L('حفظ إعدادات الإحالة','Save')+'</button>'+
   '</div></div>';}
 function saveReferralSettings(){
@@ -21708,7 +21713,7 @@ function backupPanel(){var st=db.settings;
     '<div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font-size:11px;color:var(--muted)">'+L('عمليات منذ آخر نسخة','Ops since backup')+'</div><div style="font-weight:700;color:'+(st.opsSinceBackup>100?'var(--danger)':'var(--ok)')+'">'+st.opsSinceBackup+'</div></div>'+
   '</div>'+
   '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
-    '<button class="btn btn-primary" onclick="exportData()">💾 '+L('تنزيل نسخة احتياطية JSON','Download JSON backup')+'</button>'+
+    '<button class="btn btn-primary" onclick="exportData()">💾 '+L('تنزيل نسخة احتياطية (ملف)','Download JSON backup')+'</button>'+
     '<label class="btn btn-ghost" style="cursor:pointer">📥 '+L('استرجاع من نسخة','Restore from backup')+'<input type="file" accept=".json" style="display:none" onchange="restoreBackup(this)"></label>'+
   '</div>'+
   '<div style="font-size:11.5px;color:var(--muted);margin-top:10px">⚠️ '+L('الاسترجاع يستبدل كل البيانات الحالية — احتفظ بنسخة من البيانات الحالية أولًا.','Restore replaces all current data — download a backup of current data first.')+'</div>'+
@@ -21755,7 +21760,7 @@ function legalModal(which){
     _lsec(L('2. كيف نستخدم بياناتك','2. How We Use Data'),L('نستخدم بياناتك فقط لتشغيل الخدمة وتقديم المميزات لك. لا نبيع بياناتك ولا نشاركها مع أطراف خارجية لأغراض تسويقية.','We use your data only to operate the Service and provide features. We do not sell your data or share it with third parties for marketing.'))+
     _lsec(L('3. عزل البيانات','3. Data Isolation'),L('بيانات كل نشاط تجاري معزولة تمامًا عن غيرها. لا يمكن لأي عميل آخر رؤية بياناتك، ويتم تطبيق ذلك على مستوى قاعدة البيانات (Row Level Security).','Each business data is fully isolated. No other customer can see your data, enforced at the database level (Row Level Security).'))+
     _lsec(L('4. التخزين والأمان','4. Storage & Security'),L('بياناتك مخزّنة على خوادم سحابية آمنة ومشفّرة. نطبّق إجراءات حماية معيارية، لكن لا يوجد نظام آمن 100%، وأنت مسؤول عن حماية بيانات دخولك.','Your data is stored on secure, encrypted cloud servers. We apply standard protections, but no system is 100% secure, and you are responsible for protecting your login.'))+
-    _lsec(L('5. حقوقك','5. Your Rights'),L('يمكنك في أي وقت: تصدير كل بياناتك (JSON/Excel)، أو طلب حذف حسابك وبياناتك نهائيًا.','You can at any time: export all your data (JSON/Excel), or request permanent deletion of your account and data.'))+
+    _lsec(L('5. حقوقك','5. Your Rights'),L('يمكنك في أي وقت: تصدير كل بياناتك (ملف نسخة أو إكسل)، أو طلب حذف حسابك وبياناتك نهائيًا.','You can at any time: export all your data (JSON/Excel), or request permanent deletion of your account and data.'))+
     _lsec(L('6. ملفات تعريف الارتباط','6. Cookies & Local Storage'),L('نستخدم التخزين المحلي في متصفحك لحفظ نسخة من بياناتك تعمل دون إنترنت ولتسريع الأداء. لا نستخدم ملفات تتبع إعلانية.','We use local browser storage to keep an offline copy of your data and improve speed. We do not use advertising trackers.'))+
     _lsec(L('7. التواصل','7. Contact'),L('لأي استفسار عن خصوصيتك، تواصل معنا عبر واتساب الموضّح في الصفحة الرئيسية.','For any privacy questions, contact us via the WhatsApp shown on the homepage.'));
 
@@ -21819,7 +21824,7 @@ function exportToSQL(){
   var blob=new Blob([sql],{type:'text/plain;charset=utf-8'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='fatorty-postgres-'+today()+'.sql';a.click();
-  toast('✅ '+L('تم تصدير ملف SQL للترحيل','SQL migration file exported'));}
+  toast('✅ '+L('اتصدّر ملف النقل لقاعدة بيانات تانية','SQL migration file exported'));}
 
 /* Disaster Recovery / Data Safety page */
 views.datasafety=()=>{
@@ -21834,13 +21839,13 @@ views.datasafety=()=>{
   '<div class="cards">'+
     '<div class="card"><div class="ic-bg">💾</div><div class="lbl">'+L('آخر نسخة احتياطية','Last backup')+'</div><div class="val" style="font-size:14px">'+lastB+'</div></div>'+
     '<div class="card"><div class="ic-bg">⚠️</div><div class="lbl">'+L('عمليات منذ آخر نسخة','Ops since backup')+'</div><div class="val" style="color:'+riskColor+'">'+ops+'</div><div class="sub">'+(riskLevel==='high'?L('⚠️ اعمل نسخة الآن','Backup now!'):riskLevel==='med'?L('يُفضل عمل نسخة','Consider backup'):L('آمن','Safe'))+'</div></div>'+
-    '<div class="card"><div class="ic-bg">📦</div><div class="lbl">'+L('حجم بياناتك','Data size')+'</div><div class="val">'+dbSize+' MB</div></div>'+
+    '<div class="card"><div class="ic-bg">📦</div><div class="lbl">'+L('حجم بياناتك','Data size')+'</div><div class="val"><bdi>'+dbSize+' '+L('ميجا','MB')+'</bdi></div></div>'+
   '</div>'+
   '<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>💾 '+L('النسخ الاحتياطي والاسترجاع','Backup & Restore')+'</h3></div><div class="panel-b pad">'+
     '<div style="font-size:13px;color:var(--muted);margin-bottom:14px">'+L('احمِ نشاطك — اعمل نسخة احتياطية بانتظام واحتفظ بها في مكان آمن (جوجل درايف، إيميل، فلاشة).','Protect your business — backup regularly and keep it safe (Google Drive, email, USB).')+'</div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
       (snsOutboxKey()?'<button class="btn btn-ghost" onclick="snsDownloadPendingSync()">'+L('تنزيل ملف مراجعة المزامنة','Download sync review file')+'</button>':'')+
-      '<button class="btn btn-primary" onclick="exportFullBackup()">💾 '+L('تنزيل نسخة كاملة (JSON)','Download full backup (JSON)')+'</button>'+
+      '<button class="btn btn-primary" onclick="exportFullBackup()">💾 '+L('تنزيل نسخة كاملة (ملف)','Download full backup (JSON)')+'</button>'+
       '<button class="btn btn-ghost" onclick="fatCloudRestore()">\u2601\ufe0f '+L('استعادة من السحابة','Restore from cloud')+'</button>'+
       '<label class="btn btn-ghost" style="cursor:pointer">📥 '+L('استرجاع من نسخة','Restore from backup')+'<input type="file" accept=".json" style="display:none" onchange="restoreFullBackup(this)"></label>'+
     '</div>'+
@@ -21849,7 +21854,7 @@ views.datasafety=()=>{
   '<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>🔄 '+L('عدم الاعتماد على مزوّد واحد','Provider Independence')+'</h3></div><div class="panel-b pad">'+
     '<div style="font-size:13px;color:var(--muted);margin-bottom:14px">'+L('بياناتك ملكك. صدّرها بصيغة قابلة للنقل لأي قاعدة بيانات أخرى في أي وقت.','Your data is yours. Export it in a portable format for any other database anytime.')+'</div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
-      '<button class="btn btn-ghost" onclick="exportToSQL()">🗄️ '+L('تصدير SQL (PostgreSQL)','Export SQL (PostgreSQL)')+'</button>'+
+      '<button class="btn btn-ghost" onclick="exportToSQL()">🗄️ '+L('تصدير لقاعدة بيانات تانية','Export SQL (PostgreSQL)')+'</button>'+
       '<button class="btn btn-ghost" onclick="exportSalesExcel()">📊 '+L('تصدير Excel','Export Excel')+'</button>'+
     '</div>'+
   '</div></div>'+
@@ -22700,7 +22705,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r131';
+const SNS_RELEASE_ID='2026.12.25-r132';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26666,7 +26671,7 @@ views.zreport=function(){
   var items={};S.forEach(function(s){(s.items||[]).forEach(function(it){var nm=snsItemKey(it);items[nm]=(items[nm]||0)+(+it.qty||0);});});
   var top=Object.keys(items).map(function(n){return [n,items[n]];}).sort(function(a,b){return b[1]-a[1];}).slice(0,5);
   function kpi(l,v,c){return '<div style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px"><div style="font-size:11px;color:var(--muted)">'+l+'</div><div style="font-size:17px;font-weight:800;color:'+(c||'var(--ink)')+'">'+v+'</div></div>';}
-  var html='<div class="panel" style="max-width:820px"><div class="panel-h"><h3>\ud83e\uddfe '+L('تقفيلة اليوم (Z-Report)','Daily Closing (Z-Report)')+'</h3>'+
+  var html='<div class="panel" style="max-width:820px"><div class="panel-h"><h3>\ud83e\uddfe '+L('تقفيلة اليوم','Daily Closing (Z-Report)')+'</h3>'+
   '<input type="date" aria-label="'+L('تاريخ التقفيلة','Report date')+'" value="'+date+'" onchange="window._zDate=this.value;views.zreport()" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)"></div><div class="panel-b">'+
   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px">'+
     kpi(L('عدد الفواتير','Invoices'),S.length)+
@@ -27127,7 +27132,7 @@ window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){sns
       var t=today();
       var hasSalesToday=bf(db.sales).some(function(s){return s.date===t;});
       if(hr>=20&&hasSalesToday&&window._zDate!==t){
-        alerts.unshift({type:'other',icon:'\ud83e\uddfe',msg:L('وقت التقفيلة — اعمل Z-Report لمبيعات اليوم قبل قفل الوردية','Closing time — run today\u2019s Z-Report'),action:'zreport'});
+        alerts.unshift({type:'other',icon:'\ud83e\uddfe',msg:L('وقت التقفيلة — اعمل التقفيلة لمبيعات اليوم قبل قفل الوردية','Closing time — run today\u2019s Z-Report'),action:'zreport'});
       }
     }catch(e){}
     return alerts;
@@ -29155,7 +29160,7 @@ window.fatThermalConnect=async function(via){
   var sup=fatThermalSupport();
   try{
     if(via==='usb'){
-      if(!sup.usb)return toast(L('المتصفح ده مش بيدعم WebUSB — استخدم Chrome على كمبيوتر','Browser lacks WebUSB — use Chrome on desktop'),'err');
+      if(!sup.usb)return toast(L('المتصفح ده مش بيدعم الطابعة بالسلك — استخدم كروم على كمبيوتر','Browser lacks WebUSB — use Chrome on desktop'),'err');
       var dev=await navigator.usb.requestDevice({filters:[]});
       await dev.open();
       if(dev.configuration===null)await dev.selectConfiguration(1);
@@ -29163,7 +29168,7 @@ window.fatThermalConnect=async function(via){
       window._fatThermalDevice={type:'usb',dev:dev};
       toast('\u2705 '+L('اتوصلت الطابعة','Printer connected'));
     }else{
-      if(!sup.bluetooth)return toast(L('المتصفح ده مش بيدعم Bluetooth — جرب Chrome على أندرويد','Browser lacks Web Bluetooth'),'err');
+      if(!sup.bluetooth)return toast(L('المتصفح ده مش بيدعم البلوتوث — جرّب كروم على أندرويد','Browser lacks Web Bluetooth'),'err');
       var device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:['000018f0-0000-1000-8000-00805f9b34fb']});
       var server=await device.gatt.connect();
       window._fatThermalDevice={type:'bt',device:device,server:server};
@@ -29234,8 +29239,8 @@ window.fatThermalPrint=async function(sale){
             div.innerHTML='<b style="font-size:13px">\ud83d\uddb6\ufe0f '+L('طباعة حرارية مباشرة (تجريبي)','Direct thermal printing (experimental)')+'</b>'+
               '<div class="hint" style="margin:6px 0">'+L('يطبع الإيصال مباشرة على طابعة حرارية بدون نافذة معاينة. جرّب على جهازك — لو الاتصال فشل، هيرجع تلقائيًا لطباعة المتصفح العادية.','Prints directly without a preview dialog. Test on your device — falls back to browser printing automatically if it fails.')+'</div>'+
               '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-              '<button class="btn btn-ghost btn-sm" onclick="fatThermalConnect(\'usb\')" '+(sup.usb?'':'disabled title="'+L('غير مدعوم على المتصفح ده','Not supported')+'"')+'>\ud83d\udd0c USB</button>'+
-              '<button class="btn btn-ghost btn-sm" onclick="fatThermalConnect(\'bt\')" '+(sup.bluetooth?'':'disabled title="'+L('غير مدعوم على المتصفح ده','Not supported')+'"')+'>\ud83d\udcf6 Bluetooth</button>'+
+              '<button class="btn btn-ghost btn-sm" onclick="fatThermalConnect(\'usb\')" '+(sup.usb?'':'disabled title="'+L('غير مدعوم على المتصفح ده','Not supported')+'"')+'>\ud83d\udd0c '+L('بالسلك','USB')+'</button>'+
+              '<button class="btn btn-ghost btn-sm" onclick="fatThermalConnect(\'bt\')" '+(sup.bluetooth?'':'disabled title="'+L('غير مدعوم على المتصفح ده','Not supported')+'"')+'>\ud83d\udcf6 '+L('بلوتوث','Bluetooth')+'</button>'+
               '</div><div style="font-size:11px;color:var(--muted);margin-top:6px">'+(window._fatThermalDevice?'\u2705 '+L('طابعة متصلة حاليًا','Currently connected'):L('مفيش طابعة متصلة — الطباعة العادية هتشتغل','No printer connected — normal printing will work'))+'</div></div>';
             body.appendChild(div);
           }
@@ -29480,7 +29485,8 @@ window.fatRefreshQrFields=function(){
 try{
   PG.devDocs=[['توثيق المطورين','بنية الإضافات وطريقة الوصول لقاعدة البيانات'],['Developer Docs','Plugin architecture & data access']];
   var _cv5=window.canView;
-  window.canView=function(v){ if(v==='devDocs') return _cv5('settings'); return _cv5(v); };
+  // r132: صفحة المطورين كلها كود وإنجليزي — لصاحب الحساب بس، مش للكاشير ولا الموظفين
+  window.canView=function(v){ if(v==='devDocs') return _cv5('settings')&&isManager()&&(!CURRENT_ORG||CURRENT_ORG_OWNED); return _cv5(v); };
 }catch(e){}
 views.devDocs=function(){
   var html='<div class="panel" style="max-width:820px"><div class="panel-h"><h3>\ud83e\uddd1\u200d\ud83d\udcbb '+L('توثيق للمطورين','Developer Documentation')+'</h3></div><div class="panel-b" style="line-height:1.9;font-size:13px">'+
@@ -32018,7 +32024,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
         ? '<div class="hint" style="color:var(--ok)">✅ ' + L('كل البيانات المطلوبة موجودة', 'All required data present') + '</div>'
         : '<div class="hint" style="color:var(--danger)">⚠️ <b>' + L('ناقص', 'Missing') + ':</b><br>• ' +
           chk.missing.map(esc).join('<br>• ') + '</div>') +
-      '<div class="field" style="margin-top:12px"><label>' + L('المستند (JSON)', 'Document (JSON)') + '</label>' +
+      '<div class="field" style="margin-top:12px"><label>' + L('المستند (ملف بيانات)', 'Document (JSON)') + '</label>' +
       '<textarea readonly style="height:300px;font-family:monospace;font-size:11px;direction:ltr;text-align:left">' +
       esc(json) + '</textarea></div>' +
       '<div class="hint">⚠️ ' + L('المستند ده لسه محتاج ختم إلكتروني قبل رفعه للمصلحة.',
@@ -41843,8 +41849,8 @@ function snsPrepareAppUpdate(){
 
   function human(bytes) {
     if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
-    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' ' + L('كيلوبايت', 'KB');
+    return (bytes / 1024 / 1024).toFixed(1) + ' ' + L('ميجا', 'MB');
   }
   window.fatFileHuman = human;
 
@@ -44461,7 +44467,7 @@ function snsPrepareAppUpdate(){
   };
 
   try {
-    PG.abc = [['تحليل ABC', 'تصنيف الأصناف بالأهمية'], ['ABC', 'ABC inventory analysis']];
+    PG.abc = [['تحليل الأصناف', 'تصنيف الأصناف بالأهمية'], ['ABC', 'ABC inventory analysis']];
     var _cv = window.canView; window.canView = function (v) { if (v === 'abc') return _cv('products'); return _cv(v); };
   } catch (e) {}
 
@@ -44489,7 +44495,7 @@ function snsPrepareAppUpdate(){
     try { var nav = document.getElementById('nav'); if (!nav || nav.querySelector('a[data-view="abc"]')) return;
       if (typeof canView === 'function' && !canView('abc')) return;
       var anchor = nav.querySelector('a[data-view="products"]') || nav.querySelector('a[data-view="reports"]'); if (!anchor) return;
-      var a = document.createElement('a'); a.setAttribute('data-view', 'abc'); a.innerHTML = '<span class="ic">🔤</span> ' + L('تحليل ABC', 'ABC'); a.style.cursor = 'pointer';
+      var a = document.createElement('a'); a.setAttribute('data-view', 'abc'); a.innerHTML = '<span class="ic">🔤</span> ' + L('تحليل الأصناف (الأهم فالأقل)', 'ABC'); a.style.cursor = 'pointer';
       a.onclick = function (ev) { if (ev) ev.preventDefault(); go('abc'); }; anchor.parentNode.insertBefore(a, anchor.nextSibling);
     } catch (e) {}
   }
@@ -44959,7 +44965,7 @@ function snsPrepareAppUpdate(){
   };
 
   try {
-    PG.satisfaction = [['رضا العملاء', 'استبيان ومؤشّر NPS'], ['Satisfaction', 'NPS & ratings']];
+    PG.satisfaction = [['رضا العملاء', 'استبيان ومؤشّر رضا العملاء'], ['Satisfaction', 'NPS & ratings']];
     var _cv = window.canView; window.canView = function (v) { if (v === 'satisfaction') return _cv('customers'); return _cv(v); };
   } catch (e) {}
 
@@ -44967,7 +44973,7 @@ function snsPrepareAppUpdate(){
     try { document.getElementById('topActions').innerHTML = '<button class="btn btn-primary btn-sm" onclick="fatSurveyAdd()">+ ' + L('تقييم', 'Rating') + '</button>'; } catch (e) {}
     var m = window.fatSurveyNps(); var s = window.fatSurveys().slice().reverse();
     var npsCol = m.nps >= 50 ? 'var(--ok)' : m.nps >= 0 ? 'var(--gold,#0f6b2c)' : 'var(--danger)';
-    var cards = '<div class="cards"><div class="card"><div class="ic-bg">📊</div><div class="lbl">NPS</div><div class="val" style="color:' + npsCol + '">' + (m.n ? m.nps : '—') + '</div></div>' +
+    var cards = '<div class="cards"><div class="card"><div class="ic-bg">📊</div><div class="lbl">' + L('مؤشّر الرضا', 'NPS') + '</div><div class="val" style="color:' + npsCol + '">' + (m.n ? m.nps : '—') + '</div></div>' +
       '<div class="card"><div class="ic-bg">⭐</div><div class="lbl">' + L('المتوسط', 'Average') + '</div><div class="val">' + (m.n ? m.avg : '—') + '</div></div>' +
       '<div class="card"><div class="ic-bg">🙂</div><div class="lbl">' + L('مبسوطين / محايد / زعلان', 'Prom / Pass / Det') + '</div><div class="val" style="font-size:15px">' + m.prom + ' / ' + m.pass + ' / ' + m.det + '</div></div></div>';
     var table = s.length
@@ -44979,7 +44985,7 @@ function snsPrepareAppUpdate(){
         }).join('') + '</tbody></table>'
       : '<div class="empty"><span class="big">⭐</span>' + L('مفيش تقييمات — سجّل أو ابعت طلب تقييم', 'No ratings yet') + '</div>';
     document.getElementById('content').innerHTML = cards + '<div class="panel"><div class="panel-b">' + table + '</div></div>' +
-      '<div class="hint" style="margin-top:8px">💡 NPS = ' + L('نسبة المبسوطين (9–10) ناقص الزعلانين (0–6). فوق 50 ممتاز.', '% promoters (9–10) minus % detractors (0–6). Above 50 is great.') + '</div>';
+      '<div class="hint" style="margin-top:8px">💡 ' + L('مؤشّر الرضا = ', 'NPS = ') + L('نسبة المبسوطين (9–10) ناقص الزعلانين (0–6). فوق 50 ممتاز.', '% promoters (9–10) minus % detractors (0–6). Above 50 is great.') + '</div>';
   };
 
   function injectSvNav() {
@@ -46316,7 +46322,7 @@ function snsCanPost(...dates){
     { sec: 'cust', v: 'basket', ic: '🧺', ar: 'سلة الشراء', en: 'Basket analysis' },
     { sec: 'cust', v: 'satisfaction', ic: '⭐', ar: 'رضا العملاء', en: 'Satisfaction' },
     { sec: 'cust', v: 'loyalty', ic: '🎁', ar: 'الولاء', en: 'Loyalty' },
-    { sec: 'inv', v: 'abc', ic: '🔤', ar: 'تحليل ABC', en: 'ABC analysis' },
+    { sec: 'inv', v: 'abc', ic: '🔤', ar: 'تحليل الأصناف (الأهم فالأقل)', en: 'ABC analysis' },
     { sec: 'inv', v: 'forecast', ic: '🔮', ar: 'التوقّعات', en: 'Forecast' },
     { sec: 'inv', v: 'supcompare', ic: '⚖️', ar: 'مقارنة الموردين', en: 'Supplier compare' },
     { sec: 'inv', v: 'insights', ic: '💡', ar: 'مؤشرات الأداء', en: 'Insights' },
@@ -47182,7 +47188,7 @@ function snsOpenStaffGuide(){
 }
 async function snsSaveSupportPhone(button){if(!snsWorkValid(button)||!snsOwnsStock())return;const phone=document.getElementById('snsSupportPhone').value.trim();if(phone&&!/^\+?[1-9]\d{6,14}$/.test(phone))return toast(L('اكتب رقمًا دوليًا صحيحًا بالأرقام وكود الدولة.','Enter an international number with country code.'),'err');const context=snsWorkContext();db.settings.snsSupportPhone=phone;button.disabled=true;try{await save();if(context===snsWorkContext()&&button.isConnected){snsOpenStaffGuide();toast(L('حُفظ على الجهاز؛ تأكيد الإعداد السحابي يتبع المزامنة.','Saved on device; cloud settings confirmation follows sync.'));}}catch(_){if(context===snsWorkContext())toast(L('تعذر تأكيد حفظ الإعداد؛ احتفظ بالنافذة وراجع المزامنة.','Could not confirm the setting; keep this dialog and review sync.'),'err');}finally{if(button.isConnected)button.disabled=false;}}
 function snsSafeSupportReport(){const state=snsWorkSyncState();return {schema:1,release:SNS_RELEASE_ID,generatedAt:new Date().toISOString(),mode:fatGetMode()==='offline'?'offline':'online',browserReportsOnline:!!navigator.onLine,accountAndOrganizationConfigured:state.connected,syncInitialized:!!V2_READY,syncPhase:state.phase,pendingOutbox:state.outbox,visibleInvoiceCount:state.visible,pendingVisibleInvoiceCount:state.pending,localDraftKinds:state.drafts,localStorageProbe:snsLocalStorageProbe(),supportNumberConfigured:!!snsSupportPhone(),limits:'Local device metadata only; no customer data, document content, balances, tokens, URLs or raw logs.'};}
-function snsOpenSafeReport(){if(!snsWorkCanLeave())return;snsWorkModal(L('تقرير مشكلة آمن','Safe issue report'),`<p>${L('التقرير يحتوي إصدار التطبيق وحالات تقنية وعدادات فقط. لا يضم أسماء أو أرقام هواتف أو مبالغ أو محتوى فواتير أو مفاتيح أو سجلات أخطاء خام. راجع المعاينة قبل المشاركة. لا يتم إرسال شيء تلقائيًا.','The report contains the app release, technical states and counts only. It excludes names, phones, amounts, invoice content, keys and raw errors. Review before sharing. Nothing is sent automatically.')}</p><pre class="sns-work-report" id="snsSafeReportPreview"></pre><button class="btn btn-primary" onclick="snsDownloadSafeReport(this)">${L('تنزيل JSON','Download JSON')}</button>`);document.getElementById('snsSafeReportPreview').textContent=JSON.stringify(snsSafeSupportReport(),null,2);}
+function snsOpenSafeReport(){if(!snsWorkCanLeave())return;snsWorkModal(L('تقرير مشكلة آمن','Safe issue report'),`<p>${L('التقرير يحتوي إصدار التطبيق وحالات تقنية وعدادات فقط. لا يضم أسماء أو أرقام هواتف أو مبالغ أو محتوى فواتير أو مفاتيح أو سجلات أخطاء خام. راجع المعاينة قبل المشاركة. لا يتم إرسال شيء تلقائيًا.','The report contains the app release, technical states and counts only. It excludes names, phones, amounts, invoice content, keys and raw errors. Review before sharing. Nothing is sent automatically.')}</p><pre class="sns-work-report" id="snsSafeReportPreview"></pre><button class="btn btn-primary" onclick="snsDownloadSafeReport(this)">${L('تنزيل ملف البيانات','Download JSON')}</button>`);document.getElementById('snsSafeReportPreview').textContent=JSON.stringify(snsSafeSupportReport(),null,2);}
 function snsDownloadSafeReport(button){if(!snsWorkValid(button))return;const blob=new Blob([JSON.stringify(snsSafeSupportReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='SNS-support-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function snsPresetKey(view){return 'sns_filters_r78:'+JSON.stringify([CURRENT_ORG||'offline',CURRENT_UID||'offline',activeBranch()||'',view]);}
 function snsPresetRead(view){try{const raw=localStorage.getItem(snsPresetKey(view));if(!raw||raw.length>24000)return [];const list=JSON.parse(raw);return Array.isArray(list)?list.filter(x=>x&&typeof x.name==='string'&&x.name.length<=50&&x.filters&&typeof x.filters==='object').slice(0,10):[];}catch(_){return [];}}

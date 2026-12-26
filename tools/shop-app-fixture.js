@@ -69,6 +69,8 @@ function createShopApp(pg, actor, role) {
       // PostgREST returns numeric columns as JSON numbers; PGlite returns strings.
       if(name==='sns_warehouse_availability')return asActor(pg,actor,async tx=>({data:(await tx.query('select * from public.sns_warehouse_availability($1,$2)',[request.p_org,request.p_product])).rows
         .map(row=>({branch_id:row.branch_id,on_hand:Number(row.on_hand),reserved:Number(row.reserved),available:Number(row.available)}))})).catch(error=>({error}));
+      // r131: الحجز بيسأل الخادم إن تحديث الحجز متركّب (على الحقيقي متركّب)
+      if(name==='sns_stock_reservation_installments_ready'||name==='sns_stock_reservations_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.'+name+'() as ok')).rows[0].ok})).catch(error=>({error}));
       if(name==='sns_stock_events_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_stock_events_ready() as version')).rows[0].version}));
       if(name==='sns_warehouse_request'||name==='sns_warehouse_transit'){
         // r84: طلبات المخازن والشحن بين أكتر من جهاز على نفس قاعدة البيانات
