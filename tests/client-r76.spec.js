@@ -17,8 +17,9 @@ test('add a warehouse from a purchase retains entered quantities, prices and sup
 test('fractional kilogram transfers move all unreserved stock without rounding into pieces',async({page})=>{
  await boot(page);const result=await page.evaluate(()=>{Object.assign(db.products[0],{unit:'كجم',byWeight:true,qty:24.4,bq:{main:24.4,home:0},cost:10});db.heldSales=[{id:'hold',type:'stockHold',status:'active',branch:'main',expiresAt:'2099-01-01T00:00:00Z',stock:[{pid:'cloth',qty:2.4}]}];fatTransferModal('cloth');snsTransferAllAvailable();fatTfConfirm();return {qty:db.products[0].qty,bq:db.products[0].bq,value:db.products[0].qty*db.products[0].cost,transfers:db.transfers.length};});expect(result).toEqual({qty:24.4,bq:{main:2.4,home:22},value:244,transfers:1});
 });
-test('fractional pieces explain the incorrect unit and never silently change current stock',async({page})=>{
- await boot(page);await page.evaluate(()=>{Object.assign(db.products[0],{qty:24.4,bq:{main:24.4,home:0},unit:'قطعة',byWeight:false});fatTransferModal('cloth');_tfRows=[{pid:'cloth',qty:24.4}];fatTfRender();});await expect(page.locator('#snsTransferPreview')).toContainText('عددًا صحيحًا');await expect(page.locator('#snsTransferConfirm')).toBeDisabled();expect(await page.evaluate(()=>db.products[0].bq.main)).toBe(24.4);
+// r115: في نشاط التنجيد الصنف العادي بيقبل كسور (طلب صاحب المحل). القاعدة دي لسه للأنشطة التانية
+test('fractional pieces explain the incorrect unit and never silently change current stock outside the fabric activity',async({page})=>{
+ await boot(page);await page.evaluate(()=>{snsSetActivity('supermarket');Object.assign(db.products[0],{qty:24.4,bq:{main:24.4,home:0},unit:'قطعة',byWeight:false});fatTransferModal('cloth');_tfRows=[{pid:'cloth',qty:24.4}];fatTfRender();});await expect(page.locator('#snsTransferPreview')).toContainText('عددًا صحيحًا');await expect(page.locator('#snsTransferConfirm')).toBeDisabled();expect(await page.evaluate(()=>db.products[0].bq.main)).toBe(24.4);
 });
 test('foam pricing explains generic-weight disabling and supports the separate weight pricing path',async({page})=>{
  await boot(page);await page.evaluate(()=>{Object.assign(db.products[0],{upholstery:{kind:'foam',density:30,kgPrice:100},unit:'م³',qty:1,bq:{main:1,home:0},price:3000});productForm('cloth');});await expect(page.locator('#f_byweight')).toBeDisabled();await expect(page.locator('#snsUnitGuide')).toContainText('الكثافة');
@@ -35,8 +36,8 @@ test('payment correction and advance recovery do not reverse the cash-flow sign'
 test('account switching cannot save or copy the old invoice draft into another organization',async({page})=>{
  await purchase(page);const result=await page.evaluate(()=>{snsCaptureInvoiceDraft();const before=localStorage.getItem(snsInvoiceDraftKey());CURRENT_ORG='another-org';CURRENT_UID='another-user';snsCaptureInvoiceDraft();saveInvoice();return {purchases:db.purchases.length,copied:localStorage.getItem(snsInvoiceDraftKey()),before:!!before};});expect(result).toEqual({purchases:0,copied:null,before:true});
 });
-test('catalog review flags fractional pieces without changing units or quantities',async({page})=>{
- await boot(page);const result=await page.evaluate(()=>{Object.assign(db.products[0],{qty:24.4,bq:{main:24.4,home:0},unit:'قطعة'});const issues=snsCatalogReviewRows().find(x=>x.product.id==='cloth').issues;return {issues,unit:db.products[0].unit,qty:db.products[0].qty};});expect(result.issues).toContain('fractionalPiece');expect(result).toMatchObject({unit:'قطعة',qty:24.4});
+test('catalog review flags fractional pieces without changing units or quantities outside the fabric activity',async({page})=>{
+ await boot(page);const result=await page.evaluate(()=>{snsSetActivity('supermarket');Object.assign(db.products[0],{qty:24.4,bq:{main:24.4,home:0},unit:'قطعة'});const issues=snsCatalogReviewRows().find(x=>x.product.id==='cloth').issues;return {issues,unit:db.products[0].unit,qty:db.products[0].qty};});expect(result.issues).toContain('fractionalPiece');expect(result).toMatchObject({unit:'قطعة',qty:24.4});
 });
 test('uncommitted stock-search edits cannot silently save the previously linked product',async({page})=>{
  await purchase(page);await page.locator('#invBody input[list="inv_stock_dl"]').fill('صنف مختلف لم يتم اختياره');await page.evaluate(()=>saveInvoice());expect(await page.evaluate(()=>({invoices:db.purchases.length,stock:db.products[0].qty}))).toEqual({invoices:0,stock:0});

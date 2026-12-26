@@ -52,7 +52,7 @@ begin
       or (not (old.data ? 'depositRefundId') and
         coalesce((old.data#>>'{deposit,amount}')::numeric,0)>coalesce((old.data->>'depositApplied')::numeric,0))
     ) then
-      raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Close the reservation and refund any unused advance before removing it.';
+      raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='Close the reservation and refund any unused advance before removing it.';
     end if;
     if old.kind<>'products' then return null; end if;
     target_org:=old.org_id;
@@ -61,7 +61,7 @@ begin
     if tg_op='UPDATE' and old.kind='heldSales' and old.data->>'type'='stockHold' then
       if (new.data-array['status','closedAt','saleId','saleIds','stock','remaining','depositApplied','depositRefundId'])
         is distinct from (old.data-array['status','closedAt','saleId','saleIds','stock','remaining','depositApplied','depositRefundId']) then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Original reservation details cannot change.';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='Original reservation details cannot change.';
       end if;
       old_applied:=coalesce((old.data->>'depositApplied')::numeric,0);
       new_applied:=coalesce((new.data->>'depositApplied')::numeric,0);
@@ -73,17 +73,17 @@ begin
             union all select 1 from public.org_members m where m.org_id=old.org_id and m.user_id=auth.uid() and m.role='manager') or
           not public.sns_reservation_advance_entry_valid(old.org_id,old.local_id,old.data->>'branch',
             new.data->>'depositRefundId',old.data#>>'{deposit,account}',deposit_amount-old_applied,'out') then
-          raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The reservation refund and its payment could not be verified.';
+          raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='The reservation refund and its payment could not be verified.';
         end if;
         return null;
       end if;
       if old.data->>'status' is distinct from 'active' or
         new.data->'depositRefundId' is distinct from old.data->'depositRefundId' then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Only an active reservation can be changed.';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='Only an active reservation can be changed.';
       end if;
       if new.data->>'status'='cancelled' then
         if (new.data-array['status','closedAt']) is distinct from (old.data-array['status','closedAt']) then
-          raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Cancellation cannot change amounts or stock.';
+          raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='Cancellation cannot change amounts or stock.';
         end if;
         return null;
       end if;
@@ -94,7 +94,7 @@ begin
         coalesce(new.data->>'saleId','')='' or
         coalesce(old.data->'saleIds','[]'::jsonb) ? (new.data->>'saleId') or
         new.data->'saleIds' is distinct from (coalesce(old.data->'saleIds','[]'::jsonb)||pg_catalog.jsonb_build_array(new.data->>'saleId')) then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The reservation expired or is missing a new invoice.';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='The reservation expired or is missing a new invoice.';
       end if;
       select r.data into invoice from public.v2_records r where r.org_id=old.org_id and r.kind='sales'
         and r.local_id=new.data->>'saleId' and r.data->>'stockHoldId'=old.local_id
@@ -104,7 +104,7 @@ begin
       if pg_catalog.jsonb_typeof(used) is distinct from 'array' or
         pg_catalog.jsonb_typeof(new.data->'stock') is distinct from 'array' or
         pg_catalog.jsonb_typeof(new.data->'remaining') is distinct from 'array' then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The invoice does not show the quantities released from the reservation.';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='The invoice does not show the quantities released from the reservation.';
       end if;
       if pg_catalog.jsonb_array_length(used)<1 or
         (new.data->>'status'='sold') is distinct from (pg_catalog.jsonb_array_length(new.data->'stock')=0) or
@@ -126,7 +126,7 @@ begin
           )
           select 1 from quantities group by pid having abs(sum(delta))>0.000000001
         ) then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='The invoice does not match the stock or advance remaining on the reservation.';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='The invoice does not match the stock or advance remaining on the reservation.';
       end if;
     end if;
 
@@ -178,7 +178,7 @@ begin
     where holds.qty>least(coalesce((p.data->'bq'->>holds.branch)::numeric,0),coalesce((p.data->>'qty')::numeric,0))+0.000000001
        or (select sum(other.qty) from holds other where other.pid=holds.pid)>coalesce((p.data->>'qty')::numeric,0)+0.000000001
   ) then
-    raise exception 'SNS_SYNC_CONFLICT' using errcode='40001', detail='Reserved stock is no longer available.';
+    raise exception 'SNS_SYNC_CONFLICT' using errcode='P0001', detail='Reserved stock is no longer available.';
   end if;
   return null;
 end;

@@ -4,7 +4,7 @@ const { defineConfig } = require("@playwright/test");
 
 // لو فيه Chromium متثبّت مسبقًا في البيئة (زي بيئة التطوير دي) استخدمه بدل ما
 // Playwright يحاول ينزّل نسخة جديدة تتطابق مع رقم إصدار الـ npm package بالظبط.
-const preinstalled = ["/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium/chrome-linux/chrome"]
+const preinstalled = ["/opt/pw-browsers/chromium", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium/chrome-linux/chrome"]
   .find((p) => fs.existsSync(p));
 
 module.exports = defineConfig({

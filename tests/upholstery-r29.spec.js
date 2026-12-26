@@ -811,10 +811,14 @@ test('piece quantities are not silently rounded and a fixed discount stays fixed
   await expect(page.locator('#snsPickerConfirm')).toBeDisabled();
   await page.evaluate(()=>{closeModal();posTap('trim');});
   const quantity=page.locator('#pickQty'),add=page.locator('#snsPickerConfirm');
-  for(const invalid of ['0','-1','1.5']){
+  for(const invalid of ['0','-1']){
     await quantity.fill(invalid);
     await expect(add).toBeDisabled();
   }
+  // r115 (طلب صاحب المحل): 1.5 قطعة بقت كمية سليمة في محل الأقمشة، ومحسوبة صح من غير تقريب
+  await quantity.fill('1.5');
+  await expect(add).toBeEnabled();
+  await expect(page.locator('#pickInfo')).toContainText('60.00');
   await quantity.fill('2');
   await page.locator('#pickDisc').fill('10');
   await expect(page.locator('#pickInfo')).toContainText('70.00');

@@ -127,7 +127,7 @@ begin
     raise exception 'SNS_BALANCE_FORBIDDEN' using errcode='42501';
   end if;
   if p_kind is null or p_kind not in ('customers','suppliers') or p_mode is null
-    or p_mode not in ('opening','replace','adjust') or p_date is null or p_date>current_date
+    or p_mode not in ('opening','replace','adjust') or p_date is null or p_date>(statement_timestamp() at time zone 'Africa/Cairo')::date
     or length(batch_reference) not between 3 and 100 or jsonb_typeof(p_rows) is distinct from 'array'
     or jsonb_array_length(p_rows) not between 1 and 500 then
     raise exception 'SNS_BALANCE_INVALID' using errcode='22023';
@@ -195,7 +195,7 @@ begin
     if before_row is not null and (jsonb_typeof(entry->'expected') is distinct from 'number'
       or current_balance<>(entry->>'expected')::numeric
       or coalesce(before_row#>>'{partyBalance,ref}','')<>coalesce(entry->>'expectedRef','')) then
-      raise exception 'SNS_BALANCE_STALE' using errcode='40001';
+      raise exception 'SNS_BALANCE_STALE' using errcode = 'P0001';
     end if;
 
     previous_net:=side*current_balance;

@@ -19,6 +19,10 @@ const entry=(kind,data,base=null)=>({kind,local_id:data.id,data,base});const bat
  assert.equal(owner.evalJs("findSupplier('advance').balance"),-60);assert.equal(owner.evalJs('cashBalance()'),-60);assert.equal(owner.evalJs("fatCashFlow('','').net"),-60);assert.equal(owner.evalJs("snsPartyStatementRows('supplier',findSupplier('advance')).reduce((sum,row)=>sum+row.credit-row.debit,0)"),-60);assert.equal(owner.evalJs("fatTrialBalance('','').balanced"),true);
  console.log('PASS dated advance100/refund40: supplier advance60, cash-60, statement and ledger reconcile');
  const read=async(kind,id)=>(await pg.query('select data from public.v2_records where org_id=$1 and kind=$2 and local_id=$3',[ids.mainShop,kind,id])).rows[0].data;
+ {const advance=owner.call(()=>db.cash.find(row=>row.supplierFinance?.action==='advance'));assert.ok(advance.voucherNo>0);assert.equal(advance.voucherBalanceBefore,0);assert.equal(advance.voucherBalanceAfter,-100);
+  const stored=(await pg.query("select data from public.v2_records where org_id=$1 and kind='cash' and data#>>'{supplierFinance,action}'='advance'",[ids.mainShop])).rows[0].data;assert.equal(stored.voucherNo,advance.voucherNo);
+  assert.equal(owner.evalJs("db.cash.find(row=>row.supplierFinance?.action==='advanceRefund').voucherNo"),undefined);
+  console.log('PASS r93 supplier advance carries payment voucher #'+advance.voucherNo+' through the r76 server guard; refund has none');}
  const party=await read('suppliers','advance'),move=owner.call(()=>db.cash.find(row=>row.supplierFinance?.action==='advanceRefund'));
  const forged={...JSON.parse(JSON.stringify(move)),id:'forged76',amount:70,supplierFinance:{...JSON.parse(JSON.stringify(move.supplierFinance)),beforeBalance:-60,afterBalance:10},postingLines:[{code:'1100',debit:70,credit:0},{code:'2100',debit:0,credit:70}]};
  const req=batch([entry('suppliers',{...party,balance:10},party),entry('cash',forged)]);

@@ -1,0 +1,120 @@
+const { test, expect } = require('@playwright/test');
+test.use({ serviceWorkers: 'block', timezoneId: 'Africa/Cairo' });
+// r126 — الناقص من فحص الأقمشة. المنطق متختبر في tools/test-*-r126.js
+async function openShop(page){
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route(/^https?:\/\/(?!localhost[:/])/,route=>route.abort());
+  await page.addInitScript(()=>{localStorage.setItem('fat_mode','online');localStorage.setItem('fat_nav_nudged','1');});
+  await page.route('**/vendor/supabase.min.js',route=>route.fulfill({contentType:'application/javascript',
+    body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}})};"}));
+  await page.goto('/index.html');await expect(page.locator('#landing')).toBeVisible();
+  await page.evaluate(()=>{hideLanding();hideAuthScreen();migrate();snsSetActivity('upholstery');
+    Object.assign(db.settings,{company:'أقمشة النور',role:'manager',cashierMustShift:false,termsAccepted:true,_guideShown:true,activeBranch:'main',vat:0});
+    db.branches=[{id:'main',name:'الفرع الرئيسي'},{id:'home',name:'مخزن البيت'}];SUB={plan:'pro',status:'active'};
+    db.products=[{id:'fm',name:'فوم أصفر',unit:'لوح',qty:50,bq:{main:40,home:10},cost:130,price:150}];
+    db.customers=[{id:'w',name:'ورشة الأمل',phone:'01100000000',balance:0},{id:'late',name:'ورشة متأخرة',phone:'01100000001',balance:150}];
+    const sale=(id,no,cid,name,total,due,dueDate,pm)=>({id,no,date:today(),ts:new Date().toISOString(),sub:total,disc:0,vat:0,vatP:0,customerId:cid,customerName:name,total,paidAmount:total-due,dueAmount:due,dueDate,payMethod:pm,branch:'main',acct:'cash',
+      items:[{pid:'fm',name:'فوم أصفر',qty:total/150,price:150,cost:130}],posting:{date:today(),lines:[{code:'1100',debit:total-due,credit:0},{code:'1300',debit:due,credit:0},{code:'4100',debit:0,credit:total}]}});
+    db.sales=[sale('s1',1,'w','ورشة الأمل',600,0,'','cash'),sale('s2',2,'late','ورشة متأخرة',150,150,'2020-01-01','credit')];
+    db.cash=[{id:'open',type:'in',amount:5000,note:'رصيد أول',date:today(),acct:'cash'}];
+    window.__realConfirm=window.confirmBox;window.confirmBox=async()=>true;_rebuildCustIdx();_rebuildProdIdx();applyBrand();applyLang();go('sales');});
+  return errors;
+}
+const shots=async(page,name,locator)=>{
+  for(const [w,theme] of [[390,'light'],[390,'dark'],[1280,'light'],[1280,'dark']]){
+    await page.setViewportSize({width:w,height:w===390?844:900});
+    await page.evaluate(t=>{document.body.classList.toggle('dark',t==='dark');document.getElementById('toast').className='toast';},theme);await page.waitForTimeout(120);
+    await (locator||page).screenshot({path:`review-evidence/r126-${name}-${w}-${theme}.png`});
+  }
+  await page.evaluate(()=>document.body.classList.remove('dark'));await page.setViewportSize({width:390,height:844});
+};
+const english=async locator=>(await locator.innerText()).match(/[A-Za-z]{2,}/g)||[];
+const big=async locator=>{for(const el of await locator.all()){if(!await el.isVisible())continue;const b=await el.boundingBox();expect(b.height).toBeGreaterThanOrEqual(43.5);}};
+
+test('return on a paid invoice offers cash or credit on account',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{returnForm('sale','s1');retLines[0].ret=1;calcRet();});
+  const box=page.locator('[data-return-credit]');await expect(box).toContainText('خليه رصيد على حسابه');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await big(box.locator('label'));
+  await shots(page,'return-credit',page.locator('#modal'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('credit sale to a workshop with overdue invoices asks first',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{window.confirmBox=window.__realConfirm;go('pos');cart=[{lid:uid(),pid:'fm',qty:1}];renderCart();
+    const s=document.getElementById('posCustomer');s.value='late';s.dispatchEvent(new Event('change',{bubbles:true}));
+    const p=document.getElementById('posPay');p.value='credit';p.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.evaluate(()=>{window.__n=db.sales.length;posCheckout();});
+  const dialog=page.locator('#confirmBg.open, .sns-confirm, [role=alertdialog], #modalBg.open').first();
+  await expect(page.getByText('تكمل البيع آجل برضه؟')).toBeVisible();
+  expect(await page.evaluate(()=>db.sales.length-window.__n)).toBe(0);
+  await shots(page,'overdue-confirm');
+  expect(errors).toEqual([]);
+});
+
+test('deliver later: clear name and a printable delivery note with delivered and remaining',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{
+    db.heldSales=[{id:'hold-abc12345',type:SNS_STOCK_HOLD,status:'active',branch:'main',at:new Date().toISOString(),expiresAt:'2099-01-31T00:00:00Z',
+      customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',qty:10,price:150},{pid:'fm',qty:2,price:150}],remaining:[4,2],stock:[{pid:'fm',qty:6}],
+      deposit:{amount:500,account:'cash',cashId:'dep'},depositApplied:300}];
+    db.sales.push({id:'s9',no:9,date:today(),ts:new Date().toISOString(),customerId:'w',customerName:'ورشة الأمل',total:900,sub:900,disc:0,vat:0,vatP:0,paidAmount:900,dueAmount:0,payMethod:'cash',branch:'main',stockHoldId:'hold-abc12345',stockHoldAdvance:300,items:[{pid:'fm',name:'فوم أصفر',qty:6,price:150,cost:130}]});
+    go('pos');});
+  await expect(page.locator('#topActions')).toContainText('حجز وتسليم بعدين');
+  await page.evaluate(()=>snsStockHoldList());
+  await expect(page.locator('[data-hold-explain]')).toContainText('هيستلمها بعدين أو على دفعات');
+  await page.evaluate(()=>snsStockHoldDetails('hold-abc12345'));
+  await page.getByRole('button',{name:/إذن تسليم/}).click();
+  const note=page.locator('[data-delivery-note]');
+  await expect(note).toContainText('إذن تسليم');await expect(note).toContainText('ورشة الأمل');
+  const cells=await note.locator('tbody tr').first().locator('td').allInnerTexts();
+  expect(cells.slice(1)).toEqual(['10','6','4']);
+  await expect(note).toContainText('#9');await expect(note).toContainText('العربون');await expect(note).toContainText('الفاضل محجوز للعميل لحد');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await big(page.locator('#modal .modal-f button'));
+  await shots(page,'delivery-note',page.locator('#modal'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('sale return can go into another warehouse: clear picker and hint',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>returnForm('sale','s1'));
+  const field=page.locator('[data-sale-return-warehouse]');
+  await expect(field).toContainText('البضاعة المرتجعة تدخل مخزن');
+  await expect(page.locator('#snsSaleReturnWarehouseHint')).toContainText('نفس مخزن الفاتورة');
+  await page.locator('#snsSaleReturnWarehouse').selectOption('home');
+  await expect(page.locator('#snsSaleReturnWarehouseHint')).toContainText('البضاعة هتدخل «مخزن البيت»');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  expect((await page.locator('#snsSaleReturnWarehouse').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await shots(page,'sale-return-warehouse',page.locator('#modal'));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('quotes: validity in the list and a price-change notice before converting',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{
+    db.quotes=[{id:'q1',no:1,date:today(),validDays:7,validUntil:snsDateAddDays(today(),7),customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',name:'فوم أصفر',qty:2,price:150,listPrice:150}],sub:300,disc:0,vat:0,vatP:0,total:300,status:'open'},
+      {id:'q2',no:2,date:snsDateAddDays(today(),-10),validDays:7,validUntil:snsDateAddDays(today(),-3),customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',name:'فوم أصفر',qty:1,price:150,listPrice:150}],sub:150,disc:0,vat:0,vatP:0,total:150,status:'open'}];
+    findProduct('fm').price=170;go('quotes');});
+  await expect(page.locator('[data-quote-valid]')).toContainText('لحد');
+  await expect(page.locator('[data-quote-expired]')).toContainText('انتهى');
+  await shots(page,'quotes-validity');
+  await page.evaluate(()=>viewQuote('q1'));
+  await expect(page.locator('[data-quote-price-change]')).toContainText('في العرض 150.00');
+  await expect(page.locator('[data-quote-validity]')).toContainText('العرض ساري لحد');
+  expect(await english(page.locator('#modal'))).toEqual([]);
+  await shots(page,'quote-price-change',page.locator('#modal'));
+  await page.evaluate(()=>{closeModal();window.confirmBox=window.__realConfirm;convertQuote('q2');});
+  await expect(page.locator('#dlg')).toContainText('العرض انتهى يوم');
+  await expect(page.locator('#dlg')).toContainText('بأسعار العرض زي ما هي');
+  await shots(page,'quote-convert-ask',page.locator('#dlg'));
+  await page.locator('#dlgNo').click();
+  expect(await page.evaluate(()=>db.quotes.find(q=>q.id==='q2').status)).toBe('open');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+});

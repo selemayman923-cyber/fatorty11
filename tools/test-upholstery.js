@@ -379,13 +379,15 @@ await ev(()=>saveProduct());
 const fibre=ev(()=>db.products.at(-1).id);
 ev(fibre=>{go('pos');posTap(fibre);},fibre);
 input('pickCartons','2');
-input('pickGrams','500');
+// r123: نشاط التنجيد بيدخل الوزن بالكيلو
+assert.equal(el('pickWeightUnit').value,'kg');
+input('pickGrams','0.5');
 ev(()=>pickerConfirm());
 assert.equal(ev(()=>cart[0].qty),9.5);
 assert.equal(ev(()=>posCalc().total),237.5);
 ev(fibre=>openItemPicker(fibre,cart[0].lid),fibre);
 assert.equal(el('pickCartons').value,'2');
-assert.equal(el('pickGrams').value,'500');
+assert.equal(el('pickGrams').value,'0.5');
 ev(()=>pickerConfirm());
 await ev(()=>posCheckout());
 assert.equal(ev(fibre=>fatBQOf(findProduct(fibre),'main'),fibre),10.5);

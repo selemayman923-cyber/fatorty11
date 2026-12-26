@@ -189,8 +189,11 @@ test('admin previews subtracting arbitrary days and saves the previewed change w
   await save.click();
   await expect(form).toBeHidden();
   const requests=await page.evaluate(()=>adminFixtures.calls.filter(([name])=>name==='sns_admin_subscription_days').map(([,args])=>args));
-  expect(requests).toHaveLength(3);
-  expect(requests[2]).toMatchObject({p_org:'org-1',p_mode:'subtract',p_days:8,p_reason:'تصحيح المدة',p_expected_status:'active'});
-  expect(requests[2].p_preview_at).toEqual(expect.any(String));
+  // r111: المعاينة بتشتغل لوحدها كمان بعد الكتابة، فعدد المعاينات ممكن يزيد؛ المهم إن الحفظ واحد بس وعلى آخر قيمة
+  const saves=requests.filter(r=>r.p_preview_at);
+  expect(saves).toHaveLength(1);
+  expect(saves[0]).toMatchObject({p_org:'org-1',p_mode:'subtract',p_days:8,p_reason:'تصحيح المدة',p_expected_status:'active'});
+  expect(saves[0].p_preview_at).toEqual(expect.any(String));
+  expect(requests.filter(r=>!r.p_preview_at).every(r=>[7,8].includes(r.p_days))).toBe(true);
   expect(errors).toEqual([]);
 });

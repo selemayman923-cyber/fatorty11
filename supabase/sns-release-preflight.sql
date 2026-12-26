@@ -40,4 +40,11 @@ FROM public.orgs o LEFT JOIN public.subscriptions s ON s.org_id=o.id;
 SELECT plan::text,status::text,count(*) AS rows
 FROM public.subscriptions GROUP BY plan,status ORDER BY plan,status;
 
+-- r119: أي دالة بترفض برقم 40001 بتخلّي الخادم يعيد الطلب لوحده للأبد (حادثة 21 ديسمبر).
+-- لازم النتيجة دي تكون فاضية قبل أي نسخة.
+SELECT p.oid::regprocedure AS function_that_makes_server_retry
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.prosrc ~* 'errcode\s*=\s*''40001'''
+ORDER BY 1;
+
 COMMIT;

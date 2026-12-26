@@ -1,0 +1,33 @@
+{
+  "environment": "Local Chromium, desktop; no WAN/mobile-device claim",
+  "domContentLoaded": 290.5,
+  "products": 5000,
+  "sales": 10000,
+  "measurements": {
+    "product-table-render": {
+      "medianMs": 48.80000000000291,
+      "minMs": 42.09999999999127,
+      "maxMs": 54.89999999999418
+    },
+    "sale-list-render": {
+      "medianMs": 28.80000000000291,
+      "minMs": 21.5,
+      "maxMs": 53.09999999999127
+    },
+    "invoice-search": {
+      "medianMs": 3.1999999999970896,
+      "minMs": 2,
+      "maxMs": 6
+    },
+    "trial-balance-10000-sales": {
+      "medianMs": 9.19999999999709,
+      "minMs": 4.600000000005821,
+      "maxMs": 11.19999999999709
+    },
+    "sku-lookup-5000": {
+      "medianMs": 0,
+      "minMs": 0,
+      "maxMs": 0
+    }
+  }
+}

@@ -45,14 +45,14 @@ begin
       select 1 from jsonb_each(draft.counts) item
       left join public.v2_records product on product.org_id=p_org and product.kind='products' and product.local_id=item.key
       where product.id is null or coalesce((product.data->'bq'->>p_branch)::numeric,0) is distinct from item.value::numeric
-    ) then raise exception 'SNS_DRAFT_STALE' using errcode='40001'; end if;
+    ) then raise exception 'SNS_DRAFT_STALE' using errcode = 'P0001'; end if;
     delete from public.sns_count_drafts where org_id=p_org and branch_id=p_branch;
     return jsonb_build_object('finished',true);
   end if;
   if p_action is distinct from 'save' or jsonb_typeof(p_counts) is distinct from 'object' then
     raise exception 'SNS_DRAFT_INVALID';
   end if;
-  if draft.version is distinct from p_version then raise exception 'SNS_DRAFT_STALE' using errcode='40001'; end if;
+  if draft.version is distinct from p_version then raise exception 'SNS_DRAFT_STALE' using errcode = 'P0001'; end if;
   if p_counts='{}'::jsonb or octet_length(p_counts::text)>120000 or exists (
     select 1 from jsonb_each(p_counts) item
      where case when jsonb_typeof(item.value)<>'number' then true
@@ -131,7 +131,7 @@ begin
     if not found or draft.version::text is distinct from new.data->>'sharedDraftVersion' or
       exists(select 1 from jsonb_array_elements(new.data->'items') item
         where draft.counts->(item->>'pid') is distinct from item->'actual') then
-      raise exception 'SNS_DRAFT_STALE' using errcode='40001';
+      raise exception 'SNS_DRAFT_STALE' using errcode = 'P0001';
     end if;
     delete from public.sns_count_drafts where org_id=new.org_id and branch_id=draft.branch_id;
   end if;

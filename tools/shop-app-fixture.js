@@ -19,11 +19,30 @@ function createShopApp(pg, actor, role) {
       onAuthStateChange: () => {},
     },
     from(table) {
-      let filter;
+      let filter, kind;
       const select = {
         select: () => select,
-        eq(column, value) { assert.equal(column, table === 'plan_limits' ? 'plan' : 'org_id'); filter = value; return select; },
+        eq(column, value) {
+          // r87: إعادة المحاولة بعد تعارض بتقرأ سجلات صنف/عميل معيّنة من الخادم
+          if (table === 'v2_records' && column === 'kind') { kind = value; return select; }
+          assert.equal(column, table === 'plan_limits' ? 'plan' : 'org_id'); filter = value; return select;
+        },
+        async in(column, values) {
+          assert.equal(table, 'v2_records'); assert.equal(column, 'local_id'); assert.ok(kind);
+          return asActor(pg, actor, async tx => ({ data: (await tx.query(
+            'select local_id,data from public.v2_records where org_id=$1 and kind=$2 and local_id = any($3::text[])', [filter, kind, values],
+          )).rows }));
+        },
         order() { return select; },
+        // r119: علامة التغيير الخفيفة قبل السحب التلقائي (عدد السجلات + آخر تعديل)
+        async limit(n) {
+          assert.equal(table, 'v2_records'); assert.equal(n, 1);
+          if (cloudReadError) return { error: cloudReadError };
+          return asActor(pg, actor, async tx => {
+            const row = (await tx.query('select count(*)::int as n, max(updated_at) as at from public.v2_records where org_id=$1', [filter])).rows[0];
+            return { data: row.n ? [{ updated_at: new Date(row.at).toISOString() }] : [], count: row.n };
+          });
+        },
         async range(first, last) {
           assert.equal(table, 'v2_records');
           if (cloudReadError) return { error: cloudReadError };
@@ -34,7 +53,7 @@ function createShopApp(pg, actor, role) {
         },
         async maybeSingle() {
           const query = {
-            v2_settings: 'select data from public.v2_settings where org_id=$1',
+            v2_settings: 'select data, updated_at from public.v2_settings where org_id=$1',
             subscriptions: 'select plan,status,expires_at from public.subscriptions where org_id=$1',
             plan_limits: 'select max_users,max_products,max_branches from public.plan_limits where plan=$1',
           }[table];
@@ -47,7 +66,22 @@ function createShopApp(pg, actor, role) {
     async rpc(name, request) {
       if(['sns_can_manage_party_balances','sns_can_post_staff_finance'].includes(name))return asActor(pg,actor,async tx=>({data:(await tx.query('select public.'+name+'($1) as allowed',[request.p_org])).rows[0].allowed}));
       if(name==='sns_supplier_finance_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_supplier_finance_ready() as version')).rows[0].version}));
+      // PostgREST returns numeric columns as JSON numbers; PGlite returns strings.
+      if(name==='sns_warehouse_availability')return asActor(pg,actor,async tx=>({data:(await tx.query('select * from public.sns_warehouse_availability($1,$2)',[request.p_org,request.p_product])).rows
+        .map(row=>({branch_id:row.branch_id,on_hand:Number(row.on_hand),reserved:Number(row.reserved),available:Number(row.available)}))})).catch(error=>({error}));
       if(name==='sns_stock_events_ready')return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_stock_events_ready() as version')).rows[0].version}));
+      if(name==='sns_warehouse_request'||name==='sns_warehouse_transit'){
+        // r84: طلبات المخازن والشحن بين أكتر من جهاز على نفس قاعدة البيانات
+        const keys=Object.keys(request).filter(key=>request[key]!==undefined);
+        const types={p_org:'uuid',p_request:'uuid',p_operation:'uuid',p_quantity:'numeric'};
+        const sql='select public.'+name+'('+keys.map((key,i)=>key+'=>$'+(i+1)+'::'+(types[key]||'text')).join(',')+') as data';
+        return asActor(pg,actor,async tx=>({data:(await tx.query(sql,keys.map(key=>request[key]))).rows[0].data})).catch(error=>({error}));
+      }
+      if(name==='sns_apply_party_balances'){
+        // r116: «تصفية / تسوية الحساب» بتستخدم نفس دالة مطابقة الأرصدة على الخادم
+        return asActor(pg,actor,async tx=>({data:(await tx.query('select public.sns_apply_party_balances($1::uuid,$2::text,$3::date,$4::text,$5::text,$6::text,$7::jsonb) as data',
+          [request.p_org,request.p_kind,request.p_date,request.p_reference,request.p_mode,request.p_counterpart,JSON.stringify(request.p_rows)])).rows[0].data})).catch(error=>({error}));
+      }
       assert.equal(name, 'sns_apply_changes_checked');
       try {
         lastBatch = JSON.parse(JSON.stringify(request));
@@ -73,7 +107,7 @@ function createShopApp(pg, actor, role) {
       window.TextEncoder=TextEncoder;
       window.structuredClone=structuredClone;
       window.localStorage.setItem('fat_mode', 'online');
-      window.supabase = { createClient: () => client };
+      window.supabase = { createClient: (...args) => { window.__snsCreateClientArgs = args; return client; } };
       window.scrollTo = () => {};
       Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
       window.Date = class FixedDate extends Date {

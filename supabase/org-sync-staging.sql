@@ -113,7 +113,7 @@ begin
       raise exception 'SNS_SYNC_FORBIDDEN' using errcode = '42501';
     end if;
     if current_data is distinct from nullif(entry->'base', 'null'::jsonb) then
-      raise exception 'SNS_SYNC_CONFLICT' using errcode = '40001';
+      raise exception 'SNS_SYNC_CONFLICT' using errcode = 'P0001';
     end if;
     delete from public.v2_records v where v.org_id = p_org and v.id = (entry->>'id')::uuid;
   end loop;
@@ -160,7 +160,7 @@ begin
       end if;
     end if;
     if current_data is distinct from nullif(entry->'base', 'null'::jsonb) then
-      raise exception 'SNS_SYNC_CONFLICT' using errcode = '40001';
+      raise exception 'SNS_SYNC_CONFLICT' using errcode = 'P0001';
     end if;
     if actor_role = 'cashier' and record_kind = 'sales' and current_data is not null
       and (current_data - array['updatedAt','_dev','paidAmount','dueAmount','settlementRefs','installments','salesEmp','salesEmpName','commRate','commAmt','promoApplied','promoVal','tierBonusPts','loyTier','tip'])
@@ -170,7 +170,7 @@ begin
     if current_data is null and record_kind in ('sales','purchases') and next_data ? 'no'
       and exists (select 1 from public.v2_records v where v.org_id = p_org
         and v.kind = record_kind and v.data->>'no' = next_data->>'no') then
-      raise exception 'SNS_SYNC_CONFLICT' using errcode = '40001';
+      raise exception 'SNS_SYNC_CONFLICT' using errcode = 'P0001';
     end if;
     if current_data is null and record_kind in ('products','branches') then
       if record_kind = 'products' then
@@ -205,7 +205,7 @@ begin
     if old_settings is distinct from next_settings then
       if (case when actor_role = 'manager' then old_settings else old_settings->'seq' end)
         is distinct from (case when actor_role = 'manager' then p_settings_base else p_settings_base->'seq' end) then
-        raise exception 'SNS_SYNC_CONFLICT' using errcode = '40001';
+        raise exception 'SNS_SYNC_CONFLICT' using errcode = 'P0001';
       end if;
       insert into public.v2_settings(user_id,org_id,data,updated_at)
       values (actor,p_org,next_settings,now())
