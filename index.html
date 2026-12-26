@@ -2426,6 +2426,37 @@ let V2_CONFLICT_ORG=null;
 const SNS_SYNC_BACKOFF_MS=[60000,120000,300000,600000,900000];
 const snsSyncBackoff={fails:0,until:0};
 function snsSyncBackingOff(){return snsSyncBackoff.until>Date.now();}
+/* r138: رسالة عربي لكل رفض من الخادم: إيه اللي حصل، والتغيير محفوظ على الجهاز، وتعمل إيه */
+const SNS_SYNC_HANDLED_CODES=new Set(['SNS_INVALID_SETTLEMENT','SNS_INVALID_POSTING','SNS_POSTED_INVOICE_IMMUTABLE','SNS_ACCOUNTING_PERIOD_LOCKED',
+  'SNS_BALANCE_FORBIDDEN','SNS_BALANCE_MOVEMENT_REQUIRED','SNS_SUPPLIER_INVOICE_DUPLICATE','SNS_DRAFT_STALE','SNS_TRANSIT_STOCK',
+  'SNS_PURCHASE_OWNER_REQUIRED','SNS_SALE_CORRECTION_ROLE_REQUIRED','SNS_SYNC_CONFLICT','SNS_OUTBOX_STORAGE_FULL']);
+function snsServerErrorText(code){
+  const kept=L(' التغيير محفوظ على الجهاز.',' The change is kept on this device.');
+  const exact={
+    SNS_SYNC_FORBIDDEN:L('الحساب ده مالوش صلاحية يحفظ التغيير ده (زي الإعدادات أو المخازن).','This account cannot save this change (such as settings or warehouses).')+kept+L(' اطلب من صاحب المحل يعمله.',' Ask the owner to do it.'),
+    SNS_STOCK_NEGATIVE_OR_INVALID:L('الخادم رفض لأن رصيد صنف كان هيبقى بالسالب.','Rejected: an item would go below zero.')+kept+L(' دوس «حدّث الرصيد» وراجع الكمية.',' Refresh stock and check the quantity.'),
+    SNS_STOCK_DISTRIBUTION_MISMATCH:L('توزيع صنف على المخازن مش مساوي لرصيده.','An item\'s warehouse split does not add up to its stock.')+kept+L(' افتح «إدارة رصيد الصنف» وصحّحه.',' Open item stock management and fix it.'),
+    SNS_STOCK_UNKNOWN_WAREHOUSE:L('فيه حركة على مخزن مش موجود.','A movement points to a warehouse that does not exist.')+kept+L(' راجع المخازن من «إدارة المخازن».',' Review warehouses.'),
+    SNS_STOCK_FORBIDDEN_BRANCH:L('أمين المخزن يقدر يغيّر رصيد مخزنه بس.','A stockkeeper can only change their own warehouse.')+kept+L(' اطلب تحويل من صاحب المحل.',' Ask the owner for a transfer.'),
+    SNS_INVALID_STOCK_HOLD:L('بيانات الحجز ده مش مظبوطة.','This reservation has invalid details.')+kept+L(' افتح الحجز وراجع الكميات والعربون.',' Open it and check quantities and deposit.'),
+    SNS_REQUEST_FORBIDDEN:L('مالكش صلاحية على طلب المخزن ده.','You cannot act on this warehouse request.')+L(' اطلب من صاحب المحل.',' Ask the owner.'),
+    SNS_AVAILABILITY_FORBIDDEN:L('مالكش صلاحية تشوف رصيد المخازن التانية.','You cannot view other warehouses.')+L(' اطلب من صاحب المحل.',' Ask the owner.'),
+  };
+  if(exact[code])return exact[code];
+  if(/^SNS_SUPPLIER_FINANCE_/.test(code))return L('سداد أو تسوية المورد دي محتاجة مراجعة: المبلغ أو الحساب أو الفاتورة مش متطابقين، أو العملية لصاحب المحل.','This supplier payment needs review: amount, account or invoice do not match, or it is for the owner.')+kept+L(' افتح كشف المورد وراجعه.',' Open the supplier statement.');
+  if(/^SNS_STAFF_/.test(code))return L('حركة الموظف (سلفة أو مرتب أو مصروف) محتاجة مراجعة أو صلاحية صاحب المحل.','This staff movement (advance, payroll or expense) needs review or the owner.')+kept+L(' راجعها من شاشة الموظفين.',' Review it from the staff screen.');
+  if(/^SNS_DRAFT_/.test(code))return L('مسودة الجرد اتغيرت أو مالكش صلاحية عليها.','The shared count changed or is not yours to edit.')+L(' حدّث الشاشة وحاول تاني.',' Refresh and try again.');
+  if(/^SNS_BILLING_/.test(code))return L('فيه مشكلة في بيانات الاشتراك.','There is a subscription data problem.')+L(' كلّم الدعم.',' Contact support.');
+  if(/^SNS_BALANCE_/.test(code))return L('تعديل رصيد العميل أو المورد ده اترفض.','This balance change was rejected.')+kept+L(' راجع المستند، أو خلّي صاحب المحل يعمل التسوية.',' Review the document or let the owner post it.');
+  return L('الخادم رفض الحفظ لسبب مش متوقع.','The server rejected the save for an unexpected reason.')+kept+L(' افتح «مهامي والمتابعة» ← «الحفظ والمزامنة»، ولو فضلت كلّم الدعم.',' Open My work → Saving and sync, then contact support if it stays.');
+}
+const snsServerErrorShown={};
+function snsServerErrorToast(code){
+  if(Date.now()-(snsServerErrorShown[code]||0)<600000)return; // مرة كل 10 دقايق لنفس السبب
+  snsServerErrorShown[code]=Date.now();
+  try{console.warn('server rejected',code);}catch(_){}
+  toast('⚠️ '+snsServerErrorText(code),'err');
+}
 function snsSyncFailed(){
   const wait=SNS_SYNC_BACKOFF_MS[Math.min(snsSyncBackoff.fails,SNS_SYNC_BACKOFF_MS.length-1)];
   snsSyncBackoff.fails++;snsSyncBackoff.until=Date.now()+wait;return wait;
@@ -2681,6 +2712,8 @@ async function save(){
           `"${short.name}" was oversold by two offline devices (${branchName(short.branch)}, short ${short.missing}). This device's sales are kept here and waiting — ask the manager to review stock.`),'err');
         else toast(L('فيه تغيير من جهاز تاني. راجع المزامنة قبل ما تعيد العملية.','Another device made changes. Review sync before repeating this operation.'),'err');
       }
+      // r138: أي رفض تاني من الخادم (SNS_*) كان بيعدّي من غير ولا كلمة. دلوقتي جملة عربي: إيه اللي حصل وتعمل إيه
+      if(/^SNS_[A-Z_]+$/.test(String(e.message||''))&&!SNS_SYNC_HANDLED_CODES.has(e.message))snsServerErrorToast(e.message);
       // r119: فشل مش تعارض ولا اشتراك (خادم واقع، شبكة، طلب اتقطع) → المحاولة التلقائية الجاية تستنى أطول
       if(V2_CONFLICT_ORG!==org&&e.message!=='SUB_EXPIRED')snsSyncFailed();
       console.warn('sync error',e);
@@ -13903,11 +13936,14 @@ views.quotes=()=>{document.getElementById('topActions').innerHTML=`<button class
   document.getElementById('content').innerHTML=`<div class="panel"><div class="panel-h"><h3>${L('عروض الأسعار','Quotations')}</h3></div><div class="panel-b">
   ${db.quotes.length?`<table class="sns-quote-cards"><thead><tr><th>#</th><th>${L('التاريخ','Date')}</th><th>${L('العميل','Customer')}</th><th>${L('القيمة','Value')}</th><th>${L('الحالة','Status')}</th><th></th></tr></thead><tbody>
   ${[...db.quotes].reverse().map(q=>`<tr><td class="sns-q-no"><b>#${q.no}</b></td><td class="sns-q-date">${dsp(q.date)}</td><td class="sns-q-cust">${esc(q.customerName)||'—'}</td><td class="t-num sns-q-total">${money(q.total)}</td><td class="sns-q-status">${snsQuoteStatusHtml(q)}</td><td class="sns-q-act"><div class="row-acts"><button class="iconbtn" onclick="viewQuote('${q.id}')">👁️</button>${q.status!=='converted'?`<button class="btn btn-primary btn-sm" onclick="convertQuote('${q.id}')">${L('تحويل لفاتورة','To invoice')}</button>`:''}<button class="iconbtn del" onclick="delQuote('${q.id}')">🗑️</button></div></td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">📝</span>${L('لا توجد عروض','No quotations')}</div>`}</div></div>`;};
-function viewQuote(id){const q=db.quotes.find(x=>x.id===id);openModal(`<div class="modal-h"><h3>${L('عرض سعر','Quote')} #${q.no}</h3><button class="x" onclick="closeModal()">×</button></div>
-  <div class="modal-b"><div style="margin-bottom:12px">${L('العميل','Customer')}: <b>${esc(q.customerName)||'—'}</b> • ${dsp(q.date)}</div>${snsQuoteNoticeHtml(q)}
+function viewQuote(id){const q=db.quotes.find(x=>x.id===id);if(!q)return;openModal(`<div class="modal-h no-print"><h3>${L('عرض سعر','Quote')} #${q.no}</h3><button class="x" onclick="closeModal()">×</button></div>
+  <div class="modal-b" id="printArea" data-quote-print><div class="sns-quote-print-head" style="display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--line);padding-bottom:8px;margin-bottom:10px">
+    <div><b style="font-size:18px">${esc(db.settings.company||'')}</b>${db.settings.phone?`<div class="muted"><bdi>${esc(db.settings.phone)}</bdi></div>`:''}</div>
+    <div style="text-align:left"><b>${L('عرض سعر','Quotation')} #${q.no}</b></div></div><div style="margin-bottom:12px">${L('العميل','Customer')}: <b>${esc(q.customerName)||'—'}</b> • <bdi>${dsp(q.date)}</bdi></div>${snsQuoteNoticeHtml(q)}
   <table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th></tr></thead><tbody>${q.items.map(it=>`<tr><td>${esc(it.name)}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num">${money(it.price)}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`).join('')}</tbody></table>
   <div class="inv-totals" style="margin-top:12px"><div class="row grand"><span>${L('الإجمالي','Total')}</span><span>${money(q.total)}</span></div></div></div>
-  <div class="modal-f"><button class="btn btn-ghost" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>${q.status!=='converted'?`<button class="btn btn-primary" onclick="closeModal();convertQuote('${q.id}')">${L('تحويل لفاتورة','Convert')}</button>`:''}</div>`,true);}
+  <div class="modal-f no-print"><button class="btn btn-ghost" style="min-height:46px" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button>${q.status!=='converted'?`<button class="btn btn-primary" style="min-height:46px" onclick="closeModal();convertQuote('${q.id}')">${L('تحويل لفاتورة','Convert')}</button>`:''}</div>`,true);
+  document.getElementById('modal').classList.add('sns-invoice-preview');} /* r138: الطباعة كانت بتطبع قايمة العروض مش العرض نفسه */
 function convertQuote(id,checked){const q=db.quotes.find(x=>x.id===id);if(!q)return;
   if(!checked&&q.status!=='converted'){const warn=snsQuoteConvertWarning(q);
     if(warn){confirmBox(warn).then(ok=>{if(ok)convertQuote(id,true);});return;}}
@@ -22757,7 +22793,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r137';
+const SNS_RELEASE_ID='2026.12.25-r138';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){

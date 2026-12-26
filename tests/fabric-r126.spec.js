@@ -215,3 +215,17 @@ test('savings circles: screen, new circle form, instalment alert',async({page})=
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('printing a quote prints the quote itself, with the shop name',async({page})=>{
+  const errors=await openShop(page);
+  await page.evaluate(()=>{db.quotes=[{id:'q1',no:3,date:today(),validDays:7,validUntil:snsDateAddDays(today(),7),customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',name:'فوم أصفر',qty:4,price:150,listPrice:150}],sub:600,disc:0,vat:0,vatP:0,total:600,status:'open'}];
+    go('quotes');viewQuote('q1');});
+  await page.emulateMedia({media:'print'});
+  const printed=await page.evaluate(()=>({list:document.getElementById('content').getClientRects().length,
+    area:document.getElementById('printArea').getClientRects().length,text:document.getElementById('printArea').innerText}));
+  expect(printed.list).toBe(0);expect(printed.area).toBeGreaterThan(0);
+  expect(printed.text).toContain('أقمشة النور');expect(printed.text).toContain('عرض سعر #3');expect(printed.text).toContain('فوم أصفر');
+  await page.waitForTimeout(400);await page.pdf({path:'review-evidence/r126-quote-print-A4.pdf',format:'A4',printBackground:true});
+  await page.emulateMedia({media:'screen'});
+  expect(errors).toEqual([]);
+});
