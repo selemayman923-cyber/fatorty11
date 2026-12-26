@@ -229,3 +229,24 @@ test('printing a quote prints the quote itself, with the shop name',async({page}
   await page.emulateMedia({media:'screen'});
   expect(errors).toEqual([]);
 });
+
+test('dates read the same way (2026-12-26) on every screen and printed document',async({page})=>{
+  const errors=await openShop(page);
+  const found=await page.evaluate(async()=>{db.settings.phone='010';db.suppliers=[{id:'s',name:'مصنع',phone:'012',balance:100,openingBalance:100,openingDate:'2026-12-01'}];
+    db.sales[0].dueDate='2026-12-20';
+    db.quotes=[{id:'q1',no:3,date:today(),validDays:7,validUntil:snsDateAddDays(today(),7),customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',name:'فوم أصفر',qty:4,price:150,listPrice:150}],sub:600,disc:0,vat:0,vatP:0,total:600,status:'open'}];
+    db.heldSales=[{id:'h1',type:SNS_STOCK_HOLD,status:'active',branch:'main',at:new Date().toISOString(),expiresAt:'2027-01-31T00:00:00Z',customerId:'w',customerName:'ورشة الأمل',items:[{pid:'fm',qty:10,price:150}],remaining:[6],stock:[{pid:'fm',qty:6}],deposit:{amount:500,account:'cash'},depositApplied:300}];
+    db.settings.savingsCircles=[{id:'c1',name:'جمعية',amount:500,months:10,turn:3,start:today().slice(0,7),day:1}];
+    go('cheques');snsChequeForm('in');const f=document.querySelector('[data-cheque-form]');f.elements.party.value='w';f.elements.no.value='1';f.elements.amount.value='600';f.elements.due.value='2027-01-05';await snsSaveCheque(f);
+    const iso=/\d{4}-\d{2}-\d{2}/,ar=/[\u0600-\u06FF]/;const out=new Set();
+    const scan=label=>{for(const root of [document.getElementById('content'),document.getElementById('modal')]){if(!root)continue;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+      while(n=w.nextNode()){const t=n.textContent;const m=t.match(iso);if(!m)continue;const at=t.indexOf(m[0]);if(t[at-1]==='\u2066')continue;
+        let el=n.parentElement,ok=false;while(el&&el!==root){if(el.tagName==='BDI'||el.getAttribute('dir')==='ltr'){ok=true;break;}el=el.parentElement;}if(ok)continue;
+        const block=n.parentElement.closest('td,th,p,div,li,span,label,small,b')||n.parentElement;if(ar.test(t)||ar.test(block.textContent.replace(t,'')))out.add(label+' :: '+block.textContent.replace(/\s+/g,' ').trim().slice(0,80));}}};
+    for(const v of ['dashboard','sales','customers','returns','quotes','treasury','cheques','circles','stocktake','zreport','aging','branchStock'])try{go(v);scan(v);}catch(e){out.add('ERR '+v);}
+    for(const [k,f] of [['sale',()=>viewInvoice('sale','s1')],['quote',()=>viewQuote('q1')],['statement',()=>statement('customer','w')],['supStatement',()=>statement('supplier','s')],['hold',()=>snsStockHoldDetails('h1')],['delivery',()=>snsDeliveryNote('h1')]])
+      try{f();scan(k);closeModal();}catch(e){out.add('ERR '+k);}
+    return [...out];});
+  expect(found).toEqual([]);
+  expect(errors).toEqual([]);
+});

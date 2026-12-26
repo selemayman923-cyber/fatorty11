@@ -12401,7 +12401,7 @@ function snsCreditDocHtml(s){
       ${c.fromCredit>0.009?row(L('اتقفل من رصيده المقدم','Settled from prepaid credit'),money(c.fromCredit)):''}
       ${row(L('المتبقي على الفاتورة','Remaining on this invoice'),money(c.due),c.due>0.009?'sns-credit-due':'sns-credit-clear')}
       ${c.after!=null?row(L('إجمالي المستحق على العميل بعد الفاتورة','Total owed after this invoice'),money(c.after),'sns-credit-total'):''}
-      ${liveDiffers?row(L('رصيد العميل النهارده','Customer balance today')+' <small>('+esc(dsp(today()))+')</small>',money(c.now),'sns-credit-live'):''}
+      ${liveDiffers?row(L('رصيد العميل النهارده','Customer balance today')+' <small>(<bdi>'+esc(dsp(today()))+'</bdi>)</small>',money(c.now),'sns-credit-live'):''}
     </div>
     ${c.installments.length?`<table class="sns-credit-inst"><thead><tr><th>${L('القسط','Instalment')}</th><th>${L('الميعاد','Due')}</th><th>${L('المبلغ','Amount')}</th><th>${L('الحالة','Status')}</th></tr></thead><tbody>
       ${c.installments.map((part,i)=>`<tr><td>${esc(String(part.no||i+1))}</td><td><bdi>${esc(dsp(part.dueDate||''))}</bdi></td><td class="t-num">${money(+part.amount||0)}</td><td>${part.paid?L('مدفوع','Paid'):(+part.paidAmt||0)>0?L('مدفوع منه','Paid')+' '+money(part.paidAmt):L('لسه','Open')}</td></tr>`).join('')}</tbody></table>`:''}
@@ -22822,7 +22822,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r139';
+const SNS_RELEASE_ID='2026.12.25-r140';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47697,7 +47697,7 @@ async function snsSaveCheque(form){
   const isIn=dir==='in';
   const row={id:uid(),date:today(),ts:new Date().toISOString(),user:currentUserName(),type:isIn?'in':'out',amount,acct:SNS_CHEQUE_ACCT,ref:party.id,
     cashPurpose:isIn?'customerReceipt':'supplierPayment',
-    note:(isIn?L('شيك من','Cheque from')+' '+party.name:L('شيك لـ','Cheque to')+' '+party.name)+' · '+L('رقم','no.')+' '+no+(bank?' · '+bank:'')+' · '+L('يستحق','due')+' '+due,
+    note:(isIn?L('شيك من','Cheque from')+' '+party.name:L('شيك لـ','Cheque to')+' '+party.name)+' · '+L('رقم','no.')+' '+no+(bank?' · '+bank:'')+' · '+L('يستحق','due')+' \u2066'+due+'\u2069', // r140: التاريخ يتقري 2026-12-26 جوه الكلام العربي
     cheque:{dir,no,bank,due},
     postingLines:isIn?[snsPostingLine('1150',amount),snsPostingLine('1300',-amount)]:[snsPostingLine('2100',amount),snsPostingLine('2150',-amount)]};
   db.cash.push(row);
