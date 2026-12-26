@@ -22822,7 +22822,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r141';
+const SNS_RELEASE_ID='2026.12.25-r142';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25162,13 +25162,13 @@ function fatShowActivationScreen(){
   wrap.innerHTML =
     '<div style="background:#fff;border-radius:20px;max-width:440px;width:100%;padding:32px 26px;box-shadow:0 24px 70px rgba(0,0,0,.35);text-align:center">'+
       '<div style="font-size:46px;margin-bottom:8px">🔐</div>'+
-      '<h2 style="margin:0 0 6px;color:#0a2c56;font-size:23px">تفعيل SNS</h2>\'+\n      \'<div style="font-size:10px;color:#bbb;margin-bottom:8px">v4.3</div>'+
+      '<h2 style="margin:0 0 6px;color:#0a2c56;font-size:23px">تفعيل SNS</h2>'+
       '<p style="color:#667;font-size:14px;margin:0 0 22px;line-height:1.6">'+(notice||'اطلب ترخيص الجهاز من الدعم.')+'</p>'+
 
       '<div style="background:#f0f7f5;border:2px dashed #0a2c56;border-radius:14px;padding:16px;margin-bottom:18px">'+
         '<div style="font-size:12px;color:#667;margin-bottom:6px">رقم جهازك (ابعته لنا):</div>'+
         '<div style="font-size:26px;font-weight:800;color:#0a2c56;letter-spacing:3px;font-family:monospace;user-select:all">'+device+'</div>'+
-        '<button onclick="fatCopyDevice()" style="margin-top:10px;background:#0a2c56;color:#fff;border:none;border-radius:9px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer">📋 نسخ الرقم</button>'+
+        '<button onclick="fatCopyDevice()" style="margin-top:10px;min-height:44px;background:#0a2c56;color:#fff;border:none;border-radius:9px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer">📋 نسخ الرقم</button>'+
       '</div>'+
 
       '<a href="https://wa.me/201012364189?text=عايز%20كود%20تفعيل%20SNS.%20رقم%20جهازي:%20'+encodeURIComponent(device)+'" target="_blank" style="display:block;background:#25D366;color:#fff;text-decoration:none;border-radius:11px;padding:13px;font-size:15px;font-weight:700;margin-bottom:20px">📱 ابعت الرقم على الواتساب</a>'+
@@ -25181,8 +25181,9 @@ function fatShowActivationScreen(){
       '</div>'+
 
       '<div style="border-top:1px solid #eee;margin-top:18px;padding-top:14px">'+
-        '<div style=\"margin-bottom:12px\"><button onclick=\"fatFixActivation()\" style=\"background:none;border:none;color:#0a2c56;font-size:12.5px;text-decoration:underline;cursor:pointer\">مشكلة في التفعيل؟ اضغط للإصلاح</button></div>\'+\n        \'<div style="font-size:12px;color:#99a;margin-bottom:8px">مش عايز نظام أوفلاين؟</div>'+
-        '<button onclick="fatSwitchToOnline()" style="background:none;border:1px solid #cdd;color:#0a2c56;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">☁️ اشتغل أونلاين بدل كده</button>'+
+        '<div style=\"margin-bottom:12px\"><button onclick=\"fatFixActivation()\" style=\"min-height:44px;background:none;border:none;color:#0a2c56;font-size:12.5px;text-decoration:underline;cursor:pointer\">مشكلة في التفعيل؟ اضغط للإصلاح</button></div>'+
+        '<div style="font-size:12px;color:#99a;margin-bottom:8px">مش عايز نظام أوفلاين؟</div>'+
+        '<button onclick="fatSwitchToOnline()" style="min-height:44px;background:none;border:1px solid #cdd;color:#0a2c56;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">☁️ اشتغل أونلاين بدل كده</button>'+
       '</div>'+
       '<div style="margin-top:16px;font-size:11px;color:#99a">SNS — نظام إدارة الأعمال · الدعم: 01012364189</div>'+
     '</div>';
