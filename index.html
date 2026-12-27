@@ -3687,6 +3687,16 @@ function snsDeviceNumberingHtml(st){
   </div>`;
 }
 // Expiry status: 'expired' | 'soon' (<=30d) | '' . expSoonDays default 30
+// r146: صنف منتهي الصلاحية مايتباعش من الكاشير؛ المدير بيتسأل الأول ويقدر يكمل
+let _snsExpiredOk=null;
+function snsExpiredGate(p,retry){
+  if(!p||expiryStatus(p)!=='expired')return false;
+  if(_snsExpiredOk&&_snsExpiredOk.pid===p.id&&Date.now()-_snsExpiredOk.at<15000)return false;
+  const msg=L('«'+p.name+'» منتهي الصلاحية من ','"'+p.name+'" expired on ')+'\u2066'+p.expiry+'\u2069';
+  if(!isManager()){toast('⛔ '+msg+L('، مايتباعش. لو محتاج تبيعه اسأل المدير.','. It cannot be sold; ask the manager.'),'err');return true;}
+  confirmBox(msg+L('. تبيعه برضه؟','. Sell it anyway?')).then(ok=>{if(!ok)return;_snsExpiredOk={pid:p.id,at:Date.now()};try{retry();}finally{_snsExpiredOk=null;}});
+  return true;
+}
 function expiryStatus(p){if(!p.expiry)return '';const today_=today();if(p.expiry<today_)return 'expired';if(p.expiry<=addDays(today_,30))return 'soon';return '';}
 function expiryBadge(p){const s=expiryStatus(p);if(s==='expired')return ` <span class="badge danger" style="font-size:10.5px">⛔ ${L('منتهي','Expired')}</span>`;if(s==='soon')return ` <span class="badge warn" style="font-size:10.5px">⏳ ${L('قرب الانتهاء','Expiring')}</span>`;return '';}
 
@@ -6159,6 +6169,7 @@ const lineUnit=c=>{
 const lineName=c=>c.label||snsCartonItemName(findProduct(c.pid));
 function cartUsedQty(pid){return cart.filter(c=>c.pid===pid).reduce((s,c)=>s+c.qty,0);}
 function addToCart(pid){const p=findProduct(pid);if(!p)return;
+  if(snsExpiredGate(p,()=>addToCart(pid)))return;
   if(upholsteryKind(p))return upholsteryPicker(p);
   if(upholsteryCartonSize(p)||upholsteryCartonKg(p)||snsPlainMeasureUnit(p))return openItemPicker(pid);
   const ex=cart.find(c=>c.pid===pid&&c.price==null&&!c.byWeight);
@@ -6296,6 +6307,7 @@ function snsPickerVariantButtons(product){
     ${variant.extra?`<bdi>(${variant.extra>0?'+':''}${fmt(variant.extra)})</bdi>`:''}</button>`).join('');
 }
 function posTap(pid){const p=findProduct(pid);if(!p)return;
+  if(snsExpiredGate(p,()=>posTap(pid)))return;
   if(snsPosStockHere(p)<=0&&!cart.some(line=>line.pid===pid)&&snsPosAway(p).found)return snsWhereIsStock(pid);
   if(snsLegacyFoamSheet(p)&&fatCan('editProduct'))return snsLegacyFoamChoice(p);
   if(upholsteryKind(p)||upholsteryCartonSize(p)||p.byWeight||p.variants?.length||
@@ -22839,7 +22851,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r145';
+const SNS_RELEASE_ID='2026.12.25-r146';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
