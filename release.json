@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r144",
+  "release": "2026.12.25-r145",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r144 round: sales screen: cashier sees no stock cost; summary cards fit and work in dark mode; last visit date reads correctly; no key hints on phones; not a new Git commit",
-  "parentRelease": "r143",
+  "source": "User-supplied archive; local r145 round: sales summary per device; no EN button in Arabic; one-row quick items and categories on phones; Arabic Cairo times instead of English; مقابل instead of vs; not a new Git commit",
+  "parentRelease": "r144",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

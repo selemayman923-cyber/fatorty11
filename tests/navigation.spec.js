@@ -292,7 +292,7 @@ test('mobile settings switch panels, clear search and localize tab labels', asyn
   await expect(page.locator('#sns-settings-branches')).toBeVisible();
   await expect(page.locator('#snsNoSettings')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.locator('#langBtn').click();
+  await page.evaluate(() => toggleLang()); // r145: no «EN» button in Arabic; switch the way settings does
   await expect(tabs.getByRole('button', { name: 'Branches & team' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   expect(errors).toEqual([]);

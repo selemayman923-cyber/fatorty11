@@ -25,7 +25,8 @@ test('the calm layer stays the last style, uses the bundled font and keeps the h
     expect(await page.evaluate(()=>document.head.lastElementChild.id)).toBe('snsR83Design');
   }
   await expect(page.locator('#snsWarehouseManager')).toBeVisible();
-  await expect(page.locator('#langBtn')).toBeVisible();
+  // r145: the program is Arabic only, so the language button is hidden in Arabic (it shows «ع» for someone in English)
+  await expect(page.locator('#langBtn')).toBeHidden();
   expect(await page.evaluate(()=>getComputedStyle(document.body).fontFamily)).toContain('SNS Plex');
   expect(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check("16px 'SNS Plex'",'قطيفة');})).toBe(true);
   expect(await page.locator('#nav a[data-view="pos"].sns-line-icon').count()).toBe(1);

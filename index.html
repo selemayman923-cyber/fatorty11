@@ -4056,7 +4056,7 @@ function renderBranchSel(){const s=document.getElementById('branchSel');if(!s)re
 function switchBranch(id){db.settings.activeBranch=id;try{const key=snsDeviceBranchKey();if(key)localStorage.setItem(key,id);}catch(_){}save();go(current);toast(id==='__ALL__'?L('عرض كل الفروع 📊','All branches'):(L('الفرع: ','Branch: ')+branchName(id)));}
 
 function applyLang(){LANG=db.settings.lang;snsRefreshOwnerStockButton();document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
-  document.getElementById('langBtn').textContent=LANG==='ar'?'EN':'ع';
+  {const lb=document.getElementById('langBtn');lb.textContent=LANG==='ar'?'EN':'ع';lb.style.display=LANG==='ar'?'none':'';} // r145: البرنامج عربي؛ الزرار بيظهر بس لو حد شغال إنجليزي عشان يرجع
   for(const [id,label] of [
     ['snsHelpBtn',L('المساعدة','Help')],
     ['snsGlobalSearch',L('بحث شامل','Global search')],
@@ -5842,7 +5842,7 @@ function renderPosKPI(){
       card('🔥','rgba(245,158,11,.15)',L('الأكثر مبيعاً','Top seller'),topItem.length>12?topItem.slice(0,12)+'…':topItem)+
       card('⏱️','rgba(148,163,184,.15)',L('آخر بيع','Last sale'),lastTxt)+
       card('📈','rgba(37,99,235,.15)',L('مبيعات اليوم','Today'),money(todayTotal));
-    var _kpiOpen=(db.settings&&db.settings.posKpiOpen)?true:false;
+    var _kpiOpen=snsPosKpiOpen();
     bar.style.display=_kpiOpen?'grid':'none';
     var _tgl=document.getElementById('posKpiToggle');
     if(_tgl)_tgl.innerHTML=_kpiOpen?('▲ '+L('إخفاء الملخص','Hide summary')):('▼ '+L('ملخص سريع','Quick summary'));
@@ -5898,9 +5898,13 @@ function togglePosSidebar(){
   document.getElementById('posSidebarToggle').setAttribute('aria-expanded',String(!document.body.classList.contains('pos-fullscreen')));
   try{db.settings.posFullscreen=document.body.classList.contains('pos-fullscreen');save();}catch(e){}
 }
+// r145: فتح الملخص السريع اختيار الجهاز ده بس (كان بيتحفظ في الإعدادات المشتركة فيتفتح عند الكاشير كمان)
+function snsPosKpiKey(){return 'sns_pos_kpi_open:'+(typeof CURRENT_ORG!=='undefined'&&CURRENT_ORG||'device');}
+function snsPosKpiOpen(){try{return localStorage.getItem(snsPosKpiKey())==='1';}catch(_){return false;}}
 function togglePosKpi(){
-  db.settings.posKpiOpen=!(db.settings&&db.settings.posKpiOpen);
-  save();renderPosKPI();
+  try{localStorage.setItem(snsPosKpiKey(),snsPosKpiOpen()?'0':'1');}catch(_){}
+  if(db.settings&&db.settings.posKpiOpen)delete db.settings.posKpiOpen;
+  renderPosKPI();
 }
 function renderSearchSuggest(q){
   var box=document.getElementById('posSearchSuggest');if(!box)return;
@@ -7790,7 +7794,7 @@ function snsFilterStockHolds(reset=false){
       return `<tr><td><b>${esc(row.customerName)}</b><div class="hint" dir="ltr">${esc(row.id)}</div>
         ${row.deposit?`<div>${L('باقي العربون','Advance balance')} ${money(balance)}</div>`:''}</td>
         <td>${snsStockHoldStatusLabel(rowStatus)}${!synced&&rowStatus!=='pending'?'<div class="hint">'+L('المزامنة معلّقة','Sync pending')+'</div>':''}</td>
-        <td>${esc(new Date(row.expiresAt).toLocaleString())}</td>
+        <td>${esc(snsAdminDate(row.expiresAt,true))}</td>
         <td><div data-id="${esc(row.id)}" style="display:flex;gap:4px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" onclick="snsStockHoldDetails(this.parentElement.dataset.id)">${L('تفاصيل الحجز','Reservation details')}</button>
           ${active?`${synced?`<button type="button" class="btn btn-primary btn-sm" onclick="snsResumeStockHold(this.parentElement.dataset.id)">${L('حوّل للبيع','Convert to sale')}</button>
@@ -17562,7 +17566,7 @@ views.targets=()=>{
         </tr>`;
       }).join('')}</tbody></table></div></div>
     </div></div>
-    <div class="panel" style="margin-top:22px"><div class="panel-h"><h3>${L('مقارنة المبيعات — الشهر الحالي vs السابق','Sales Comparison — This Month vs Last')}</h3></div>
+    <div class="panel" style="margin-top:22px"><div class="panel-h"><h3>${L('مقارنة المبيعات — الشهر الحالي مقابل السابق','Sales Comparison — This Month vs Last')}</h3></div>
     <div class="panel-b pad">
       ${(()=>{
         const prev=new Date();prev.setMonth(prev.getMonth()-1);const prevM=prev.toISOString().slice(0,7);
@@ -21154,9 +21158,9 @@ views.forecast=()=>{
   document.getElementById('content').innerHTML=
   '<div class="cards">'+
     '<div class="card"><div class="ic-bg">📈</div><div class="lbl">'+L('توقع الأسبوع القادم','Next week forecast')+'</div><div class="val">'+money(totalForecast)+'</div><div class="sub">'+L('بناءً على آخر 4 أسابيع','Based on last 4 weeks')+'</div></div>'+
-    '<div class="card"><div class="ic-bg">📊</div><div class="lbl">'+L('4 أسابيع أخيرة vs سابقتها','Recent 4w vs prev 4w')+'</div>'+
+    '<div class="card"><div class="ic-bg">📊</div><div class="lbl">'+L('آخر 4 أسابيع مقابل اللي قبلها','Recent 4w vs prev 4w')+'</div>'+
       '<div class="val" style="color:'+trendColor+'">'+(tr.pct>0?'▲':tr.pct<0?'▼':'')+Math.abs(tr.pct)+'%</div>'+
-      '<div class="sub">'+money(tr.recent)+' vs '+money(tr.prev)+'</div></div>'+
+      '<div class="sub">'+money(tr.recent)+' '+L('مقابل','vs')+' '+money(tr.prev)+'</div></div>'+
   '</div>'+
   (!hasSales?'<div class="panel"><div class="panel-b"><div class="empty"><span class="big">📈</span>'+L('يحتاج بيانات مبيعات للتوقع — أضف بيانات أولًا','Needs sales data for forecast — add data first')+'</div></div></div>':
   '<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>📈 '+L('توقع المبيعات — الأسبوع القادم','Sales Forecast — Next Week')+'</h3><div style="font-size:11px;color:var(--muted)">'+L('متوسط نفس اليوم من الأسبوع في آخر 4 أسابيع','Avg of same weekday over last 4 weeks')+'</div></div>'+
@@ -22835,7 +22839,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r144';
+const SNS_RELEASE_ID='2026.12.25-r145';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -24410,7 +24414,7 @@ function fatShowDiagnostics(){
   var errs = _fatLog.errors.slice(0, 20);
   var evts = _fatLog.events.slice(0, 15);
   var errHtml = errs.length ? errs.map(function(e){
-    return '<div style="border-bottom:1px solid var(--line);padding:8px 0;font-size:11.5px"><div style="color:var(--danger);font-weight:600">'+esc(e.message)+'</div><div style="color:var(--muted);font-size:10.5px">'+esc(e.source)+' · '+esc(e.view)+' · '+new Date(e.ts).toLocaleString()+'</div></div>';
+    return '<div style="border-bottom:1px solid var(--line);padding:8px 0;font-size:11.5px"><div style="color:var(--danger);font-weight:600">'+esc(e.message)+'</div><div style="color:var(--muted);font-size:10.5px">'+esc(e.source)+' · '+esc(e.view)+' · '+snsAdminDate(e.ts,true)+'</div></div>';
   }).join('') : '<div style="color:var(--ok);padding:12px;text-align:center">✅ '+L('لا توجد أخطاء مسجّلة','No errors logged')+'</div>';
   var evtHtml = evts.length ? evts.map(function(e){
     return '<div style="padding:5px 0;font-size:11.5px;color:var(--ink)">• '+esc(e.name)+(e.detail?' <span style="color:var(--muted)">('+esc(String(e.detail).slice(0,30))+')</span>':'')+'</div>';
@@ -26844,7 +26848,7 @@ views.zreport=function(){
   '<h4 style="margin:14px 0 8px">\ud83c\udfc6 '+L('أعلى 5 أصناف','Top 5 items')+'</h4>'+
   (top.length?'<table class="tbl"><tbody>'+top.map(function(t){return '<tr><td>'+esc(t[0])+'</td><td style="text-align:left;font-family:monospace">'+fmt(t[1])+'</td></tr>';}).join('')+'</tbody></table>':'<div class="empty" style="padding:10px">'+L('لا مبيعات','No sales')+'</div>')+
   '</div></div>'+snsZFabricHtml(date)+
-  '<div style="margin-top:14px;font-size:11px;color:var(--muted)">'+L('اتولّد','Generated')+': '+new Date().toLocaleString()+' \u2014 '+esc(currentUserName())+'</div>'+
+  '<div style="margin-top:14px;font-size:11px;color:var(--muted)">'+L('اتولّد','Generated')+': '+snsAdminDate(Date.now(),true)+' \u2014 '+esc(currentUserName())+'</div>'+
   '</div></div>';
   document.getElementById('content').innerHTML=html;
   if(snsZFabric(date).rows.length||snsZFabric(date).remnants.length)document.getElementById('topActions').insertAdjacentHTML('beforeend',' <button class="btn btn-ghost" data-z-wa onclick="snsZFabricWhatsApp()">📱 '+L('ابعت ملخص القماش واتساب','Send the fabric summary on WhatsApp')+'</button>');
@@ -27247,7 +27251,7 @@ window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){sns
       head.innerHTML=(st.logo?'<img src="'+st.logo+'">':'')+
         '<div><div class="n">'+esc(st.company||'')+'</div>'+
         '<div class="m">'+esc(st.address||'')+(st.phone?' \u00b7 '+esc(st.phone):'')+(st.taxNumber?' \u00b7 '+L('رقم ضريبي','Tax no.')+': '+esc(st.taxNumber):'')+'</div>'+
-        '<div class="m">'+L('تاريخ الطباعة','Printed')+': '+new Date().toLocaleString()+'</div></div>';
+        '<div class="m">'+L('تاريخ الطباعة','Printed')+': '+snsAdminDate(Date.now(),true)+'</div></div>';
       content.insertBefore(head,content.firstChild);
     }catch(e){}
   };
@@ -27261,7 +27265,7 @@ window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){sns
         var st=db.settings||{};
         var head=document.createElement('div');
         head.className='fat-print-head';
-        head.innerHTML=(st.logo?'<img src="'+st.logo+'">':'')+'<div><div class="n">'+esc(st.company||'')+'</div><div class="m">'+L('تاريخ الطباعة','Printed')+': '+new Date().toLocaleString()+'</div></div>';
+        head.innerHTML=(st.logo?'<img src="'+st.logo+'">':'')+'<div><div class="n">'+esc(st.company||'')+'</div><div class="m">'+L('تاريخ الطباعة','Printed')+': '+snsAdminDate(Date.now(),true)+'</div></div>';
         content.insertBefore(head,content.firstChild);
       }catch(e){}
     };
@@ -27972,7 +27976,7 @@ window.fatPackHtml=function(f,t){
     (st.logo?'<img src="'+st.logo+'" style="height:54px">':'')+
     '<div><div style="font-size:20px;font-weight:800">'+esc(st.company||'')+'</div>'+
     '<div style="font-size:11.5px;color:var(--muted)">'+esc(st.address||'')+(st.phone?' \u00b7 '+esc(st.phone):'')+(st.taxNumber?' \u00b7 '+L('رقم ضريبي','Tax no.')+': '+esc(st.taxNumber):'')+'</div>'+
-    '<div style="font-size:11.5px;color:var(--muted)">'+L('الفترة','Period')+': '+f+' \u2190 '+t+' \u00b7 '+L('أُصدرت','Issued')+': '+new Date().toLocaleString()+'</div></div></div>';
+    '<div style="font-size:11.5px;color:var(--muted)">'+L('الفترة','Period')+': '+f+' \u2190 '+t+' \u00b7 '+L('أُصدرت','Issued')+': '+snsAdminDate(Date.now(),true)+'</div></div></div>';
   function sec(title,body){return '<div style="page-break-inside:avoid;margin-bottom:26px"><h2 style="font-size:16px;border-right:4px solid var(--primary);padding-right:10px;margin:0 0 12px">'+title+'</h2>'+body+'</div>';}
   var html=head;
   html+=sec('1\ufe0f\u20e3 '+L('قائمة الدخل','Income Statement'),fatRenderPL(f,t));
@@ -48345,6 +48349,10 @@ body.dark #posKpiBar .pos-kpi-card{background:var(--card)!important;border-color
 body.dark #posKpiBar .pos-kpi-val{color:var(--ink)!important}
 body.dark #posKpiBar .pos-kpi-lbl{color:var(--muted)!important}
 @media(max-width:899px){#posKeysHint,body.pos-pro #posKeysHint{display:none!important}}
+/* r145: على الموبايل الأصناف السريعة والأقسام سطر واحد بيتحرك بالعرض، عشان الأصناف تبان أسرع */
+@media(max-width:899px){#posHotBar,#posCatBar,#posHotBar .hot-wrap{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#posHotBar::-webkit-scrollbar,#posCatBar::-webkit-scrollbar{display:none}
+#posHotBar>*,#posCatBar>*,#posHotBar .hot-wrap>*{flex:0 0 auto!important;white-space:nowrap}}
 /* r133: شريط طلبات التحويل لصاحب المحل — r134: وتنبيه الشيكات */
 .sns-cheque-alert,.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
 .sns-owner-requests .btn,.sns-cheque-alert .btn{min-height:46px}
