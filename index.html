@@ -5786,7 +5786,7 @@ function renderPosMemberCard(){
         '<div style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px;align-items:center">'+
           '<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('الرصيد','Balance')+': <b style="color:'+_balColor+'">'+money(Math.abs(_bal))+'</b>'+(Math.abs(_bal)>0.009?' <span style="color:'+_balColor+'">'+_balLbl+'</span>':'')+'</span>'+
           '<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('مشترياته','Spent')+': <b>'+money(_tot)+'</b></span>'+
-          (_last?'<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('آخر زيارة','Last')+': <b>'+esc(_last)+'</b></span>':'<span style="color:var(--muted)">'+L('أول تعامل','New')+'</span>')+
+          (_last?'<span style="background:var(--bg);border-radius:6px;padding:3px 8px">'+L('آخر زيارة','Last')+': <b><bdi>'+esc(_last)+'</bdi></b></span>':'<span style="color:var(--muted)">'+L('أول تعامل','New')+'</span>')+
           (_bal>0.009?'<button type="button" onclick="posQuickCollect(\''+cid+'\')" style="padding:3px 10px;border:1px solid var(--danger);border-radius:7px;background:var(--danger-soft,#fbe9e7);color:var(--danger);cursor:pointer;font-size:11px;font-weight:700">💵 '+L('تحصيل دين','Collect debt')+'</button>':'')+
         '</div>'+snsPosCreditHint(_ci)+
       '</div>';
@@ -5837,7 +5837,8 @@ function renderPosKPI(){
     };
     bar.innerHTML=
       card('📦','rgba(37,99,235,.15)',L('عدد الأصناف','Items'),prods.length)+
-      card('💰','rgba(22,163,74,.15)',L('إجمالي المخزون','Stock value'),money(stockVal))+
+      // r144: قيمة المخزون بالتكلفة للمالك بس، الكاشير مايشوفش التكلفة
+      (isManager()?card('💰','rgba(22,163,74,.15)',L('إجمالي المخزون','Stock value'),money(stockVal)):'')+
       card('🔥','rgba(245,158,11,.15)',L('الأكثر مبيعاً','Top seller'),topItem.length>12?topItem.slice(0,12)+'…':topItem)+
       card('⏱️','rgba(148,163,184,.15)',L('آخر بيع','Last sale'),lastTxt)+
       card('📈','rgba(37,99,235,.15)',L('مبيعات اليوم','Today'),money(todayTotal));
@@ -22834,7 +22835,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r143';
+const SNS_RELEASE_ID='2026.12.25-r144';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -27550,12 +27551,12 @@ window.fatCustProfile=function(id){
     (c.phone2?'<span>\ud83d\udcf1 '+esc(c.phone2)+'</span>':'')+
     (c.address?'<span>\ud83d\udccd '+esc(c.address)+'</span>':'')+
     (c.address2?'<span>\ud83d\udccd '+esc(c.address2)+'</span>':'')+
-    (c.bday?'<span>\ud83c\udf82 '+esc(c.bday)+'</span>':'')+'</div>'+
+    (c.bday?'<span>\ud83c\udf82 <bdi>'+esc(c.bday)+'</bdi></span>':'')+'</div>'+
   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px">'+
     kpi(L('إجمالي المشتريات','Total spend'),money(totSpend))+
     kpi(L('عدد الفواتير','Invoices'),sales.length)+
     kpi(L('متوسط الفاتورة','Avg basket'),money(avg))+
-    kpi(L('آخر زيارة','Last visit'),lastVisit||'\u2014')+
+    kpi(L('آخر زيارة','Last visit'),lastVisit?'<bdi>'+esc(lastVisit)+'</bdi>':'\u2014')+
     kpi(L('عليه','Due'),money(sides.due))+
     kpi(L('له','Credit'),money(sides.credit))+
     kpi(L('صافي الرصيد','Net balance'),money(Math.abs(c.balance||0))+(c.balance>0?' '+L('عليه','owes'):c.balance<0?' '+L('له','credit'):''),c.balance>0?'var(--danger)':'var(--ok)')+
@@ -48335,6 +48336,15 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+/* r144: كروت الملخص السريع في الكاشير ماتطلعش برا الصندوق، واختصارات الكيبورد مالهاش لازمة على الموبايل */
+#posKpiBar.pos-kpi{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
+#posKpiBar .pos-kpi-card{min-width:0}
+#posKpiBar .pos-kpi-tx{min-width:0}
+#posKpiBar .pos-kpi-val{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
+body.dark #posKpiBar .pos-kpi-card{background:var(--card)!important;border-color:var(--line)!important;color:var(--ink)}
+body.dark #posKpiBar .pos-kpi-val{color:var(--ink)!important}
+body.dark #posKpiBar .pos-kpi-lbl{color:var(--muted)!important}
+@media(max-width:899px){#posKeysHint,body.pos-pro #posKeysHint{display:none!important}}
 /* r133: شريط طلبات التحويل لصاحب المحل — r134: وتنبيه الشيكات */
 .sns-cheque-alert,.sns-owner-requests{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--accent-soft);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
 .sns-owner-requests .btn,.sns-cheque-alert .btn{min-height:46px}

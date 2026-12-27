@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r143",
+  "release": "2026.12.25-r144",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r143 round: warehouses in creation order; each device keeps its own warehouse and new devices open on the main one; not a new Git commit",
-  "parentRelease": "r142",
+  "source": "User-supplied archive; local r144 round: sales screen: cashier sees no stock cost; summary cards fit and work in dark mode; last visit date reads correctly; no key hints on phones; not a new Git commit",
+  "parentRelease": "r143",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
