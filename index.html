@@ -11640,6 +11640,15 @@ function renderSales(q){
   if(q!==undefined)snsInvoiceFilters.sales.query=q;
   snsRenderInvoiceList('sales');
 }
+// r152: كود الموظف الطويل (EMP-xxxxxxxx-xxxx-…) بيتعرض قصير
+function snsShortOperator(code){const v=String(code||'');return /^EMP-/.test(v)&&v.length>14?L('كود','Code')+' '+v.slice(-6).toUpperCase():v;}
+function snsNoCostList(){
+  const items=(window._snsNoCostIds||[]).map(id=>findProduct(id)).filter(Boolean);
+  openModal(`<div class="modal-h"><h3>⚠️ ${L('أصناف اتباعت من غير تكلفة','Items sold without a cost')}</h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+  <div class="modal-b"><p class="hint">${L('ربح السطور دي بيتحسب كأن التكلفة صفر. حط تكلفة كل صنف عشان الربح يطلع صح في الفواتير الجاية.','These lines count as zero cost. Set each item\'s cost so future profit is right.')}</p>
+    ${items.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(p.name)}</b><button type="button" class="btn btn-primary btn-sm" style="min-height:44px" data-set-cost="${esc(p.id)}" onclick="closeModal();productForm(this.dataset.setCost)">${L('حط التكلفة','Set cost')}</button></div>`).join('')}</div>
+  <div class="modal-f"><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
 function snsRenderInvoiceList(collection){
   const target=document.getElementById(collection+'Tbl');
   const summary=document.getElementById('snsInvoiceListTotals');
@@ -11651,16 +11660,22 @@ function snsRenderInvoiceList(collection){
     sum.total+=+invoice.total||0;
     sum.profit+=+invoice.profit||0;
     sum.due+=+invoice.dueAmount||0;
+    // r152: ربح المدفوع منفصل عن ربح اللي لسه عليه آجل، وعدّ السطور اللي من غير تكلفة (بتكبّر الربح)
+    if((+invoice.dueAmount||0)>0.009)sum.profitDue+=+invoice.profit||0;else sum.profitPaid+=+invoice.profit||0;
+    if(sale)for(const it of invoice.items||[]){if(!(+it.cost>0)&&it.pid&&!it.service&&!(findProduct(it.pid)?.service)){sum.noCost++;sum.noCostIds.add(it.pid);}}
     return sum;
-  },{total:0,profit:0,due:0});
+  },{total:0,profit:0,due:0,profitPaid:0,profitDue:0,noCost:0,noCostIds:new Set()});
   const metrics=[
     [sale?L('إجمالي المبيعات','Total sales'):L('إجمالي المشتريات','Total purchases'),money(totals.total)],
     [sale?L('آجل (غير محصّل)','Outstanding'):L('مستحق عليك','Payables'),money(totals.due)],
     [L('الفواتير السارية','Active invoices'),list.filter(invoice=>!invoice.voided).length],
     [L('الفواتير الملغاة','Voided invoices'),list.filter(invoice=>invoice.voided).length],
   ];
-  if(sale)metrics.splice(1,0,[L('إجمالي الأرباح','Total profit'),money(totals.profit)]);
-  summary.innerHTML=metrics.map(([label,value])=>`<div class="card"><div class="lbl">${label}</div><div class="val">${value}</div></div>`).join('');
+  if(sale)metrics.splice(1,0,[L('إجمالي الأرباح','Total profit'),money(totals.profit)],[L('ربح الفواتير المدفوعة','Profit of paid invoices'),money(totals.profitPaid)],[L('ربح الفواتير اللي عليها آجل','Profit of invoices still owed'),money(totals.profitDue)]);
+  window._snsNoCostIds=[...totals.noCostIds];
+  summary.innerHTML=metrics.map(([label,value])=>`<div class="card"><div class="lbl">${label}</div><div class="val">${value}</div></div>`).join('')+
+    (sale?`<div class="hint" style="grid-column:1/-1">💡 ${L('الربح محسوب يوم البيع على الفواتير كلها (كاش وآجل)، قبل المرتجعات والمصاريف. الأجل فلوس لسه ماتحصلتش من بيع اتحسب ربحه خلاص، فلما تتحصل الربح مابيزيدش.','Profit is counted on the sale day for all invoices (cash and credit), before returns and expenses.')}</div>`:'')+
+    (sale&&totals.noCost?`<button type="button" class="btn btn-ghost" data-no-cost style="grid-column:1/-1;min-height:44px;color:var(--danger)" onclick="snsNoCostList()">⚠️ ${totals.noCost} ${L('سطر من غير تكلفة — الربح ممكن يطلع أكبر من الحقيقي. اضغط عشان تحط التكلفة','lines without cost — profit may look higher. Tap to set the cost')}</button>`:'');
   const subTag=invoice=>invoice.source==='subscription'? ` <span class="badge ok">${invoice.subKind==='renew'?L('تجديد اشتراك','Subscription renewal'):L('اشتراك','Subscription')}</span>`:'';
   target.innerHTML=list.length?`<div class="sns-table-scroll" tabindex="0" role="region" aria-label="${sale?L('نتائج البيع','Sales results'):L('نتائج الشراء','Purchase results')}">
     <table class="sns-inv-cards"><thead><tr><th>#</th><th>${L('التاريخ','Date')}</th><th>${sale?L('العميل','Customer'):L('المورد','Supplier')}</th><th>${L('الإجمالي','Total')}</th>${sale?`<th>${L('الربح','Profit')}</th>`:''}<th>${L('الحالة','Status')}</th><th>${L('الإجراءات','Actions')}</th></tr></thead>
@@ -12507,7 +12522,7 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
     <div><h2 style="color:var(--primary-d)">${esc(st.company)}</h2>${st.address?`<div style="font-size:12px;color:var(--muted)">${esc(st.address)}</div>`:''}${st.phone?`<div style="font-size:12px;color:var(--muted)">📞 ${esc(st.phone)}</div>`:''}${st.taxNumber?`<div style="font-size:12px;color:var(--muted)">${L('رقم ضريبي','Tax No')}: ${esc(st.taxNumber)}</div>`:''}</div>
     <div style="text-align:left"><div style="font-family:Cairo;font-weight:800;font-size:18px">${invNo(s)}</div><div style="font-size:12px;color:var(--muted)">${dsp(s.date)}</div>${s.offlineNo?`<div class="sns-offline-no" style="font-size:11px;color:var(--muted)">${L('رقمها على الجهاز وقت عدم التزامن','Number on the device while out of sync')} #${esc(String(s.offlineNo))}</div>`:''}${db.branches.length>1&&s.branch?`<div style="font-size:11px;color:var(--muted)">🏢 ${esc(branchName(s.branch))}</div>`:''}</div></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px"><div>${isSale?L('العميل','Customer'):L('المورد','Supplier')}: <b>${esc(isSale?s.customerName:s.supplierName)||L('نقدي','Cash')}</b></div><div>${payBadge(s)}</div></div>${isSale&&s.orderType?`<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${L('نوع الطلب','Order type')}: <b>${orderTypeLabel(s.orderType)}</b>${s.tableNo?` · 🪑 ${L('طاولة','Table')} ${esc(s.tableNo)}`:''}${s.cashier?` · 👤 ${esc(s.cashier)}`:''}</div>`:''}
-    ${isSale&&s.operatorCode?`<p class="hint">${L('البائع','Sales operator')} ${esc(s.cashier||'')} · <bdi>${esc(s.operatorCode)}</bdi></p>`:''}
+    ${isSale&&s.operatorCode?`<p class="hint">${L('البائع','Sales operator')} ${esc(s.cashier||'')} · <bdi>${esc(snsShortOperator(s.operatorCode))}</bdi></p>`:''}
     <table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th></tr></thead><tbody>
     ${s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td>${esc(snsInvoiceItemName(it))}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style="font-size:10px;color:var(--muted)">📝 ${esc(it.note)}</div>`:''}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${unit.amount} ${unit.label}</td><td class="t-num">${money(it.qty*it.price/(unit.amount||1))}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`;}).join('')}</tbody></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px">
@@ -16611,7 +16626,7 @@ async function renderTeam(){
       sb.from('org_invites').select('id,email,role').eq('org_id',CURRENT_ORG)
     ]);
     const roleAr=r=>({manager:L('مدير','Manager'),cashier:L('كاشير','Cashier'),accountant:L('محاسب','Accountant')}[r]||r);
-    const meRow=(members||[]).map(m=>{const isMe=m.user_id===CURRENT_UID;return `<tr><td>${esc(m.email||'—')} <div class="hint"><bdi>${esc('EMP-'+m.user_id)}</bdi></div>${isMe?`<span class="badge muted">${L('أنت','You')}</span>`:''}</td><td><span class="badge ok">${roleAr(m.role)}</span></td><td style="text-align:left">${(m.role!=='manager')?`<button class="btn btn-ghost btn-sm" onclick="removeMember('${m.user_id}')">🗑️ ${L('إزالة','Remove')}</button>`:''}</td></tr>`;}).join('');
+    const meRow=(members||[]).map(m=>{const isMe=m.user_id===CURRENT_UID;return `<tr><td>${esc(m.email||'—')} <div class="hint"><bdi>${esc(snsShortOperator('EMP-'+m.user_id))}</bdi></div>${isMe?`<span class="badge muted">${L('أنت','You')}</span>`:''}</td><td><span class="badge ok">${roleAr(m.role)}</span></td><td style="text-align:left">${(m.role!=='manager')?`<button class="btn btn-ghost btn-sm" onclick="removeMember('${m.user_id}')">🗑️ ${L('إزالة','Remove')}</button>`:''}</td></tr>`;}).join('');
     const invRows=(invites||[]).map(i=>`<tr><td>${esc(i.email)} <span class="badge warn">${L('دعوة معلّقة','Pending')}</span></td><td><span class="badge muted">${roleAr(i.role)}</span></td><td style="text-align:left"><button class="btn btn-ghost btn-sm" onclick="cancelInvite('${i.id}')">✖ ${L('إلغاء','Cancel')}</button></td></tr>`).join('');
     body.innerHTML=`
       <div class="hint">👥 ${L('ادعُ موظفينك بإيميلهم. الموظف يعمل حساب بنفس الإيميل ويدخل على بيانات نفس المحل بالدور اللي تحدده.','Invite staff by email. They sign up with the same email and access this shop with the role you set.')}</div>
@@ -17610,8 +17625,10 @@ views.targets=()=>{
         const prevSales=db.sales.filter(s=>s.date.slice(0,7)===prevM).reduce((s,i)=>s+i.total,0);
         const curProfit=db.sales.filter(s=>s.date.slice(0,7)===thisMonth).reduce((s,i)=>s+i.profit,0);
         const prevProfit=db.sales.filter(s=>s.date.slice(0,7)===prevM).reduce((s,i)=>s+i.profit,0);
-        const salesChg=prevSales>0?Math.round((curSales-prevSales)/prevSales*100):null;
-        const profitChg=prevProfit>0?Math.round((curProfit-prevProfit)/prevProfit*100):null;
+        // r152: نسبة زي 507996% مالهاش معنى لما الشهر اللي قبله شبه فاضي — بنعرض «—» لو التغيير أكتر من 10 أضعاف
+        const snsChg=(cur,prev)=>{if(!(prev>0))return null;const c=Math.round((cur-prev)/prev*100);return Math.abs(c)>1000?null:c;};
+        const salesChg=snsChg(curSales,prevSales);
+        const profitChg=snsChg(curProfit,prevProfit);
         return `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
           <div style="text-align:center"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">${L('المبيعات الشهر الحالي','This Month Sales')}</div>
             <div style="font-size:22px;font-family:Cairo;font-weight:800;color:var(--primary-d)">${money(curSales)}</div>
@@ -22875,7 +22892,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r151';
+const SNS_RELEASE_ID='2026.12.25-r152';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -45637,7 +45654,7 @@ function snsPrepareAppUpdate(){
       ? '<table><thead><tr><th>#</th><th>' + L('الكاشير', 'Cashier') + '</th><th>' + L('الفواتير', 'Invoices') + '</th><th>' + L('الإيراد', 'Revenue') + '</th><th>' + L('متوسط الفاتورة', 'Avg') + '</th><th>' + L('الأصناف', 'Items') + '</th></tr></thead><tbody>' +
         stats.map(function (r, i) {
           var pct = Math.round(r.revenue / maxRev * 100);
-          return '<tr><td>' + (i + 1) + (i === 0 ? ' 🏆' : '') + '</td><td><b>' + esc(r.name) + '</b>' + (r.code?'<div><bdi>'+esc(r.code)+'</bdi></div>':'') +
+          return '<tr><td>' + (i + 1) + (i === 0 ? ' 🏆' : '') + '</td><td><b>' + esc(r.name) + '</b>' + (r.code?'<div class="hint"><bdi>'+esc(snsShortOperator(r.code))+'</bdi></div>':'') +
             '<div style="height:5px;background:var(--primary);border-radius:3px;width:' + pct + '%;margin-top:3px;min-width:6px"></div></td>' +
             '<td>' + r.count + '</td><td><b>' + money(r.revenue) + '</b></td><td>' + money(r.avg) + '</td><td>' + r.items + '</td></tr>';
         }).join('') + '</tbody></table>'
