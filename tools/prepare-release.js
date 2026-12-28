@@ -13,7 +13,7 @@ async function main(){
   for(const entry of runtime)await fs.cp(path.join(root,entry),path.join(out,entry),{recursive:true});
   const entries=await files(out),hashes=[];
   for(const entry of entries){const source=await fs.readFile(path.join(root,entry)),copy=await fs.readFile(path.join(out,entry));if(!source.equals(copy))throw Error('Runtime differs: '+entry);hashes.push(createHash('sha256').update(copy).digest('hex')+'  '+entry);}
-  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r146 round: expired items: the cashier cannot sell them and is told to ask the manager; the manager is asked first; not a new Git commit',parentRelease:'r145',parentArchiveSha256:'unrecorded',files:entries.length};
+  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r147 round: half sheet left sells from the quantity box; extra paid on a sale can go off the old balance or be kept as credit; not a new Git commit',parentRelease:'r146',parentArchiveSha256:'unrecorded',files:entries.length};
   await fs.writeFile(path.join(out,'release.json'),JSON.stringify(metadata,null,2)+'\n');
   hashes.push(createHash('sha256').update(await fs.readFile(path.join(out,'release.json'))).digest('hex')+'  release.json');
   await fs.writeFile(path.join(out,'SHA256SUMS.txt'),hashes.join('\n')+'\n');

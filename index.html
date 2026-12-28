@@ -6310,9 +6310,11 @@ function posTap(pid){const p=findProduct(pid);if(!p)return;
   if(snsExpiredGate(p,()=>posTap(pid)))return;
   if(snsPosStockHere(p)<=0&&!cart.some(line=>line.pid===pid)&&snsPosAway(p).found)return snsWhereIsStock(pid);
   if(snsLegacyFoamSheet(p)&&fatCan('editProduct'))return snsLegacyFoamChoice(p);
+  // r147: فاضل أقل من واحدة (نص لوح) → افتح خانة الكمية على المتاح بدل ما يحاول يضيف 1 ويرفض
+  if(snsAllowsFraction(p)&&!cart.some(line=>line.pid===pid)){const here=snsPosStockHere(p);if(here>0&&here<1)return openItemPicker(pid,null,here);}
   if(upholsteryKind(p)||upholsteryCartonSize(p)||p.byWeight||p.variants?.length||
     snsPlainMeasureUnit(p)||(p.allowFraction&&snsAllowsFraction(p))||upholsteryActive()&&effPrice(p)<=0)openItemPicker(pid);else addToCart(pid);}
-function openItemPicker(pid,editLid){const p=findProduct(pid);if(!p)return;
+function openItemPicker(pid,editLid,suggestQty){const p=findProduct(pid);if(!p)return;
   if(editLid&&cart.some(line=>line.lid===editLid&&line.stockHoldRef))
     return toast(L('اختار الكمية من تسليم دفعة في حجوزات المخزون','Choose the quantity from Deliver shipment in stock reservations'),'err');
 if(upholsteryKind(p))return upholsteryPicker(p,editLid);pickProd=p;pickEditLid=editLid||null;
@@ -6335,7 +6337,7 @@ if(upholsteryKind(p))return upholsteryPicker(p,editLid);pickProd=p;pickEditLid=e
   const startColor=editLine?.color||'';
   const boxStock=!!snsCartonBoxes(p);
   const measureUnit=snsPlainMeasureUnit(p);
-  const startQty=editLine&&!editLine.byWeight?looseQty:cartonSize?0:measureUnit?'':1;
+  const startQty=editLine&&!editLine.byWeight?looseQty:cartonSize?0:suggestQty>0?Math.round(suggestQty*1000)/1000:measureUnit?'':1;
   const customValue=editLine?.customPrice>0
     ? (editLine.customPriceFinal?editLine.customPrice:editLine.grossUnit??editLine.price??editLine.customPrice)
     : '';
@@ -6816,7 +6818,13 @@ function posUpdateChange(){const pay=document.getElementById('posPay')?.value||'
   if(pay!=='cash'){if(btn){btn.disabled=false;btn.style.opacity=1;}return;}
   const T=snsPosPaymentTotals();const received=+(rcv?.value)||0;const change=Math.round((received-T.total)*100)/100;
   if(cb){if(rcv&&rcv.value!==''){cb.style.display='block';
-      if(change>=0){cb.style.background='var(--primary-soft)';cb.innerHTML=`<div style="font-size:12px;color:var(--muted)">${L('الباقي للعميل','Change due')}</div><div style="font-family:Cairo;font-weight:800;font-size:26px;color:var(--primary-d)">${money(change)}</div>`;}
+      if(change>=0){cb.style.background='var(--primary-soft)';
+        // r147: فيه عميل ودفع أكتر من الفاتورة → الزيادة ممكن تنزل من رصيده القديم أو تتسجل رصيد ليه (عربون)
+        const cid=document.getElementById('posCustomer')?.value||'',party=cid?findCustomer(cid):null,extra=change>0.009&&party?change:0;
+        const on=extra>0&&window._snsPosExtraOn===cid;
+        const owes=party&&+party.balance>0.009;
+        const choice=extra>0?`<label style="display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;margin-top:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="posExtraToAccount" ${on?'checked':''} onchange="window._snsPosExtraOn=this.checked?'${esc(cid)}':null;posUpdateChange()" style="width:20px;height:20px"> ${owes?L('الزيادة','The extra')+' <b>'+money(extra)+'</b> '+L('تنزل من رصيده القديم','goes off the old balance')+' ('+L('عليه','owes')+' '+money(party.balance)+')':L('الزيادة','The extra')+' <b>'+money(extra)+'</b> '+L('تتسجل رصيد ليه (عربون/مقدم)','is kept as credit (deposit)')}</label>`:'';
+        cb.innerHTML=`<div style="font-size:12px;color:var(--muted)">${L('الباقي للعميل','Change due')}</div><div style="font-family:Cairo;font-weight:800;font-size:26px;color:var(--primary-d)">${money(on?0:change)}</div>${on?`<div style="font-size:12px;color:var(--primary-d)">${owes?L('هيتسجل تحصيل','Will record a collection'):L('هيتسجل مقدم','Will record a deposit')} ${money(extra)}</div>`:''}${choice}`;}
       else{cb.style.background='var(--danger-soft)';cb.innerHTML=`<div style="font-size:12px;color:var(--danger)">${L('المبلغ غير كافٍ — ناقص','Insufficient — short by')}</div><div style="font-family:Cairo;font-weight:800;font-size:22px;color:var(--danger)">${money(Math.abs(change))}</div>`;}
     }else cb.style.display='none';}
   const insufficient=rcv&&rcv.value!==''&&change<0;
@@ -22851,7 +22859,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r146';
+const SNS_RELEASE_ID='2026.12.25-r147';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47586,6 +47594,14 @@ function snsResetPosCustomer(){
   const search=document.getElementById('posCustSearch');if(search&&search.value){search.value='';try{filterPosCustomers('');}catch(_){}}
   try{renderPosMemberCard();}catch(_){}
 }
+// r147: الزيادة اللي العميل دفعها فوق الفاتورة (لو اختار) بتتسجل تحصيل/مقدم بنفس طريق «تحصيل دين»
+try{fatOn('sale:completed',rec=>{
+  const box=document.getElementById('posExtraToAccount'),rcv=document.getElementById('posReceived');
+  const cid=rec&&rec.customerId;window._snsPosExtraOn=null;
+  if(!box||!box.checked||!cid||rec.payMethod!=='cash'||!rcv)return;
+  const extra=Math.round(((+rcv.value||0)-(+rec.total||0))*100)/100;if(!(extra>0.009))return;
+  setTimeout(()=>{snsSettleParty('sale',cid,{fromPos:true,preset:{amount:extra,account:rec.cashAcct||'cash'}}).catch(e=>toast(e.message||String(e),'err'));},0);
+});}catch(_){}
 try{fatOn('sale:completed',()=>setTimeout(()=>{snsResetPosCustomer();snsReturnAfterSellFrom();},0));}catch(_){}
 /* r90: «زرار الإضافة للسلة وقف بعد فاتورة آجل» — شبكة أمان للكاشير:
    1) أي خطأ في الإضافة/الدفع ما يبقاش صامت: رسالة واضحة + يتسجل في سجل الأعطال (db.errorLog) اللي بيتبعت مع «أبلغ عن مشكلة»
