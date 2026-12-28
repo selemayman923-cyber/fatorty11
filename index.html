@@ -22892,7 +22892,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r153';
+const SNS_RELEASE_ID='2026.12.25-r154';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -29469,7 +29469,7 @@ window.fatThermalPrint=async function(sale){
       try{
         var p=id?findProduct(id):null;
         var modalB=document.querySelector('#modal .modal-b');
-        if(modalB&&!document.getElementById('f_trackserial')){
+        if(modalB&&!document.getElementById('f_trackserial')&&!(typeof upholsteryActive==='function'&&upholsteryActive()&&!(p&&p.trackSerial))){
           var div=document.createElement('div');
           div.className='field';
           div.innerHTML='<label style="display:flex;align-items:center;gap:8px;cursor:pointer">'+
@@ -47188,7 +47188,7 @@ function snsPurchaseStockSuggestions(index,line){
 }
 function snsShowUnresolvedPurchaseLines(){renderInvLines();document.querySelector('.sns-purchase-link-review')?.scrollIntoView({block:'center'});}
 function snsInvoiceDateHint(){const input=document.getElementById('inv_date'),hint=document.getElementById('snsInvoiceDateHint');if(!input||!hint)return;
- const d=input.value;hint.textContent=d?L('التاريخ المسجّل بصيغة سنة-شهر-يوم: ','Stored year-month-day: ')+d+(d!==today()?L(' · تاريخ سابق/مختلف؛ راجعه قبل الحفظ.',' · Different date; review before saving.'):''):'';
+ const d=input.value;hint.textContent='';if(d){const b=document.createElement('bdi');b.textContent=d;hint.append(L('التاريخ المسجّل بصيغة سنة-شهر-يوم: ','Stored year-month-day: '),b,d!==today()?L(' · تاريخ سابق/مختلف؛ راجعه قبل الحفظ.',' · Different date; review before saving.'):'');}
 }
 function snsSupplierFinanceInvoiceHistory(invoice){
  const rows=db.cash.filter(row=>row.supplierFinance?.action==='invoicePaymentCorrection'&&row.supplierFinance.invoiceId===invoice.id);
@@ -49086,6 +49086,11 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
   .sns-free-ret-lines td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted)}
   .sns-all-st-list td:last-child{grid-column:1/-1}
   .sns-all-st-list .row-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+}
+/* r154: على الموبايل كل زرار جوه النافذة 44 بكسل، وزرار الإغلاق «×» كمان */
+@media (max-width:899px){
+  #modal .modal-h .x{width:44px;height:44px;min-width:44px;flex:0 0 44px}
+  #modal button:not(.x),#modal .btn,#modal select{min-height:44px}
 }
 `;
 function snsCalmStyle(){
