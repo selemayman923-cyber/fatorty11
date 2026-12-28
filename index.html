@@ -3482,8 +3482,11 @@ function snsCashierLockedBranch(){
   if(window._fatMyBranch)return null;
   const role=typeof CURRENT_ORG!=='undefined'&&CURRENT_ORG?(typeof CURRENT_ROLE!=='undefined'?CURRENT_ROLE:''):(db.settings&&db.settings.role);
   if(role!=='cashier')return null;
-  const list=typeof fatBranchList==='function'?fatBranchList():db.branches;return list.length>1?list[0].id:null;
+  const list=typeof fatBranchList==='function'?fatBranchList():db.branches;if(list.length<2)return null;const sell=list.filter(b=>!b.storage);return (sell[0]||list[0]).id;
 }
+// r150: مخزن «تخزين بس»: مايتباعش منه ومايظهرش في «البيع من»؛ البضاعة بتتحوّل منه للفرع
+function snsIsStorage(id){return !!(db.branches||[]).find(b=>b.id===id)?.storage;}
+function snsSellingBranches(){return (typeof fatBranchList==='function'?fatBranchList():db.branches).filter(b=>!b.storage);}
 function snsBranchAge(branch){const m=/^([0-9a-z]{7,9})-/.exec(String(branch?.id||''));return m?parseInt(m[1],36):-1;}
 // r143: المخزن اللي الجهاز شغال عليه بيخص الجهاز ده. جهاز جديد بيفتح على المخزن الرئيسي، مش على اللي المالك كان بيبص عليه.
 function snsDeviceBranchKey(){return CURRENT_ORG?'sns_active_branch:'+CURRENT_ORG:null;}
@@ -16676,12 +16679,13 @@ function snsAddWarehouse(){
 function branchForm(id){if(!isManager())return;const b=id?db.branches.find(x=>x.id===id):{name:'',phone:'',address:''};
   openModal(`<div class="modal-h"><h3>${id?L('تعديل فرع','Edit Branch'):L('فرع جديد','New Branch')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b"><div class="field"><label>${L('اسم الفرع','Branch name')}</label><input id="b_name" value="${esc(b.name)}"></div>
-    <div class="grid2"><div class="field"><label>${L('الهاتف','Phone')}</label><input id="b_phone" type="tel" inputmode="tel" value="${esc(b.phone)}"></div><div class="field"><label>${L('العنوان','Address')}</label><input id="b_addr" value="${esc(b.address)}"></div></div></div>
+    <div class="grid2"><div class="field"><label>${L('الهاتف','Phone')}</label><input id="b_phone" type="tel" inputmode="tel" value="${esc(b.phone)}"></div><div class="field"><label>${L('العنوان','Address')}</label><input id="b_addr" value="${esc(b.address)}"></div></div><label style="display:flex;gap:8px;align-items:center;min-height:46px;cursor:pointer"><input type="checkbox" id="b_storage" ${b.storage?'checked':''} style="width:20px;height:20px"> 📦 ${L('مخزن تخزين بس (مفيش بيع منه، البضاعة بتتحوّل منه للفرع)','Storage only (no selling from it)')}</label></div>
   <div class="modal-f"><button class="btn btn-primary" onclick="saveBranch('${id||''}')">${L('حفظ','Save')}</button><button class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);}
 function saveBranch(id){if(!isManager()||!document.querySelector('#modalBg.open #b_name'))return;const name=document.getElementById('b_name').value.trim();if(!name)return toast(L('اكتب اسم الفرع','Enter branch name'),'err');
   if(db.branches.some(b=>b.id!==id&&b.name.normalize('NFKC').trim().toLocaleLowerCase()===name.normalize('NFKC').toLocaleLowerCase()))return toast(L('اسم المخزن أو الفرع موجود بالفعل','Warehouse or branch name already exists'),'err');
   if(id&&!db.branches.some(b=>b.id===id))return;
   const d={name,phone:document.getElementById('b_phone').value.trim(),address:document.getElementById('b_addr').value.trim()};
+  {const st=document.getElementById('b_storage');if(st)d.storage=!!st.checked;}
   if(id)Object.assign(db.branches.find(x=>x.id===id),d);
   else{
     const mb=maxBranches();
@@ -22871,7 +22875,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r149';
+const SNS_RELEASE_ID='2026.12.25-r150';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -31236,6 +31240,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
               (t.note ? '<div style="color:var(--muted);font-size:11px">' + esc(t.note) + '</div>' : '') +
               '</div></td><td style="font-size:11.5px">' + esc(t.user || '—') + '</td><td>'+
               (warehouseTransferSynced(t)?L('مسجّل','Recorded'):L('بانتظار المزامنة','Awaiting sync'))+
+              '<div><button type="button" class="btn btn-ghost btn-sm" style="min-height:44px" data-print-transfer="'+esc(t.id)+'" onclick="snsPrintTransferNote(this.dataset.printTransfer)">🖨️ '+L('إذن تحويل','Transfer note')+'</button></div>'+
               (t.reversalRef?'<div class="hint">'+L('عكس التحويل','Reversal of')+' '+esc(t.reversalRef)+'</div>':'')+
               (t.purchaseReceiptRef?'<div class="hint">'+L('تصحيح مخزن الاستلام','Receiving warehouse correction')+' '+esc(t.purchaseReceiptRef)+'</div>':'')+
               (canTransfer&&warehouseTransferSynced(t)&&snsMayReverseWarehouseTransfer(t)?
@@ -47413,17 +47418,20 @@ function snsPosAway(product){
 }
 function snsRenderPosWarehouse(){
   const grid=document.getElementById('posGrid');if(!grid)return;
+  // r150: الكاشير مايفتحش على مخزن «تخزين بس» — ننقل لأول فرع بيع
+  if(snsIsStorage(fatCurBranch())){const sell=snsSellingBranches()[0];if(sell){switchBranch(sell.id);toast(L('مخزن التخزين مافيهوش بيع. البيع من','Storage warehouses do not sell. Selling from')+' '+sell.name);return;}}
   let bar=document.getElementById('snsPosWhere');
   if(fatBranchList().length<2){bar?.remove();return;}
   if(!bar){bar=document.createElement('div');bar.id='snsPosWhere';bar.className='sns-pos-where';grid.before(bar);}
   const current=fatCurBranch();
   bar.innerHTML=window._fatMyBranch||snsCashierLockedBranch()?'📍 '+esc(L('البيع من','Selling from')+': '+branchName(current))
     :`<label for="snsPosWhereSelect">📍 ${L('البيع من','Selling from')}</label><select id="snsPosWhereSelect" onchange="snsSellFrom(this.value)">
-      ${fatBranchList().map(row=>`<option value="${esc(row.id)}" ${row.id===current?'selected':''}>${esc(row.name)}</option>`).join('')}</select>`;
+      ${snsSellingBranches().map(row=>`<option value="${esc(row.id)}" ${row.id===current?'selected':''}>${esc(row.name)}</option>`).join('')}</select>`;
   if(typeof sb!=='undefined'&&sb&&typeof CURRENT_UID!=='undefined'&&CURRENT_UID&&typeof V2_READY!=='undefined'&&V2_READY)
     bar.insertAdjacentHTML('beforeend',`<button type="button" class="btn btn-ghost btn-sm sns-stock-refresh" onclick="snsRefreshStockNow()" title="${L('هات آخر رصيد من الأجهزة التانية','Fetch the latest stock from other devices')}">🔄 ${L('تحديث الرصيد','Refresh stock')}</button>`);
 }
 function snsSellFrom(branch,pid){
+  if(snsIsStorage(branch))return toast(L('ده مخزن تخزين بس. حوّل البضاعة منه للفرع.','This is a storage warehouse. Transfer the goods to a branch.'),'err');
   if(window._fatMyBranch||snsCashierLockedBranch()&&branch!==snsCashierLockedBranch()||!fatBranchList().some(row=>row.id===branch))return;
   const shift=shiftSessionLoad();
   if(cart.length&&branch!==fatCurBranch()){snsRenderPosWarehouse();return toast(L('كمّل الفاتورة الحالية أو فرّغ السلة قبل تغيير مخزن البيع','Finish or clear the current cart before changing warehouse'),'err');}
@@ -47606,6 +47614,30 @@ function snsResetPosCustomer(){
   select.value='';
   const search=document.getElementById('posCustSearch');if(search&&search.value){search.value='';try{filterPosCustomers('');}catch(_){}}
   try{renderPosMemberCard();}catch(_){}
+}
+// r150: بعد «حوّل منه لهنا» من شاشة البيع، الصنف يتضاف للفاتورة على طول
+try{const _tf=window.fatTfConfirm;if(typeof _tf==='function')window.fatTfConfirm=async function(){
+  const want=window._snsAfterBring;const result=await _tf.apply(this,arguments);
+  if(want&&Date.now()-want.at<600000){const p=findProduct(want.pid);
+    if(p&&fatBQOf(p,want.to)>0&&!cart.some(line=>line.pid===want.pid)){window._snsAfterBring=null;try{closeModal();}catch(_){}if(current!=='pos')go('pos');posTap(want.pid);}}
+  return result;};}catch(_){}
+// r150: إذن تحويل يتطبع (المسلّم والمستلم)
+function snsPrintTransferNote(id){
+  const t=(db.transfers||[]).find(row=>row.id===id);if(!t)return;
+  const st=db.settings||{};
+  openModal(`<div class="modal-h no-print"><h3>🖨️ ${L('إذن تحويل','Transfer note')} · <bdi>${esc(t.ref)}</bdi></h3><button class="x" onclick="closeModal()" aria-label="${L('إغلاق','Close')}">×</button></div>
+  <div class="modal-b" id="printArea">
+    <div style="text-align:center;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:12px"><div style="font-size:20px;font-weight:800">${esc(st.company||'')}</div>
+      <div style="font-size:17px;font-weight:700;margin-top:4px">${L('إذن تحويل بضاعة بين المخازن','Stock transfer note')}</div>
+      <div style="font-size:13px;margin-top:4px">${L('رقم','No.')} <bdi>${esc(t.ref)}</bdi> · ${L('التاريخ','Date')} <bdi>${esc(t.date)}</bdi></div></div>
+    <div class="grid2" style="margin-bottom:10px"><div><b>${L('من','From')}:</b> ${esc(branchName(t.from))}</div><div><b>${L('إلى','To')}:</b> ${esc(branchName(t.to))}</div></div>
+    <table style="width:100%;border-collapse:collapse"><thead><tr><th style="border:1px solid #999;padding:6px">#</th><th style="border:1px solid #999;padding:6px">${L('الصنف','Item')}</th><th style="border:1px solid #999;padding:6px">${L('الكمية','Quantity')}</th></tr></thead>
+      <tbody>${(t.items||[]).map((i,n)=>`<tr><td style="border:1px solid #999;padding:6px;text-align:center">${n+1}</td><td style="border:1px solid #999;padding:6px">${esc(i.name)}</td><td style="border:1px solid #999;padding:6px;text-align:center"><bdi>${esc(i.unitQuantity||fmt(i.qty))}</bdi></td></tr>`).join('')}</tbody></table>
+    ${t.note?`<p style="margin-top:8px">${L('ملاحظة','Note')}: ${esc(t.note)}</p>`:''}
+    <div class="grid2" style="margin-top:36px;text-align:center"><div>${L('توقيع المسلّم','Handed over by')}<br><br>..................</div><div>${L('توقيع المستلم','Received by')}<br><br>..................</div></div>
+    <p style="margin-top:14px;font-size:12px;color:#555">${L('سجّله','Recorded by')}: ${esc(t.user||'—')}</p></div>
+  <div class="modal-f no-print"><button type="button" class="btn btn-primary" style="min-height:46px" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+  document.getElementById('modal').classList.add('sns-invoice-preview');
 }
 // r147: الزيادة اللي العميل دفعها فوق الفاتورة (لو اختار) بتتسجل تحصيل/مقدم بنفس طريق «تحصيل دين»
 try{fatOn('sale:completed',rec=>{
@@ -48013,12 +48045,13 @@ function snsWhereIsStock(pid){
     ${rows.map(row=>`<div class="sns-where-row"><b>${esc(row.name)} · ${esc(snsStockQuantityLabel(product,row.qty))}</b>
       ${snsCanDirectWarehouseTransfer()?`<button type="button" class="btn btn-primary btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsBringStock(this)">🔄 ${L('حوّل منه لهنا','Transfer here')}</button>`:''}
       ${staff?(snsWarehouseRequestsAvailable()?`<button type="button" class="btn btn-primary btn-sm" style="min-height:46px" data-request-transfer data-product="${esc(pid)}" data-source="${esc(row.id)}" data-quantity="1" onclick="snsWarehouseRequestOpen(this)">📨 ${L('اطلب تحويل من صاحب المحل','Ask the owner for a transfer')}</button>`:''):
-      `<button type="button" class="btn btn-ghost btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsSellFrom(this.dataset.source,this.dataset.product)">🛒 ${L('بيع من المخزن ده','Sell from it')}</button>`}</div>`).join('')}
+(snsIsStorage(row.id)?'':      `<button type="button" class="btn btn-ghost btn-sm" data-product="${esc(pid)}" data-source="${esc(row.id)}" onclick="snsSellFrom(this.dataset.source,this.dataset.product)">🛒 ${L('بيع من المخزن ده','Sell from it')}</button>`)}</div>`).join('')}
     ${staff?`<p class="hint" data-request-hint>${snsWarehouseRequestsAvailable()?L('صاحب المحل هيوصله الطلب ويوافق عليه بتحويل. البيع مابيخصمش من المخزن التاني لوحده.','The owner gets the request and approves it with a transfer. Sales never take stock from the other warehouse on their own.'):L('كلّم صاحب المحل يحوّل الكمية لهنا.','Ask the owner to transfer the quantity here.')}</p>`:''}
     ${snsStuckStockPanel(product)}</div>`);
 }
 function snsBringStock(button){
   const target=fatCurBranch();
+  window._snsAfterBring=current==='pos'?{pid:button.dataset.product,to:target,at:Date.now()}:null;
   fatTransferModal(button.dataset.product,null,null,button.dataset.source);
   const select=document.getElementById('tf_to');
   if(select&&[...select.options].some(option=>option.value===target)&&target!==button.dataset.source){select.value=target;fatTfPreview();}
