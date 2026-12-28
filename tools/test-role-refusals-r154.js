@@ -20,6 +20,10 @@ const batch=upserts=>({p_batch:randomUUID(),p_upserts:upserts,p_deletes:[],p_set
     'تعديل إعدادات المخازن':()=>[entry('branches',{id:'b-'+n(),name:'مخزن جديد'})],
     'تحويل مخازن':()=>[entry('transfers',{id:'t-'+n(),date:day,from:'home',to:'main',items:[{pid:'fm',qty:1}]})],
   };
+  // المحل فيه مخزنين ومورد وصنف، متسجلين من المالك
+  await applyBatch(pg,ids.owner,ids.mainShop,batch([entry('branches',{id:'main',name:'الفرع الرئيسي'}),entry('branches',{id:'home',name:'مخزن البيت',storage:true}),
+    entry('suppliers',{id:'s1',name:'مصنع',phone:'0120',balance:0})]));
+  await applyBatch(pg,ids.owner,ids.mainShop,batch([entry('products',{id:'fm',name:'فوم أصفر',unit:'لوح',qty:10,bq:{main:8,home:2},cost:100,price:150})]));
   // الكاشير: لازم يترفض في كل دول، ومايتكتبش ولا سطر
   const before=await count();const refused=[];
   for(const [name,make] of Object.entries(writes)){
@@ -30,7 +34,6 @@ const batch=upserts=>({p_batch:randomUUID(),p_upserts:upserts,p_deletes:[],p_set
   await applyBatch(pg,ids.cashier,ids.mainShop,batch([entry('customers',{id:'c-cash',name:'ورشة الأمل',phone:'0110',balance:0})]));
   assert.equal(await count(),before+1,'الكاشير لازم يقدر يضيف عميل');
   // تعديل صنف موجود (السعر أو التكلفة) ممنوع على الكاشير
-  await applyBatch(pg,ids.owner,ids.mainShop,batch([entry('products',{id:'fm',name:'فوم أصفر',qty:10,bq:{main:10},cost:100,price:150})]));
   const prod=(await pg.query("select data from public.v2_records where org_id=$1 and kind='products' and local_id='fm'",[ids.mainShop])).rows[0].data;
   const priceEdit=await applyBatch(pg,ids.cashier,ids.mainShop,batch([entry('products',{...prod,price:1,cost:0},prod)])).then(()=>'accepted',e=>e.message);
   const after=(await pg.query("select data from public.v2_records where org_id=$1 and kind='products' and local_id='fm'",[ids.mainShop])).rows[0].data;

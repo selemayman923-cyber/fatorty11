@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r154",
+  "release": "2026.12.25-r155",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r154 round: touch sizes in windows on phones, protected invoice date, no IMEI option in the fabric shop; not a new Git commit",
-  "parentRelease": "r153",
+  "source": "User-supplied archive; local r155 round: pull right after reconnecting and after a merged push; server role refusals; two devices chaos; not a new Git commit",
+  "parentRelease": "r154",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

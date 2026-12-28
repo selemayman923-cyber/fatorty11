@@ -13,7 +13,7 @@ const { ids, createAccountingDatabase, asActor, applyBatch } = require('./accoun
     await pg.exec(await fs.readFile('supabase/' + f, 'utf8'));
 
   // the main shop has data: a customer and a product, written by its owner the normal way
-  const batch = (changes) => ({ p_org: ids.mainShop, p_batch: require('node:crypto').randomUUID(), p_changes: changes, p_settings: null, p_base_settings_version: null });
+  const batch = (changes) => ({ p_batch: require('node:crypto').randomUUID(), p_upserts: changes.map(c => ({ kind: c.kind, local_id: c.local_id, data: c.data, base: null })), p_deletes: [], p_settings: null, p_settings_base: null });
   for (const [kind, id, data] of [['customers', 'c-secret', { id: 'c-secret', name: 'عميل سري', phone: '0100', balance: 0 }], ['products', 'p-secret', { id: 'p-secret', name: 'صنف سري', qty: 3, bq: { main: 3 }, cost: 1, price: 2 }]])
     await pg.query('insert into public.v2_records(user_id,org_id,kind,local_id,data) values($1,$2,$3,$4,$5)', [ids.owner, ids.mainShop, kind, id, data]);
   const seeded = +(await pg.query("select count(*) n from public.v2_records where org_id=$1", [ids.mainShop])).rows[0].n;

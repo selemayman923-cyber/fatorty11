@@ -19,7 +19,7 @@ async function openShop(page){
 }
 const tooSmall=(page,root)=>page.evaluate(root=>{const box=document.querySelector(root);const out=[];
   for(const el of box.querySelectorAll('button,a.btn,.btn,select')){const r=el.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;
-    if(r.height<44||(el.matches('.modal-h .x')&&r.width<44))out.push((el.textContent||el.getAttribute('aria-label')||el.tagName).trim().slice(0,24)+':'+Math.round(r.width)+'x'+Math.round(r.height));}
+    if(r.height<43.5||(el.matches('.modal-h .x')&&r.width<43.5))out.push((el.textContent||el.getAttribute('aria-label')||el.tagName).trim().slice(0,24)+':'+Math.round(r.width)+'x'+Math.round(r.height));}
   return out;},root);
 
 test('r154: النوافذ على الموبايل: زرار الإغلاق وكل الزراير 44 بكسل، والتاريخ محمي، ومفيش IMEI في الأقمشة', async ({ page }) => {

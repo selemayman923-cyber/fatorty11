@@ -2788,7 +2788,10 @@ async function syncV2(options={}){
     if(!pending&&!options.rebased&&(String(error.message||'')==='SNS_SYNC_CONFLICT'||staleCashierStock)&&V2_PENDING_BATCH===null&&
       await snsRebaseBalanceConflict(org,upserts).catch(rebaseError=>{console.warn('sync rebase',rebaseError);return false;})){
       if(CURRENT_ORG!==org||CURRENT_UID!==user)throw new Error('SNS_SYNC_ORG_CHANGED');
-      return syncV2({rebased:true});
+      const rebasedResult=await syncV2({rebased:true});
+      // r154: الرصيد اتدمج مع شغل الجهاز التاني، فلازم نجيب حركاته (التحصيل والفواتير) فورًا، وإلا الكشف يفضل مش ماشي مع الرصيد لحد السحب الجاي
+      setTimeout(()=>{void window.fatAutoPull?.(true);},0);
+      return rebasedResult;
     }
     throw error;
   }
@@ -22892,7 +22895,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r154';
+const SNS_RELEASE_ID='2026.12.25-r155';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -27269,7 +27272,9 @@ setInterval(function(){fatAutoPull();},60000);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)void fatAutoPull();
 });
-window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){snsSyncRetryNow();void save();}});
+window.addEventListener('online',()=>{if(CURRENT_UID&&CURRENT_ORG&&V2_READY){snsSyncRetryNow();
+  // r154: بعد ما النت يرجع: ابعت اللي اتعمل على الجهاز، وبعدها هات اللي اتعمل على الأجهزة التانية
+  void Promise.resolve(save()).catch(()=>{}).then(()=>window.fatAutoPull?.(true)).catch(()=>{});}});
 
 /* ───────── 4) قيود تلقائية: سلف + عمولات + راتب إجمالي ───────── */
 // حسابا سلف الموظفين وعمولات التسويق في الشجرة (إضافة مباشرة وآمنة)
