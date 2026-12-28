@@ -3477,11 +3477,19 @@ function migrate(){
   // r143: الخادم بيرجّع المخازن بترتيب عشوائي؛ نرتّبها بترتيب إنشائها (أول جزء من uid هو وقت الإنشاء) عشان الرئيسي يفضل الأول
   db.branches.sort((a,b)=>snsBranchAge(a)-snsBranchAge(b));
   if(!s.activeBranch||!db.branches.find(b=>b.id===s.activeBranch))s.activeBranch=db.branches[0].id;}
+// r148 (قرار المالك): الكاشير اللي مش مربوط بمخزن بيبيع من الفرع الرئيسي (أول مخزن اتعمل) بس؛ المخازن التانية بطلب تحويل
+function snsCashierLockedBranch(){
+  if(window._fatMyBranch)return null;
+  const role=typeof CURRENT_ORG!=='undefined'&&CURRENT_ORG?(typeof CURRENT_ROLE!=='undefined'?CURRENT_ROLE:''):(db.settings&&db.settings.role);
+  if(role!=='cashier')return null;
+  const list=typeof fatBranchList==='function'?fatBranchList():db.branches;return list.length>1?list[0].id:null;
+}
 function snsBranchAge(branch){const m=/^([0-9a-z]{7,9})-/.exec(String(branch?.id||''));return m?parseInt(m[1],36):-1;}
 // r143: المخزن اللي الجهاز شغال عليه بيخص الجهاز ده. جهاز جديد بيفتح على المخزن الرئيسي، مش على اللي المالك كان بيبص عليه.
 function snsDeviceBranchKey(){return CURRENT_ORG?'sns_active_branch:'+CURRENT_ORG:null;}
 function snsPickDeviceBranch(){
   const s=db.settings,branches=fatBranchList?fatBranchList():db.branches;if(!branches.length)return;
+  {const lock=snsCashierLockedBranch();if(lock){s.activeBranch=lock;return;}}
   if(window._fatMyBranch&&branches.some(b=>b.id===window._fatMyBranch)){s.activeBranch=window._fatMyBranch;return;}
   const key=snsDeviceBranchKey();let mine=null;try{mine=key&&localStorage.getItem(key);}catch(_){}
   s.activeBranch=mine&&(mine==='__ALL__'&&isManager()||branches.some(b=>b.id===mine))?mine:branches[0].id;
@@ -4063,7 +4071,7 @@ function renderBranchSel(){const s=document.getElementById('branchSel');if(!s)re
   s.style.display=db.branches.length>1?'block':'none';
   var allOpt=`<option value="__ALL__" ${activeBranch()==='__ALL__'?'selected':''}>📊 ${L('كل الفروع (مجمّع)','All branches')}</option>`;
   s.innerHTML=allOpt+db.branches.map(b=>`<option value="${b.id}" ${b.id===activeBranch()?'selected':''}>🏢 ${esc(b.name)}</option>`).join('');}
-function switchBranch(id){db.settings.activeBranch=id;try{const key=snsDeviceBranchKey();if(key)localStorage.setItem(key,id);}catch(_){}save();go(current);toast(id==='__ALL__'?L('عرض كل الفروع 📊','All branches'):(L('الفرع: ','Branch: ')+branchName(id)));}
+function switchBranch(id){{const lock=snsCashierLockedBranch();if(lock&&id!==lock){toast(L('الكاشير بيبيع من','The cashier sells from')+' '+branchName(lock)+L(' بس. لو محتاج صنف من مخزن تاني ابعت طلب تحويل.',' only. For another warehouse send a transfer request.'),'err');try{renderBranchSel();}catch(_){}return;}}db.settings.activeBranch=id;try{const key=snsDeviceBranchKey();if(key)localStorage.setItem(key,id);}catch(_){}save();go(current);toast(id==='__ALL__'?L('عرض كل الفروع 📊','All branches'):(L('الفرع: ','Branch: ')+branchName(id)));}
 
 function applyLang(){LANG=db.settings.lang;snsRefreshOwnerStockButton();document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
   {const lb=document.getElementById('langBtn');lb.textContent=LANG==='ar'?'EN':'ع';lb.style.display=LANG==='ar'?'none':'';} // r145: البرنامج عربي؛ الزرار بيظهر بس لو حد شغال إنجليزي عشان يرجع
@@ -22859,7 +22867,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r147';
+const SNS_RELEASE_ID='2026.12.25-r148';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47404,14 +47412,14 @@ function snsRenderPosWarehouse(){
   if(fatBranchList().length<2){bar?.remove();return;}
   if(!bar){bar=document.createElement('div');bar.id='snsPosWhere';bar.className='sns-pos-where';grid.before(bar);}
   const current=fatCurBranch();
-  bar.innerHTML=window._fatMyBranch?'📍 '+esc(L('البيع من','Selling from')+': '+branchName(current))
+  bar.innerHTML=window._fatMyBranch||snsCashierLockedBranch()?'📍 '+esc(L('البيع من','Selling from')+': '+branchName(current))
     :`<label for="snsPosWhereSelect">📍 ${L('البيع من','Selling from')}</label><select id="snsPosWhereSelect" onchange="snsSellFrom(this.value)">
       ${fatBranchList().map(row=>`<option value="${esc(row.id)}" ${row.id===current?'selected':''}>${esc(row.name)}</option>`).join('')}</select>`;
   if(typeof sb!=='undefined'&&sb&&typeof CURRENT_UID!=='undefined'&&CURRENT_UID&&typeof V2_READY!=='undefined'&&V2_READY)
     bar.insertAdjacentHTML('beforeend',`<button type="button" class="btn btn-ghost btn-sm sns-stock-refresh" onclick="snsRefreshStockNow()" title="${L('هات آخر رصيد من الأجهزة التانية','Fetch the latest stock from other devices')}">🔄 ${L('تحديث الرصيد','Refresh stock')}</button>`);
 }
 function snsSellFrom(branch,pid){
-  if(window._fatMyBranch||!fatBranchList().some(row=>row.id===branch))return;
+  if(window._fatMyBranch||snsCashierLockedBranch()&&branch!==snsCashierLockedBranch()||!fatBranchList().some(row=>row.id===branch))return;
   const shift=shiftSessionLoad();
   if(cart.length&&branch!==fatCurBranch()){snsRenderPosWarehouse();return toast(L('كمّل الفاتورة الحالية أو فرّغ السلة قبل تغيير مخزن البيع','Finish or clear the current cart before changing warehouse'),'err');}
   if(shift?.branch&&shift.branch!==branch){snsRenderPosWarehouse();return toast(L('الوردية مفتوحة على مخزن تاني. اقفلها الأول أو حوّل البضاعة.','A shift is open on another warehouse. Close it or transfer the goods.'),'err');}
