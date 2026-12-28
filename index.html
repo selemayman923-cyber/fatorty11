@@ -5545,6 +5545,10 @@ function snsPosDiscountInput(){
   posSaveDraft();
 }
 function snsPosCustomerChanged(){
+  { // r156: سعر الورشة الخاص يتطبق على السطور اللي سعرها تلقائي، ويرجع لما العميل يتغير
+    const cid=snsPosCustomerId(),n=cid?snsSpecialPriceCount(cid):0;
+    if(n)toast('🏷️ '+L(`الورشة دي ليها سعر خاص في ${n} صنف`,`Special prices on ${n} items`),'ok');
+  }
   if(upholsteryActive()){
     posDiscountOverride=false;
     posDiscount=0;
@@ -5554,6 +5558,7 @@ function snsPosCustomerChanged(){
     posSaveDraft();
   }
   renderPosMemberCard();
+  try{renderCart();}catch(_){}
   posUpdateChange();
 }
 
@@ -5604,7 +5609,7 @@ views.pos=()=>{try{if(_activeShift&&_activeShift.openDate&&_activeShift.openDate
     </div>
       <div style="padding:0 16px 12px;font-size:11px;color:var(--muted)">⌨️ ${L('اختصارات','Shortcuts')}: <b>F2</b> ${L('بحث','search')} · <b>F4</b> ${L('باركود','barcode')} · <b>F9</b> ${L('إتمام البيع','checkout')} · <b>Esc</b> ${L('تفريغ','clear')}</div></div>
     <div style="display:flex;justify-content:flex-end;gap:4px;margin:2px 0 0"><button id="posLookBtn" onclick="posLookModal()">⚙️ ${L('شكل الكاشير','POS look')}</button><button id="posKpiToggle" onclick="togglePosKpi()" style="background:transparent;border:none;color:var(--muted);font-size:11.5px;cursor:pointer;padding:3px 8px;opacity:.7">▼ ${L('ملخص سريع','Quick summary')}</button></div><div id="posKpiBar" class="pos-kpi" style="display:none"></div>
-    <div id="posHotBar"></div><div id="posCatBar" style="display:none;gap:6px;flex-wrap:wrap;margin:0 0 10px"></div><div class="pos-grid" id="posGrid"></div><div id="posPagination" class="pos-pagination" style="display:none"></div></div>
+    <div id="snsLowStrip"></div><div id="posHotBar"></div><div id="posCatBar" style="display:none;gap:6px;flex-wrap:wrap;margin:0 0 10px"></div><div class="pos-grid" id="posGrid"></div><div id="posPagination" class="pos-pagination" style="display:none"></div></div>
     <div class="cart" id="snsPosCart" tabindex="-1"><div class="cart-h" style="flex-wrap:wrap;gap:4px"><button id="shiftStatusBtn" onclick="_activeShift?shiftClose():shiftOpen()" style="width:100%;padding:6px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;font-family:inherit;font-size:12px;margin-bottom:4px">⏱️ ${_activeShift?('⏹️ '+L('أغلق الشيفت','Close Shift')+': '+esc(_activeShift.cashier)):L('فتح شيفت جديد','Open New Shift')}</button><span>🛒 ${L('الفاتورة الحالية','Current invoice')} <span id="cartCountBadge" style="font-size:11px;background:var(--primary);color:#fff;padding:1px 8px;border-radius:20px;font-weight:700;vertical-align:middle;display:none"></span></span><button class="btn btn-ghost btn-sm" onclick="cart=[];posDiscount=0;posPromo='';renderCart()">${L('تفريغ','Clear')}</button></div>
       <div class="field" style="padding:12px 16px 0;margin:0"><label style="display:flex;justify-content:space-between;align-items:center">${L('العميل','Customer')} <button type="button" class="btn btn-ghost btn-sm" onclick="posAddCustomer()" style="padding:2px 9px">+ ${L('جديد','New')}</button></label>
         <input id="posCustSearch" placeholder="${L('بحث بالاسم أو الهاتف…','Search name or phone…')}" oninput="filterPosCustomers(this.value)" style="margin-bottom:6px">
@@ -5623,7 +5628,7 @@ views.pos=()=>{try{if(_activeShift&&_activeShift.openDate&&_activeShift.openDate
       <div id="snsPosStock" class="hint sns-stock-shortages" aria-live="polite" hidden></div><div class="cart-items" id="cartItems"></div><div id="posSuggest"></div><div class="cart-f" id="cartFoot"></div></div>
     <button type="button" class="btn btn-primary sns-pos-mobile-review" id="snsPosReview" onclick="snsReviewPosCart()" hidden></button>
     </div>`;
-  shiftSessionLoad();_posHot=posHotMap();renderPosHotBar();renderPosCatBar();setOrderType(posOrderType);renderPosGrid('');renderCart();updateHeldBadge();try{renderPriceTier();}catch(e){}try{renderPosKPI();}catch(e){}try{posRestoreDraft();}catch(e){}const search = document.getElementById('posSearch');
+  shiftSessionLoad();_posHot=posHotMap();try{snsRenderLowStrip();}catch(_){}renderPosHotBar();renderPosCatBar();setOrderType(posOrderType);renderPosGrid('');renderCart();updateHeldBadge();try{renderPriceTier();}catch(e){}try{renderPosKPI();}catch(e){}try{posRestoreDraft();}catch(e){}const search = document.getElementById('posSearch');
   const previousFocus = document.activeElement;
   setTimeout(() => {
     if (window.innerWidth <= 740 || !search?.isConnected || document.activeElement !== previousFocus) return;
@@ -6105,9 +6110,53 @@ const _safeNum=v=>{v=+v;return (isNaN(v)||!isFinite(v))?0:v;};
 /* نظام التسعير المتعدد: افتراضي / أونلاين / جملة */
 function effPrice(p){
   if(!p) return 0;
+  const special=snsSpecialPrice(p);if(special>0)return special;
   if(posPriceTier==='online' && (+p.onlinePrice||0)>0) return +p.onlinePrice;
   if(posPriceTier==='wholesale' && (+p.wholeSalePrice||0)>0) return +p.wholeSalePrice;
   return +p.price||0;
+}
+/* r156: سعر خاص لكل ورشة — بيتطبق في شاشة البيع لما العميل يتختار، وبيرجع للسعر العادي لو اتشال.
+   الكاشير مايقدرش ينزل تحت «أقل سعر للكاشير» حتى لو السعر الخاص أقل. */
+function snsPosCustomerId(){return (typeof current!=='undefined'&&current==='pos')?(document.getElementById('posCustomer')?.value||''):'';}
+function snsSpecialPrice(p,cid){
+  const id=cid===undefined?snsPosCustomerId():cid;if(!id||!p)return 0;
+  const c=findCustomer(id);const v=+(c?.prices?.[p.id])||0;if(!(v>0))return 0;
+  return (!isManager()&&+p.minPrice>0)?Math.max(v,+p.minPrice):v;
+}
+function snsSpecialPriceCount(cid){const c=findCustomer(cid);return c?Object.entries(c.prices||{}).filter(([pid,v])=>+v>0&&findProduct(pid)).length:0;}
+function snsCustomerPricesForm(cid){
+  const c=findCustomer(cid);if(!c)return;
+  if(!isManager())return toast(L('الأسعار الخاصة بيحددها المالك بس','Only the owner sets special prices'),'err');
+  const rows=Object.entries(c.prices||{}).filter(([pid,v])=>+v>0&&findProduct(pid));
+  const row=(pid,v)=>{const p=findProduct(pid);return `<div class="sns-sp-row" data-pid="${esc(pid)}" style="display:grid;grid-template-columns:1fr 110px 46px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(p.name)}</b><div class="hint">${L('السعر العادي','Normal price')}: ${money(+p.price||0)}</div></div>
+      <input type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(v)}" aria-label="${L('السعر الخاص','Special price')}" style="min-height:44px">
+      <button type="button" class="btn btn-ghost" aria-label="${L('شيل','Remove')}" style="min-height:44px" onclick="this.closest('.sns-sp-row').remove()">✕</button></div>`;};
+  openModal(`<div class="modal-h"><h3>🏷️ ${L('أسعار خاصة','Special prices')}: ${esc(c.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b"><p class="hint">${L('السعر ده بيطلع لوحده في شاشة البيع لما تختار الورشة دي. الأصناف اللي مش هنا بتتباع بسعرها العادي.','This price appears automatically on the sales screen when you pick this customer.')}</p>
+      <div id="snsSpRows">${rows.map(([pid,v])=>row(pid,v)).join('')}</div>
+      <div class="grid2" style="margin-top:10px"><div class="field"><label for="snsSpItem">${L('صنف','Item')}</label><input id="snsSpItem" list="snsSpList" placeholder="${L('اكتب اسم الصنف','Type the item name')}"><datalist id="snsSpList">${db.products.filter(p=>!p.archived).slice(0,800).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div>
+        <div class="field"><label for="snsSpPrice">${L('السعر الخاص','Special price')}</label><input id="snsSpPrice" type="number" inputmode="decimal" min="0.01" step="0.01"></div></div>
+      <button type="button" class="btn btn-ghost" style="min-height:44px;width:100%" onclick="snsSpAdd()">+ ${L('ضيف الصنف','Add item')}</button></div>
+    <div class="modal-f"><button type="button" class="btn btn-primary" data-cid="${esc(cid)}" onclick="snsSpSave(this.dataset.cid)">${L('حفظ','Save')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
+  window._snsSpRow=row;
+}
+function snsSpAdd(){
+  const name=(document.getElementById('snsSpItem')?.value||'').trim(),price=+document.getElementById('snsSpPrice')?.value;
+  const p=db.products.find(x=>x.name===name)||db.products.find(x=>x.name.trim()===name);
+  if(!p)return toast(L('اختار الصنف من القائمة','Pick the item from the list'),'err');
+  if(!(price>0))return toast(L('اكتب السعر الخاص','Enter the special price'),'err');
+  [...document.querySelectorAll('#snsSpRows .sns-sp-row')].find(r=>r.dataset.pid===p.id)?.remove();
+  document.getElementById('snsSpRows').insertAdjacentHTML('beforeend',window._snsSpRow(p.id,price));
+  document.getElementById('snsSpItem').value='';document.getElementById('snsSpPrice').value='';
+}
+function snsSpSave(cid){
+  const c=findCustomer(cid);if(!c||!isManager())return;
+  const prices={};for(const row of document.querySelectorAll('#snsSpRows .sns-sp-row')){const v=+row.querySelector('input').value;if(v>0)prices[row.dataset.pid]=Math.round(v*100)/100;}
+  const before=Object.keys(c.prices||{}).length;c.prices=prices;
+  logAudit(L('أسعار خاصة لعميل','Customer special prices'),`${c.name}: ${before} → ${Object.keys(prices).length}`);
+  save();closeModal();toast('🏷️ '+L('اتحفظت الأسعار الخاصة','Special prices saved'),'ok');
+  if(typeof current!=='undefined'&&current==='pos')renderCart();
 }
 /* Owner-editable display names. Pricing keys remain stable. */
 function snsTierName(tier){
@@ -8569,6 +8618,39 @@ function renderProductsTab(q){_rowQ.products=q;
   else if(prodTab==='low') renderProductsLow(list);
 }
 let smFrom='',smTo='',smType='',smProd='';
+/* r156: سجل قطع التوب — كل قصّة من التوب بالمتر والفاتورة والعميل، والباقي بعد كل حركة */
+function snsRollLog(pid){
+  const p=findProduct(pid);if(!p)return;
+  const fabric=upholsteryKind(p)==='fabric',unit=p.unit||(fabric?L('متر','m'):'');
+  const moves=(db.stockMoves||[]).filter(m=>m.pid===pid).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.updatedAt||a.id).localeCompare(String(b.updatedAt||b.id)));
+  const saleOf=ref=>ref?db.sales.find(s=>s.id===ref):null;
+  const what=m=>{const s=saleOf(m.ref);if(s)return `${L('بيع','Sale')} #${esc(s.no)}${s.customerName?' · '+esc(s.customerName):''}`;return esc(m.note||moveKindLabel(m.kind));};
+  const rows=moves.slice(-200).reverse().map(m=>`<tr><td><bdi>${esc(dsp(m.date))}</bdi></td><td>${what(m)}</td><td class="t-num" style="color:${+m.delta<0?'var(--danger)':'var(--ok,#1a7f4b)'}"><bdi dir="ltr">${+m.delta>0?'+':''}${fmtQty(+m.delta)}</bdi></td><td class="t-num"><bdi>${fmtQty(+m.balance)}</bdi></td></tr>`).join('');
+  const cut=moves.filter(m=>+m.delta<0&&saleOf(m.ref)).reduce((t,m)=>t-(+m.delta),0);
+  const remnant=fabric&&typeof snsFabricRemnantAt==='function'&&+p.qty>0&&+p.qty<=snsFabricRemnantAt(p)+1e-9;
+  openModal(`<div class="modal-h"><h3>📜 ${fabric?L('سجل قطع التوب','Roll cut log'):L('حركة الصنف','Item movements')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b"><p><b>${esc(p.name)}</b>${p.upholstery?.roll?` · <bdi>${esc(p.upholstery.roll)}</bdi>`:''}</p>
+      <div class="grid2"><div class="panel" style="padding:10px"><div class="hint">${L('الباقي دلوقتي','Left now')}</div><b><bdi>${fmtQty(+p.qty)}</bdi> ${esc(unit)}</b>${remnant?` <span class="badge warn">${L('فضلة','Remnant')}</span>`:''}</div>
+        <div class="panel" style="padding:10px"><div class="hint">${L('اتقطع في فواتير','Cut on invoices')}</div><b><bdi>${fmtQty(cut)}</bdi> ${esc(unit)}</b></div></div>
+      ${rows?`<div class="table-wrap"><table><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('الحركة','Movement')}</th><th>${L('الكمية','Qty')}</th><th>${L('الباقي','Left')}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">${L('لسه مفيش حركة على الصنف ده','No movements yet')}</div>`}</div>
+    <div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
+{const _snsPfRoll=window.productForm;window.productForm=function(id){const out=_snsPfRoll.apply(this,arguments);
+  setTimeout(()=>{try{const p=id?findProduct(id):null;const b=document.querySelector('#modal .modal-b');if(!p||!b||document.getElementById('snsRollLogBtn')||!(isManager()||db.settings.role==='accountant'))return;
+    b.insertAdjacentHTML('afterbegin',`<button type="button" id="snsRollLogBtn" class="btn btn-ghost" style="min-height:44px;width:100%;margin-bottom:8px" data-pid="${esc(p.id)}" onclick="snsRollLog(this.dataset.pid)">📜 ${upholsteryKind(p)==='fabric'?L('سجل قطع التوب','Roll cut log'):L('حركة الصنف','Item movements')}</button>`);}catch(_){}},0);return out;};}
+/* r156: الأصناف اللي وصلت لحد التنبيه (من غير مخازن التخزين)، وشريط صغير في شاشة البيع */
+function snsLowStock(){return db.products.filter(p=>!p.archived&&+p.min>0&&+p.qty<=+p.min).sort((a,b)=>(+a.qty/+a.min)-(+b.qty/+b.min));}
+function snsRenderLowStrip(){
+  const el=document.getElementById('snsLowStrip');if(!el)return;const low=snsLowStock();
+  el.innerHTML=low.length?`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;margin:0 0 8px;justify-content:center;border-color:var(--warn,#c98a00)" onclick="snsLowStockModal()">⚠️ ${L(`${low.length} صنف قرب يخلص`,`${low.length} items running low`)}</button>`:'';
+}
+function snsLowStockModal(){
+  const low=snsLowStock();const canBuy=canView('purchases')&&typeof snsCanEditPurchase==='function'&&snsCanEditPurchase();
+  openModal(`<div class="modal-h"><h3>⚠️ ${L('أصناف قربت تخلص','Running low')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b">${low.length?`<div class="table-wrap"><table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الموجود','In stock')}</th><th>${L('حد التنبيه','Alert at')}</th></tr></thead><tbody>${low.map(p=>`<tr><td>${esc(p.name)}</td><td class="t-num"><bdi>${fmtQty(+p.qty)}</bdi></td><td class="t-num"><bdi>${fmtQty(+p.min)}</bdi></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${L('كل الأصناف فوق حد التنبيه','Nothing is low')}</div>`}
+      ${canBuy?'':`<p class="hint">${L('بلّغ المالك علشان يطلبها من المورد.','Tell the owner so they can reorder.')}</p>`}</div>
+    <div class="modal-f">${canBuy&&low.length?`<button type="button" class="btn btn-primary" onclick="closeModal();reorderToPurchase()">🛒 ${L('اطلب من المورد','Reorder from supplier')}</button>`:''}<button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
 function moveKindLabel(k){return k==='in'?L('وارد','In'):k==='out'?L('منصرف','Out'):k==='adjust'?L('تسوية','Adjust'):k==='transfer'?L('تحويل','Transfer'):k;}
 function moveKindBadge(k){const cls=k==='in'?'ok':k==='out'?'danger':k==='adjust'?'warn':'info';return `<span class="badge ${cls}">${moveKindLabel(k)}</span>`;}
 function filteredStockMoves(q){return db.stockMoves.filter(m=>
@@ -15405,7 +15487,9 @@ function renderSuppliers(query){
 }
 
 function payy(id){return snsSettleParty('purchase',id);}
-function partyForm(kind,id){const isC=kind==='customer';const list=isC?db.customers:db.suppliers;const p=id?list.find(x=>x.id===id):{name:'',phone:'',address:'',balance:0,points:0,creditLimit:0};
+function partyForm(kind,id){setTimeout(()=>{try{if(kind!=='customer'||!id||!isManager()||document.getElementById('snsSpOpen'))return;const b=document.querySelector('#modal .modal-b');if(!b)return;
+    const n=snsSpecialPriceCount(id);b.insertAdjacentHTML('beforeend',`<button type="button" id="snsSpOpen" class="btn btn-ghost" style="min-height:44px;width:100%;margin-top:8px" data-cid="${esc(id)}" onclick="snsCustomerPricesForm(this.dataset.cid)">🏷️ ${L('أسعار خاصة للورشة','Special prices')}${n?` (${n})`:''}</button>`);}catch(_){}},0);
+  const isC=kind==='customer';const list=isC?db.customers:db.suppliers;const p=id?list.find(x=>x.id===id):{name:'',phone:'',address:'',balance:0,points:0,creditLimit:0};
   openModal(`<div class="modal-h"><h3>${id?L('تعديل','Edit'):L('إضافة','Add')} ${isC?L('عميل','Customer'):L('مورد','Supplier')}</h3><button class="x" onclick="closeModal()">×</button></div>
   <div class="modal-b"><div class="field"><label>${L('الاسم','Name')}</label><input id="p_name" value="${esc(p.name)}"></div><div class="grid2"><div class="field"><label>${L('الهاتف','Phone')} <span style="color:var(--danger)">*</span></label><input id="p_phone" type="tel" inputmode="tel" value="${esc(p.phone)}"></div><div class="field"><label>${L('رقم إضافي (اختياري)','Extra phone (optional)')}</label><input id="p_phone2" inputmode="tel" value="${esc(p.phone2||'')}"></div></div>
   <div class="field"><label for="p_addr">${isC&&!upholsteryActive()?L('العنوان *','Address *'):L('العنوان (اختياري)','Address (optional)')}</label><input id="p_addr" value="${esc(p.address)}"></div>
@@ -22895,7 +22979,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r155';
+const SNS_RELEASE_ID='2026.12.25-r156';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -26939,9 +27023,16 @@ function snsZFabricText(date){
   const S=bf(db.sales).filter(s=>s.date===date&&!s.voided),R=(db.returns||[]).filter(r=>r.date===date&&r.type==='sale');
   lines.push(`${L('المبيعات','Sales')}: ${money(S.reduce((t,s)=>t+(+s.total||0),0))} (${S.length})`);
   if(R.length)lines.push(`${L('المرتجع','Returns')}: ${money(R.reduce((t,r)=>t+(+r.total||0)+(+r.vat||0),0))} (${R.length})`);
+  // r156: الفلوس في سطور قصيرة للمالك: الآجل، التحصيل، المصروفات، والدرج
+  const due=S.reduce((t,s)=>t+(+s.dueAmount||0),0);if(due>0.004)lines.push(`${L('آجل النهارده','Credit today')}: ${money(due)}`);
+  const C=(db.cash||[]).filter(m=>m.date===date&&m.type==='in'&&m.cashPurpose==='customerReceipt');
+  if(C.length)lines.push(`${L('تحصيل من العملاء','Collections')}: ${money(C.reduce((t,m)=>t+(+m.amount||0),0))} (${C.length})`);
+  const E=(db.expenses||[]).filter(e=>e.date===date&&!e.voided);if(E.length)lines.push(`${L('مصروفات','Expenses')}: ${money(E.reduce((t,e)=>t+(+e.amount||0),0))}`);
+  try{lines.push(`💵 ${L('في الدرج دلوقتي','Cash in drawer now')}: ${money(cashBalance())}`);}catch(_){}
   lines.push(`🧵 ${L('القماش','Fabric')}: ${fmtQty(z.metres)} ${L('متر','m')}`);
   for(const r of z.rows.slice(0,10))lines.push(`• ${r.name}${r.color?' '+r.color:''}: ${fmtQty(r.metres)} ${L('متر','m')}`);
   if(z.remnants.length)lines.push(`${L('فضلات في المخزن','Remnants in stock')}: `+z.remnants.slice(0,8).map(r=>`${r.roll||r.name} ${fmtQty(r.qty)}م`).join('، '));
+  const low=snsLowStock();if(low.length)lines.push(`⚠️ ${L('قرب يخلص','Running low')}: `+low.slice(0,8).map(p=>`${p.name} (${fmtQty(+p.qty)})`).join('، '));
   return lines.join('\n');
 }
 function snsZFabricWhatsApp(){window.open('https://wa.me/?text='+encodeURIComponent(snsZFabricText(window._zDate||today())),'_blank');}
@@ -47689,6 +47780,7 @@ function snsOldDebtChanged(quiet){
   if(!quiet)posUpdateChange();
 }
 try{document.addEventListener('change',e=>{if(e.target&&e.target.id==='posCustomer')setTimeout(snsRenderOldDebt,0);});}catch(_){}
+try{fatOn('sale:completed',()=>setTimeout(()=>{try{snsRenderLowStrip();}catch(_){}},0));}catch(_){}
 try{const _ppc=window.posPayChanged;if(typeof _ppc==='function')window.posPayChanged=function(){const r=_ppc.apply(this,arguments);try{snsRenderOldDebt();}catch(_){}return r;};}catch(_){}
 try{fatOn('sale:completed',rec=>{
   const amt=snsOldDebtAmount(),cid=rec&&rec.customerId;const panelCid=document.getElementById('posOldDebt')?.dataset.cid;
