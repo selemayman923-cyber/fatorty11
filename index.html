@@ -6829,11 +6829,11 @@ function posUpdateChange(){const pay=document.getElementById('posPay')?.value||'
     if(hint)hint.innerHTML=cid?`📝 ${L('كامل المبلغ','Full amount')} <b>${money(T.total)}</b> ${L('آجل على','on credit for')}: <b>${esc((findCustomer(cid)||{}).name||'')}</b>`:`<span style="color:var(--danger)">⚠️ ${L('اختر عميلًا مسجّلًا للبيع الآجل','Select a registered customer for credit sale')}</span>`;
     if(btn){btn.disabled=!cid;btn.style.opacity=cid?1:.5;}return;}
   if(pay!=='cash'){if(btn){btn.disabled=false;btn.style.opacity=1;}return;}
-  const T=snsPosPaymentTotals();const received=+(rcv?.value)||0;const change=Math.round((received-T.total)*100)/100;
+  const T=snsPosPaymentTotals();const received=+(rcv?.value)||0;const _old=snsOldDebtAmount();const change=Math.round((received-T.total-_old)*100)/100;
   if(cb){if(rcv&&rcv.value!==''){cb.style.display='block';
       if(change>=0){cb.style.background='var(--primary-soft)';
         // r147: فيه عميل ودفع أكتر من الفاتورة → الزيادة ممكن تنزل من رصيده القديم أو تتسجل رصيد ليه (عربون)
-        const cid=document.getElementById('posCustomer')?.value||'',party=cid?findCustomer(cid):null,extra=change>0.009&&party?change:0;
+        const cid=document.getElementById('posCustomer')?.value||'',party=cid?findCustomer(cid):null,extra=change>0.009&&party&&!_old?change:0;
         const on=extra>0&&window._snsPosExtraOn===cid;
         const owes=party&&+party.balance>0.009;
         const choice=extra>0?`<label style="display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;margin-top:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="posExtraToAccount" ${on?'checked':''} onchange="window._snsPosExtraOn=this.checked?'${esc(cid)}':null;posUpdateChange()" style="width:20px;height:20px"> ${owes?L('الزيادة','The extra')+' <b>'+money(extra)+'</b> '+L('تنزل من رصيده القديم','goes off the old balance')+' ('+L('عليه','owes')+' '+money(party.balance)+')':L('الزيادة','The extra')+' <b>'+money(extra)+'</b> '+L('تتسجل رصيد ليه (عربون/مقدم)','is kept as credit (deposit)')}</label>`:'';
@@ -16037,7 +16037,7 @@ views.reports=()=>{if(!repFrom){repFrom=today().slice(0,8)+'01';repTo=today();}
     <button class="btn btn-ghost" onclick="repFrom=today().slice(0,4)+'-01-01';repTo=today();views.reports()">${L('السنة الحالية','This year')}</button>
     <button class="btn btn-ghost no-print" onclick="exportSalesCSV()" style="margin-right:auto">📊 ${L('تصدير المبيعات','Export Sales')}${!capAllowed('export')?' <span class="lockbadge">🔒</span>':''}</button><button class="btn btn-ghost no-print" onclick="exportSalesItemsCSV()">🧾 ${L('تصدير الأصناف المباعة','Sold items CSV')}</button>
     <button class="btn btn-ghost no-print" onclick="exportFinancialSummary()">📈 ${L('ملخص مالي','Financial Summary')}${!capAllowed('export')?' <span class="lockbadge">🔒</span>':''}</button>
-    <button class="btn btn-ghost no-print" onclick="exportReportPDF()">📄 ${L('تصدير PDF','Export PDF')}${!capAllowed('export')?' <span class="lockbadge">🔒</span>':''}</button>
+    <button class="btn btn-ghost no-print" onclick="exportReportPDF()">📄 ${L('تصدير ملف للطباعة','Export PDF')}${!capAllowed('export')?' <span class="lockbadge">🔒</span>':''}</button>
     <button class="btn btn-ghost no-print" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button></div></div>
     <div class="cards"><div class="card kpi-1"><div class="lbl">${L('صافي الإيرادات','Net Revenue')}</div><div class="val" style="font-size:21px">${money(revenue-vatColl)}</div></div><div class="card kpi-2"><div class="lbl">${L('صافي المشتريات بعد المرتجع','Net purchases after returns')}</div><div class="val" style="font-size:21px">${money(purchasesNet)}</div></div><div class="card kpi-3"><div class="lbl">${L('تكلفة البضاعة','COGS')}</div><div class="val" style="font-size:21px;color:var(--gold)">${money(cogs)}</div></div><div class="card kpi-2"><div class="lbl">${L('مجمل الربح','Gross Profit')}</div><div class="val" style="font-size:21px;color:var(--accent)">${money(grossProfit)}</div></div><div class="card kpi-4"><div class="lbl">${L('صافي الربح','Net Profit')}</div><div class="val" style="font-size:21px;color:${netProfit>=0?'var(--ok)':'var(--danger)'}">${money(netProfit)}</div></div></div>
     <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:22px"><div class="panel"><div class="panel-h"><h3>${L('الإيرادات الشهرية','Monthly Revenue')}</h3></div><div class="panel-b pad"><div class="bar-chart">${months.map((m,i)=>{const h=Math.round(mRev[i]/maxM*160);return `<div class="bar-col"><div class="bv">${mRev[i]?fmt(mRev[i]):''}</div><div class="bar" style="height:${h}px;background:linear-gradient(180deg,var(--accent),#e0995c)"></div><div class="bl">${mN[+m.slice(5,7)-1]}</div></div>`}).join('')}</div></div></div>
@@ -21463,7 +21463,7 @@ function catalogShare(){
     L('تم الإنشاء بواسطة SNS','Powered by SNS')+'</div></div></body></html>';
   var w=window.open('','_catalog','width=900,height=700');if(!w)return toast(L('اسمح بالنوافذ','Allow popups'),'err');
   w.document.write(html);w.document.close();
-  toast('✅ '+L('الكتالوج جاهز — اطبعه أو احفظه كـ PDF','Catalog ready — print or save as PDF'));}
+  toast('✅ '+L('الكتالوج جاهز — اطبعه أو احفظه كملف','Catalog ready — print or save as PDF'));}
 views.catalog=()=>{
   document.getElementById('topActions').innerHTML='<button class="btn btn-primary" onclick="catalogShare()">🌐 '+L('فتح الكتالوج','Open catalog')+'</button>';
   var prods=db.products.filter(function(p){return p.price>0;});
@@ -22875,7 +22875,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r150';
+const SNS_RELEASE_ID='2026.12.25-r151';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -27831,7 +27831,7 @@ window.advStatement=function(id){
   :'<div class="empty">'+L('لا توجد حركات','No entries')+'</div>')+'</div>'+
   '<div class="modal-f no-print">'+
     (e.phone?'<button class="btn btn-ghost" style="color:#25D366" onclick="fatWaAdvStatement(\''+e.id+'\')">\ud83d\udcf1 '+L('واتساب','WhatsApp')+'</button>':'')+
-    '<button class="btn btn-ghost" onclick="window.print()">\ud83d\uddb8\ufe0f '+L('طباعة / حفظ PDF','Print / Save PDF')+'</button>'+
+    '<button class="btn btn-ghost" onclick="window.print()">\ud83d\uddb8\ufe0f '+L('طباعة / حفظ كملف','Print / Save PDF')+'</button>'+
     '<button class="btn btn-primary" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>',true);
 };
 
@@ -27879,8 +27879,8 @@ window.fatWaCustStatement=function(custId){
         if(!f.querySelector('.fat-pdf-st')){
           var p=document.createElement('button');
           p.className='btn btn-ghost fat-pdf-st';
-          p.innerHTML='\ud83d\uddb8\ufe0f '+L('حفظ PDF','Save PDF');
-          p.title=L('من نافذة الطباعة اختر "حفظ كـ PDF"','Choose "Save as PDF" in the print dialog');
+          p.innerHTML='\ud83d\uddb8\ufe0f '+L('حفظ كملف','Save PDF');
+          p.title=L('من نافذة الطباعة اختار «حفظ كملف»','Choose "Save as PDF" in the print dialog');
           p.onclick=function(){window.print();};
           f.insertBefore(p,f.firstChild);
         }
@@ -28002,7 +28002,7 @@ window.fatAccountantPack=function(){
     '<button class="btn btn-primary btn-sm" onclick="window._packFrom=document.getElementById(\'pk_from\').value;window._packTo=document.getElementById(\'pk_to\').value;closeModal();fatAccountantPack()">'+L('تحديث','Refresh')+'</button></div>'+
   '<div id="packBody">'+fatPackHtml(f,t)+'</div>'+
   '</div><div class="modal-f no-print">'+
-    '<button class="btn btn-primary" onclick="fatPackPrint()">\ud83d\uddb8\ufe0f '+L('طباعة / حفظ PDF','Print / Save PDF')+'</button>'+
+    '<button class="btn btn-primary" onclick="fatPackPrint()">\ud83d\uddb8\ufe0f '+L('طباعة / حفظ كملف','Print / Save PDF')+'</button>'+
     '<button class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>',true);
 };
 window.fatPackHtml=function(f,t){
@@ -43048,7 +43048,7 @@ function snsPrepareAppUpdate(){
         bar.id = 'fatPdfBar';
         bar.className = 'no-print';
         bar.style.cssText = 'margin-bottom:10px;text-align:left';
-        bar.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="fatPatientPdf(\'' + custId + '\')">🖨️ ' + L('تصدير ملف كامل PDF', 'Export full record PDF') + '</button>';
+        bar.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="fatPatientPdf(\'' + custId + '\')">🖨️ ' + L('تصدير الملف كامل للطباعة', 'Export full record PDF') + '</button>';
         body.insertBefore(bar, body.firstElementChild);
       } catch (e) {}
       return r;
@@ -47639,6 +47639,42 @@ function snsPrintTransferNote(id){
   <div class="modal-f no-print"><button type="button" class="btn btn-primary" style="min-height:46px" onclick="window.print()">🖨️ ${L('طباعة','Print')}</button><button type="button" class="btn btn-ghost" style="min-height:46px" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
   document.getElementById('modal').classList.add('sns-invoice-preview');
 }
+// r151 (صاحب التقوى): تحصيل من الحساب القديم مع الفاتورة — خانة «يدفع معاها من القديم» + «الكل»،
+// والمبلغ بيتسجل تحصيل بإيصال بعد حفظ الفاتورة (نفس طريق «تحصيل دين»)
+function snsOldDebtAmount(){const el=document.getElementById('posOldAmt');return el?Math.max(0,Math.round((+el.value||0)*100)/100):0;}
+function snsRenderOldDebt(){
+  const box=document.getElementById('posCashBox');if(!box)return;
+  let panel=document.getElementById('posOldDebt');
+  const cid=document.getElementById('posCustomer')?.value||'',party=cid?findCustomer(cid):null,owes=party?r2(+party.balance||0):0;
+  if(!party||owes<=0.009){panel?.remove();return;}
+  const keep=panel&&panel.dataset.cid===cid?document.getElementById('posOldAmt')?.value||'':'';
+  if(!panel){panel=document.createElement('div');panel.id='posOldDebt';panel.className='sns-old-debt';panel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card2,var(--panel));min-width:0;max-width:100%;box-sizing:border-box';}
+  panel.dataset.cid=cid;
+  panel.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>💰 ${L('عليه من قبل','Owes from before')}: ${money(owes)}</b></div>
+    <label for="posOldAmt" style="display:block;font-size:12.5px;margin-top:6px">${L('يدفع معاها من القديم','Pay towards the old balance')}</label>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:4px;min-width:0"><input type="number" inputmode="decimal" id="posOldAmt" min="0" max="${owes}" step="any" value="${esc(keep)}" oninput="snsOldDebtChanged()" style="flex:1 1 auto;min-width:0;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-weight:700;font-size:15px">
+      <button type="button" class="btn btn-ghost btn-sm" style="min-height:44px" data-old-all onclick="document.getElementById('posOldAmt').value='${owes}';snsOldDebtChanged()" style="min-height:44px;flex:0 0 auto">${L('الكل','All')}</button></div>
+    <div id="posOldHint" style="font-size:12px;color:var(--muted);margin-top:4px"></div>`;
+  if(panel.parentElement!==box.parentElement||panel.previousElementSibling!==box)box.after(panel);
+  snsOldDebtChanged(true);
+}
+function snsOldDebtChanged(quiet){
+  const el=document.getElementById('posOldAmt'),hint=document.getElementById('posOldHint');if(!el)return;
+  const cid=document.getElementById('posCustomer')?.value||'',party=cid?findCustomer(cid):null,owes=party?r2(+party.balance||0):0;
+  if(+el.value>owes)el.value=String(owes);if(+el.value<0)el.value='';
+  const amt=snsOldDebtAmount();
+  if(hint)hint.innerHTML=amt>0?`🧾 ${L('هيتسجل تحصيل','A collection of')} <b>${money(amt)}</b> ${L('بإيصال، ورصيده بعدها','with a receipt; balance after')} <b>${money(r2(owes-amt))}</b>${(document.getElementById('posPay')?.value||'cash')==='cash'?' · '+L('المطلوب في الدرج','Cash due')+' <b>'+money(r2(snsPosPaymentTotals().total+amt))+'</b>':''}`:'';
+  if(!quiet)posUpdateChange();
+}
+try{document.addEventListener('change',e=>{if(e.target&&e.target.id==='posCustomer')setTimeout(snsRenderOldDebt,0);});}catch(_){}
+try{const _ppc=window.posPayChanged;if(typeof _ppc==='function')window.posPayChanged=function(){const r=_ppc.apply(this,arguments);try{snsRenderOldDebt();}catch(_){}return r;};}catch(_){}
+try{fatOn('sale:completed',rec=>{
+  const amt=snsOldDebtAmount(),cid=rec&&rec.customerId;const panelCid=document.getElementById('posOldDebt')?.dataset.cid;
+  {const el=document.getElementById('posOldAmt');if(el)el.value='';document.getElementById('posOldDebt')?.remove();}
+  if(!(amt>0)||!cid||panelCid!==cid)return;
+  const pay=rec.payMethod,acct=['card','bank','wallet'].includes(pay)&&rec.acct?rec.acct:'cash';
+  setTimeout(()=>{snsSettleParty('sale',cid,{fromPos:true,preset:{amount:amt,account:acct}}).catch(e=>toast(e.message||String(e),'err'));},0);
+});}catch(_){}
 // r147: الزيادة اللي العميل دفعها فوق الفاتورة (لو اختار) بتتسجل تحصيل/مقدم بنفس طريق «تحصيل دين»
 try{fatOn('sale:completed',rec=>{
   const box=document.getElementById('posExtraToAccount'),rcv=document.getElementById('posReceived');
