@@ -40,9 +40,20 @@ if(require.main===module){
   fs.writeFileSync(path.join(out,'index.html'),page);
   fs.writeFileSync(path.join(out,name),js);
   fs.writeFileSync(path.join(out,'sw.js'),sw);
+  // r153: نفس الناتج يشتغل على Cloudflare Pages المجاني لو المالك نقل الاستضافة (Vercel بيتجاهل الملفين دول)
+  fs.writeFileSync(path.join(out,'_headers'),cloudflareHeaders(name));
+  fs.writeFileSync(path.join(out,'_redirects'),cloudflareRedirects());
   // the copies must be byte-identical to the source, apart from the two files changed above
   const back=fs.readFileSync(path.join(out,name),'utf8');
   if(back!==js)fail('program file differs after writing');
   console.log(JSON.stringify({out:path.relative(root,out)||'.',program:name,programBytes:Buffer.byteLength(js),pageBytes:Buffer.byteLength(page)}));
 }
-module.exports={split,patchWorker};
+function cloudflareHeaders(program){
+  return ['/*','  X-Content-Type-Options: nosniff','  X-Frame-Options: DENY','  Referrer-Policy: strict-origin-when-cross-origin','  Permissions-Policy: camera=(self), microphone=(), geolocation=()',
+    '/sw.js','  Cache-Control: no-cache','/release.json','  Cache-Control: no-cache','/index.html','  Cache-Control: no-cache','  X-Robots-Tag: noindex, follow',
+    '/'+program,'  Cache-Control: public, max-age=31536000, immutable','  Content-Type: application/javascript; charset=utf-8',''].join('\n');
+}
+function cloudflareRedirects(){
+  return ['/ /landing.html 200',...['privacy','terms','refund','disclaimer'].map(p=>`/${p} /${p}.html 200`),''].join('\n');
+}
+module.exports={split,patchWorker,cloudflareHeaders,cloudflareRedirects};

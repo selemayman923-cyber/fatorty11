@@ -14,10 +14,8 @@ const { ids, createAccountingDatabase, asActor, applyBatch } = require('./accoun
 
   // the main shop has data: a customer and a product, written by its owner the normal way
   const batch = (changes) => ({ p_org: ids.mainShop, p_batch: require('node:crypto').randomUUID(), p_changes: changes, p_settings: null, p_base_settings_version: null });
-  await applyBatch(pg, ids.owner, ids.mainShop, batch([
-    { kind: 'customers', local_id: 'c-secret', op: 'upsert', data: { id: 'c-secret', name: 'عميل سري', phone: '0100', balance: 0 } },
-    { kind: 'products', local_id: 'p-secret', op: 'upsert', data: { id: 'p-secret', name: 'صنف سري', qty: 3, bq: { main: 3 }, cost: 1, price: 2 } },
-  ])).catch(() => {});
+  for (const [kind, id, data] of [['customers', 'c-secret', { id: 'c-secret', name: 'عميل سري', phone: '0100', balance: 0 }], ['products', 'p-secret', { id: 'p-secret', name: 'صنف سري', qty: 3, bq: { main: 3 }, cost: 1, price: 2 }]])
+    await pg.query('insert into public.v2_records(user_id,org_id,kind,local_id,data) values($1,$2,$3,$4,$5)', [ids.owner, ids.mainShop, kind, id, data]);
   const seeded = +(await pg.query("select count(*) n from public.v2_records where org_id=$1", [ids.mainShop])).rows[0].n;
   assert.ok(seeded >= 1, 'setup: the main shop needs data');
 

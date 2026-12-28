@@ -24,6 +24,11 @@ const root=path.resolve(__dirname,'..');
   assert.ok(sw.includes("'/"+info.program+"',"),'worker does not list the program file');
   assert.equal(sw.replace("  '/"+info.program+"',\n",''),fs.readFileSync(path.join(root,'sw.js'),'utf8'),'worker differs beyond the listed file');
   for(const f of ['release.json','landing.html','wholesale.js','vendor/supabase.min.js','assets/public.css'])assert.ok(fs.existsSync(path.join(out,f)),'missing '+f);
+  // r153: Cloudflare Pages files, so the free host can be used later with the same build
+  const cfh=fs.readFileSync(path.join(out,'_headers'),'utf8'),cfr=fs.readFileSync(path.join(out,'_redirects'),'utf8');
+  assert.match(cfh,new RegExp('/'+info.program.replace(/\./g,'\\.')+'\\n  Cache-Control: public, max-age=31536000, immutable'));
+  assert.match(cfh,/\/sw\.js\n  Cache-Control: no-cache/);assert.match(cfh,/X-Frame-Options: DENY/);
+  assert.match(cfr,/^\/ \/landing\.html 200$/m);assert.match(cfr,/^\/terms \/terms\.html 200$/m);
   for(const f of ['tools','tests','supabase','REPORT-final.md','package.json'])assert.ok(!fs.existsSync(path.join(out,f)),'should not be published: '+f);
 
   // open it in a real browser
