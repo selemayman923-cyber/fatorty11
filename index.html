@@ -8657,6 +8657,56 @@ function snsAlternativesModal(pid){const p=findProduct(pid);const list=snsAltern
 {const _snsSpGen=window.saveProduct;window.saveProduct=async function(id){const el=document.getElementById('f_generic');const g=el?String(el.value||'').trim().slice(0,80):null;const name=String(document.getElementById('f_name')?.value||'').trim();const n=db.products.length;
   const r=await _snsSpGen.apply(this,arguments);
   try{if(g!==null){const p=id?findProduct(id):(db.products.length>n?db.products.at(-1):db.products.find(x=>x.name===name));if(p&&String(p.generic||'')!==g){if(g)p.generic=g;else delete p.generic;save();}}}catch(_){}return r;};}
+/* r159: الملابس والأحذية — «مقاسات وألوان»: من صنف واحد يتعمل صنف لكل لون ومقاس، بباركود خاص ومخزون لوحده،
+   وكلهم في نفس المجموعة (family) علشان الاستبدال بمقاس تاني يبقى سهل */
+function snsSizeActivity(){return ['clothing','shoes'].includes(snsActivityType());}
+function snsSplitList(v){return [...new Set(String(v||'').split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean))].slice(0,40);}
+function snsEanCheck(d12){let s=0;for(let i=0;i<12;i++)s+=(+d12[i])*(i%2?3:1);return String((10-s%10)%10);}
+function snsNextShopBarcode(){const used=new Set(db.products.map(p=>String(p.barcode||'')));db.seq=db.seq||{};let n=+db.seq.shopBarcode||0;
+  for(;;){n++;const d12='200'+String(n).padStart(9,'0');const code=d12+snsEanCheck(d12);if(!used.has(code)){db.seq.shopBarcode=n;return code;}}}
+function snsSizeGridForm(pid){
+  const p=findProduct(pid);if(!p||!isManager())return;
+  const shoes=snsActivityType()==='shoes';const base=String(p.family||p.name).trim();
+  openModal(`<div class="modal-h"><h3>👕 ${L('مقاسات وألوان','Sizes & colours')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b"><p class="hint">${L('هيتعمل صنف لكل لون ومقاس بباركود خاص ومخزون لوحده. الكمية بتبدأ صفر، وبتدخل بفاتورة شراء.','One item per colour and size, each with its own barcode and stock. Quantities start at zero; add them with a purchase invoice.')}</p>
+      <div class="field"><label for="snsSzBase">${L('اسم الموديل','Model name')}</label><input id="snsSzBase" value="${esc(base)}"></div>
+      <div class="field"><label for="snsSzSizes">${L('المقاسات (افصل بفاصلة)','Sizes (comma separated)')}</label><input id="snsSzSizes" value="${shoes?'38، 39، 40، 41، 42، 43':'S، M، L، XL'}" oninput="snsSizeGridCount()"></div>
+      <div class="field"><label for="snsSzColors">${L('الألوان (اختياري)','Colours (optional)')}</label><input id="snsSzColors" placeholder="${L('مثال: أبيض، أسود، كحلي','e.g. white, black, navy')}" oninput="snsSizeGridCount()"></div>
+      <div class="grid2"><div class="field"><label for="snsSzPrice">${L('سعر البيع','Price')}</label><input id="snsSzPrice" type="number" inputmode="decimal" min="0" step="0.01" value="${+p.price||0}"></div>
+        <div class="field"><label for="snsSzCost">${L('التكلفة','Cost')}</label><input id="snsSzCost" type="number" inputmode="decimal" min="0" step="0.01" value="${+p.cost||0}"></div></div>
+      <p id="snsSzCount" class="hint"></p></div>
+    <div class="modal-f"><button type="button" class="btn btn-primary" data-pid="${esc(pid)}" onclick="snsSizeGridCreate(this.dataset.pid)">${L('اعمل الأصناف','Create items')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إلغاء','Cancel')}</button></div>`);
+  snsSizeGridCount();
+}
+function snsSizeGridNames(){const base=String(document.getElementById('snsSzBase')?.value||'').trim();const sizes=snsSplitList(document.getElementById('snsSzSizes')?.value);const colors=snsSplitList(document.getElementById('snsSzColors')?.value);
+  const out=[];for(const c of (colors.length?colors:[''])) for(const z of sizes)out.push({name:[base,c,z].filter(Boolean).join(' · '),color:c,size:z});return {base,list:out.slice(0,200)};}
+function snsSizeGridCount(){const el=document.getElementById('snsSzCount');if(!el)return;const {list}=snsSizeGridNames();const have=new Set(db.products.map(p=>p.name));const n=list.filter(x=>!have.has(x.name)).length;
+  el.textContent=L(`هيتعمل ${n} صنف`,`${n} items will be created`)+(list.length>n?L(` (و${list.length-n} موجودين قبل كده)`,` (${list.length-n} already exist)`):'');}
+function snsSizeGridCreate(pid){
+  const p=findProduct(pid);if(!p||!isManager())return;const {base,list}=snsSizeGridNames();
+  if(!base||!list.length)return toast(L('اكتب اسم الموديل والمقاسات','Enter the model name and sizes'),'err');
+  const price=+document.getElementById('snsSzPrice').value,cost=+document.getElementById('snsSzCost').value;
+  if(!(price>0))return toast(L('اكتب سعر البيع','Enter the price'),'err');
+  if(!(cost>=0)||cost>price)return toast(L('التكلفة لازم تكون أقل من سعر البيع','Cost must be below the price'),'err');
+  const have=new Set(db.products.map(x=>x.name));const made=[];
+  for(const v of list){if(have.has(v.name))continue;
+    const np={id:uid(),name:v.name,cat:p.cat||'',unit:p.unit||L('قطعة','pc'),price,cost,qty:0,bq:{},min:+p.min||0,barcode:snsNextShopBarcode(),family:base,size:v.size};
+    if(v.color)np.color=v.color;db.products.push(np);made.push(np.id);}
+  if(!made.length)return toast(L('كل الأصناف دي موجودة قبل كده','All of these already exist'),'err');
+  _rebuildProdIdx();logAudit(L('مقاسات وألوان','Sizes & colours'),`${base}: ${made.length}`);save();closeModal();
+  toast('👕 '+L(`اتعمل ${made.length} صنف بباركود`,`${made.length} items created`),'ok');if(typeof current!=='undefined'&&current==='products')views.products();
+  return made;
+}
+/* الاستبدال بمقاس تاني: المقاسات التانية من نفس الموديل الموجودة في المخزن */
+function snsOtherSizes(pid){const p=findProduct(pid);const f=String(p?.family||'').trim();if(!f)return [];
+  return db.products.filter(x=>x.id!==pid&&String(x.family||'').trim()===f&&(!p.color||x.color===p.color)&&snsPosStockHere(x)>0);}
+{const _snsPfSize=window.productForm;window.productForm=function(id){const out=_snsPfSize.apply(this,arguments);
+  setTimeout(()=>{try{if(!snsSizeActivity()||!id||!isManager()||document.getElementById('snsSizeGridBtn'))return;const b=document.querySelector('#modal .modal-b');if(!b)return;
+    b.insertAdjacentHTML('afterbegin',`<button type="button" id="snsSizeGridBtn" class="btn btn-ghost" style="min-height:44px;width:100%;margin-bottom:8px" data-pid="${esc(id)}" onclick="snsSizeGridForm(this.dataset.pid)">👕 ${L('مقاسات وألوان من الصنف ده','Sizes & colours from this item')}</button>`);}catch(_){}},0);return out;};}
+{const _snsPtSize=window.posTap;window.posTap=function(pid){try{const p=findProduct(pid);if(p&&snsSizeActivity()&&p.family&&snsPosStockHere(p)<=0&&!(typeof snsPosAway==='function'&&snsPosAway(p).found)){const list=snsOtherSizes(pid);
+    if(list.length){openModal(`<div class="modal-h"><h3>👕 ${L('المقاس ده خلص','This size is out of stock')}: ${esc(p.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+      <div class="modal-b"><p class="hint">${L('مقاسات تانية من نفس الموديل موجودة','Other sizes of this model in stock')}</p>${list.map(x=>`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;justify-content:space-between;margin-bottom:6px" data-pid="${esc(x.id)}" onclick="closeModal();addToCart(this.dataset.pid)"><span>${esc(x.size||x.name)}${x.color?' · '+esc(x.color):''}</span><span>${L('متاح','in stock')} <bdi>${fmtQty(snsPosStockHere(x))}</bdi></span></button>`).join('')}</div>
+      <div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);return;}}}catch(_){}return _snsPtSize.apply(this,arguments);};}
 /* r156: الأصناف اللي وصلت لحد التنبيه (من غير مخازن التخزين)، وشريط صغير في شاشة البيع */
 function snsLowStock(){return db.products.filter(p=>!p.archived&&+p.min>0&&+p.qty<=+p.min).sort((a,b)=>(+a.qty/+a.min)-(+b.qty/+b.min));}
 function snsRenderLowStrip(){
@@ -22998,7 +23048,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r158';
+const SNS_RELEASE_ID='2026.12.25-r159';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
