@@ -30,7 +30,7 @@ const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0
     const msg=o.call(()=>document.getElementById('toast').textContent);
     assert.match(msg,/تصفية \/ تسوية الحساب/);assert.match(msg,/خصم من المورد/);
     // يمشي المسار: إشعار خصم 250 من المورد
-    o.call(()=>{snsSettleAccount('suppliers','s1');const f=document.querySelector('[data-settle-account]');f.elements.mode.value='discount';f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
+    o.call(()=>{snsSettleAccount('suppliers','s1');const f=document.querySelector('[data-settle-account]');if(f.elements.nature)f.elements.nature.value='real';f.elements.mode.value='discount';f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
       f.elements.amount.value='250';f.elements.reason.value='إشعار خصم المورد رقم 55 (فرق سعر القطيفة)';f.dispatchEvent(new Event('input',{bubbles:true}));});
     await o.evalJs("snsSaveSettleAccount(document.querySelector('[data-settle-account]'))");await wait();
     assert.match(o.call(()=>document.getElementById('toast').textContent),/اتسجلت التسوية/);

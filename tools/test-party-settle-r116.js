@@ -19,7 +19,7 @@ const plain=v=>JSON.parse(JSON.stringify(v));
     await owner.sync();
     const settle=async(kind,id,fields)=>{
       owner.call(([kind,id])=>snsSettleAccount(kind,id),[kind,id]);
-      owner.call(fields=>{const f=document.querySelector('[data-settle-account]');for(const [k,v] of Object.entries(fields)){f.elements[k].value=v;}f.dispatchEvent(new Event('input',{bubbles:true}));},fields);
+      owner.call(fields=>{const f=document.querySelector('[data-settle-account]');if(f.elements.nature)f.elements.nature.value='real';for(const [k,v] of Object.entries(fields)){f.elements[k].value=v;}f.dispatchEvent(new Event('input',{bubbles:true}));},fields);
       const preview=owner.call(()=>document.querySelector('[data-settle-preview]').textContent.replace(/\s+/g,' ').trim());
       await owner.evalJs("snsSaveSettleAccount(document.querySelector('[data-settle-account]'))");
       await owner.sync();
@@ -66,7 +66,7 @@ const plain=v=>JSON.parse(JSON.stringify(v));
     // 5) أي غلط بيترفض من غير ما حاجة تتغير
     const before=JSON.stringify(state());
     owner.call(()=>snsSettleAccount('customers','w1'));
-    const blocked=owner.call(()=>{const f=document.querySelector('[data-settle-account]');f.elements.mode.value='discount';f.elements.amount.value='5000';f.elements.reason.value='غلط';f.dispatchEvent(new Event('input',{bubbles:true}));
+    const blocked=owner.call(()=>{const f=document.querySelector('[data-settle-account]');if(f.elements.nature)f.elements.nature.value='real';f.elements.mode.value='discount';f.elements.amount.value='5000';f.elements.reason.value='غلط';f.dispatchEvent(new Event('input',{bubbles:true}));
       return [document.querySelector('[data-settle-preview]').textContent,f.querySelector('[type=submit]').disabled];});
     assert.match(blocked[0],/أكبر من الرصيد/);assert.equal(blocked[1],true);
     owner.call(()=>closeModal());assert.equal(JSON.stringify(state()),before);

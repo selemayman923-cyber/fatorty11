@@ -46,6 +46,7 @@ for(const [w,dark] of [[1280,false],[390,false],[390,true]])test(`the settle scr
   const form=page.locator('[data-settle-account]');
   await expect(form).toContainText('عليك للمورد');
   await form.locator('[name=paid]').fill('9500');
+  await form.locator('[name=nature]').selectOption('real');
   await form.locator('[name=reason]').fill('تصفية حساب آخر السنة');
   const preview=form.locator('[data-settle-preview]');
   await expect(preview).toContainText('9,500.00');

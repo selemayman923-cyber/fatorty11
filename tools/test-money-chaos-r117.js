@@ -31,7 +31,7 @@ const SEEDS=(process.env.MONEY_SEEDS||'11,23,37,41,59').split(',').map(Number),O
       const tb0=owner.call(()=>{const t=fatTrialBalance('','');return r2((t.totalDebit||0)-(t.totalCredit||0));});
       const settle=async(kind,id,fields)=>{
         owner.call(([kind,id])=>snsSettleAccount(kind,id),[kind,id]);
-        const ok=owner.call(fields=>{const f=document.querySelector('[data-settle-account]');if(!f)return false;f.elements.mode.value=fields.mode;f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
+        const ok=owner.call(fields=>{const f=document.querySelector('[data-settle-account]');if(f.elements.nature)f.elements.nature.value='real';if(!f)return false;f.elements.mode.value=fields.mode;f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
           for(const [k,v] of Object.entries(fields))if(k!=='mode'&&f.elements[k])f.elements[k].value=v;f.dispatchEvent(new Event('input',{bubbles:true}));
           return !f.querySelector('[type=submit]').disabled;},fields);
         if(!ok){owner.call(()=>closeModal());return 'refused-on-screen';}

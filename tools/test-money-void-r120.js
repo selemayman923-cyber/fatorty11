@@ -95,7 +95,7 @@ const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0
   // ── ٤) تسويات على الخادم: خصم، وزيادة، وتصحيح لرقم، وتصفية فيها فلوس ──
   const settle=async(kind,id,fields)=>{
     owner.call(([kind,id])=>snsSettleAccount(kind,id),[kind,id]);
-    owner.call(fields=>{const f=document.querySelector('[data-settle-account]');f.elements.mode.value=fields.mode;f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
+    owner.call(fields=>{const f=document.querySelector('[data-settle-account]');if(f.elements.nature)f.elements.nature.value='real';f.elements.mode.value=fields.mode;f.elements.mode.dispatchEvent(new Event('change',{bubbles:true}));
       for(const [k,v] of Object.entries(fields))if(k!=='mode'&&f.elements[k])f.elements[k].value=v;f.dispatchEvent(new Event('input',{bubbles:true}));},fields);
     await owner.evalJs("snsSaveSettleAccount(document.querySelector('[data-settle-account]'))");await sync();
     assert.match(toastText(),/اتسجلت التسوية/);

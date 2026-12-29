@@ -12682,7 +12682,7 @@ function snsCreditDocHtml(s){
     <p class="sns-credit-terms">${esc(snsCreditTerms())}</p>
     <div class="sns-credit-sign">
       <div><span>${L('توقيع العميل / المستلم','Customer / receiver signature')}</span><i></i><small>${L('الاسم','Name')}: ..............................</small></div>
-      <div><span>${L('توقيع البائع','Seller signature')}</span><i></i><small>${esc(s.cashier||db.settings.company||'')}</small></div>
+      <div><span>${L('توقيع البائع','Seller signature')}</span><i></i><small>${esc(snsCashierShown(s.cashier)||db.settings.company||'')}</small></div>
     </div>
   </section>`;
 }
@@ -12729,8 +12729,8 @@ function viewInvoice(kind,id){const isSale=kind==='sale';const collection=isSale
   ${s.invoiceNote?`<p class="hint">${L('ملاحظة الفاتورة','Invoice note')} · ${esc(s.invoiceNote)}</p>`:''}${snsInvoiceVoidDetails(s)}<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--primary);padding-bottom:14px;margin-bottom:16px">
     <div><h2 style="color:var(--primary-d)">${esc(st.company)}</h2>${st.address?`<div style="font-size:12px;color:var(--muted)">${esc(st.address)}</div>`:''}${st.phone?`<div style="font-size:12px;color:var(--muted)">📞 ${esc(st.phone)}</div>`:''}${st.taxNumber?`<div style="font-size:12px;color:var(--muted)">${L('رقم ضريبي','Tax No')}: ${esc(st.taxNumber)}</div>`:''}</div>
     <div style="text-align:left"><div style="font-family:Cairo;font-weight:800;font-size:18px">${invNo(s)}</div><div style="font-size:12px;color:var(--muted)">${dsp(s.date)}</div>${s.offlineNo?`<div class="sns-offline-no" style="font-size:11px;color:var(--muted)">${L('رقمها على الجهاز وقت عدم التزامن','Number on the device while out of sync')} #${esc(String(s.offlineNo))}</div>`:''}${db.branches.length>1&&s.branch?`<div style="font-size:11px;color:var(--muted)">🏢 ${esc(branchName(s.branch))}</div>`:''}</div></div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px"><div>${isSale?L('العميل','Customer'):L('المورد','Supplier')}: <b>${esc(isSale?s.customerName:s.supplierName)||L('نقدي','Cash')}</b></div><div>${payBadge(s)}</div></div>${isSale&&s.orderType?`<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${L('نوع الطلب','Order type')}: <b>${orderTypeLabel(s.orderType)}</b>${s.tableNo?` · 🪑 ${L('طاولة','Table')} ${esc(s.tableNo)}`:''}${s.cashier?` · 👤 ${esc(s.cashier)}`:''}</div>`:''}
-    ${isSale&&s.operatorCode?`<p class="hint">${L('البائع','Sales operator')} ${esc(s.cashier||'')} · <bdi>${esc(snsShortOperator(s.operatorCode))}</bdi></p>`:''}
+    <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px"><div>${isSale?L('العميل','Customer'):L('المورد','Supplier')}: <b>${esc(isSale?s.customerName:s.supplierName)||L('نقدي','Cash')}</b></div><div>${payBadge(s)}</div></div>${isSale&&s.orderType?`<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${L('نوع الطلب','Order type')}: <b>${orderTypeLabel(s.orderType)}</b>${s.tableNo?` · 🪑 ${L('طاولة','Table')} ${esc(s.tableNo)}`:''}${snsCashierShown(s.cashier)?` · 👤 ${esc(snsCashierShown(s.cashier))}`:''}</div>`:''}
+    ${isSale&&s.operatorCode?`<p class="hint">${L('البائع','Sales operator')} ${esc(snsCashierShown(s.cashier))} · <bdi>${esc(snsShortOperator(s.operatorCode))}</bdi></p>`:''}
     <table><thead><tr><th>${L('الصنف','Item')}</th><th>${L('كمية','Qty')}</th><th>${L('سعر','Price')}</th><th>${L('إجمالي','Total')}</th></tr></thead><tbody>
     ${s.items.map(it=>{const unit=snsInvoiceSaleUnit(it);return `<tr><td>${esc(snsInvoiceItemName(it))}${snsInvoiceMeasuredDiscount(it)}${it.note?`<div style="font-size:10px;color:var(--muted)">📝 ${esc(it.note)}</div>`:''}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${unit.amount} ${unit.label}</td><td class="t-num">${money(it.qty*it.price/(unit.amount||1))}</td><td class="t-num">${money(it.qty*it.price)}</td></tr>`;}).join('')}</tbody></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px">
@@ -12813,7 +12813,7 @@ ${st.logo?('<div style="text-align:center;margin-bottom:4px"><img src="'+esc(st.
   <div class="line"></div>
   <div class="rowf"><span>${kind==='quote'?L('بيان أسعار (بدون بيع)','Price inquiry (no sale)'):L('فاتورة','Invoice')} ${invNo(s)}</span><span>${dsp(s.date)}</span></div>
   ${db.branches.length>1&&s.branch?`<div class="muted">🏢 ${esc(branchName(s.branch))}</div>`:''}
-  <div class="muted">${(isSale||kind==='quote')?L('العميل','Customer'):L('المورد','Supplier')}: ${esc((isSale||kind==='quote')?s.customerName:s.supplierName)||L('نقدي','Cash')}</div>${(function(){try{if((isSale||kind==='quote')&&s.customerId){var _c=findCustomer(s.customerId);if(_c){var extra='';if(_c.phone2)extra+='<div class="muted">'+L('رقم إضافي','Extra phone')+': '+esc(_c.phone2)+'</div>';if(_c.address)extra+='<div class="muted">'+L('العنوان','Address')+': '+esc(_c.address)+'</div>';if(_c.address2)extra+='<div class="muted">'+L('عنوان 2','Address 2')+': '+esc(_c.address2)+'</div>';return extra;}}}catch(e){}return '';})()}${isSale&&s.orderType?`<div class="muted">${L('نوع الطلب','Order type')}: ${orderTypeLabel(s.orderType)}</div>`:''}${isSale&&s.tableNo?`<div class="muted">🪑 ${L('طاولة','Table')}: ${esc(s.tableNo)}</div>`:''}${isSale&&s.cashier?`<div class="muted">👤 ${L('الكاشير','Cashier')}: ${esc(s.cashier)}</div>`:''}
+  <div class="muted">${(isSale||kind==='quote')?L('العميل','Customer'):L('المورد','Supplier')}: ${esc((isSale||kind==='quote')?s.customerName:s.supplierName)||L('نقدي','Cash')}</div>${(function(){try{if((isSale||kind==='quote')&&s.customerId){var _c=findCustomer(s.customerId);if(_c){var extra='';if(_c.phone2)extra+='<div class="muted">'+L('رقم إضافي','Extra phone')+': '+esc(_c.phone2)+'</div>';if(_c.address)extra+='<div class="muted">'+L('العنوان','Address')+': '+esc(_c.address)+'</div>';if(_c.address2)extra+='<div class="muted">'+L('عنوان 2','Address 2')+': '+esc(_c.address2)+'</div>';return extra;}}}catch(e){}return '';})()}${isSale&&s.orderType?`<div class="muted">${L('نوع الطلب','Order type')}: ${orderTypeLabel(s.orderType)}</div>`:''}${isSale&&s.tableNo?`<div class="muted">🪑 ${L('طاولة','Table')}: ${esc(s.tableNo)}</div>`:''}${isSale&&snsCashierShown(s.cashier)?`<div class="muted">👤 ${L('الكاشير','Cashier')}: ${esc(snsCashierShown(s.cashier))}</div>`:''}
   <div class="line"></div>
   <table><tr style="font-weight:bold"><td style="width:58%">${L('الصنف','Item')}</td><td style="text-align:center;width:16%">${L('كمية','Qty')}</td><td style="text-align:left;width:26%">${L('إجمالي','Total')}</td></tr>${rows}</table>
   <div class="line"></div>
@@ -14931,6 +14931,32 @@ async function snsPBApply(button){
    صاحب المحل يختار: تصفية (دفعت جزء والباقي خصم)، خصم/تنازل، زيادة على الحساب، أو تصحيح الرصيد لرقم متفق عليه — ويكتب السبب.
    الحساب المقابل والمرجع بيتحسبوا لوحدهم، والقيد بيتسجل على الخادم ويظهر في كشف الحساب ودفتر اليومية. */
 const SNS_SETTLE_COUNTER={suppliers:{down:'4210',up:'5296'},customers:{down:'5295',up:'4220'}};
+// r169: «تصحيح غلط قديم» يروح «مقابل الأرصدة الافتتاحية» (3350) فمايبقاش مصروف ولا إيراد
+function snsSettleCounter(form,kind,change){const m=form?.elements?.mode?.value;return m!=='refund'&&form?.elements?.nature?.value==='fix'?'3350':SNS_SETTLE_COUNTER[kind][change<0?'down':'up'];}
+const SNS_SETTLE_PNL=['4210','5296','5295','4220'];
+function snsPBReclassOf(batch){return (db.journal||[]).find(je=>je.reclassOf===batch.id&&!je.voided)||null;}
+function snsPBReclassLines(batch){
+  const change=batch?.changes?.[0],code=snsPBCounterpart(change);if(!SNS_SETTLE_PNL.includes(code))return null;
+  const line=(change.lines||[]).find(l=>l.code===code),dr=r2(+line?.debit||0),cr=r2(+line?.credit||0);if(!(dr>0.004||cr>0.004))return null;
+  return [{acct:snsAccountLabel(code),debit:cr,credit:dr},{acct:snsAccountLabel('3350'),debit:dr,credit:cr}];
+}
+async function snsReclassPartyAdjustment(batchId){
+  if(!isManager())return toast(L('للمدير بس','Manager only'),'err');
+  const batch=(db.partyBalanceHistory||[]).find(b=>b.id===batchId);
+  if(!batch||snsPBIsVoid(batch)||snsPBVoidOf(batch)||(batch.changes||[]).length!==1)return toast(L('التسوية دي ماينفعش تتنقل','This settlement cannot be moved'),'err');
+  if(snsPBReclassOf(batch))return toast(L('اتنقلت قبل كده','Already moved'),'err');
+  const lines=snsPBReclassLines(batch);if(!lines)return toast(L('التسوية دي مش متسجلة ربح أو خسارة','This settlement is not booked as profit or loss'),'err');
+  if(!snsCanPost(batch.date))return;
+  const party=findParty(batch.kind,batch.changes[0].id),amt=r2(lines[0].debit+lines[0].credit);
+  if(!await confirmBox(`${L('التسوية دي كانت تصحيح غلط قديم في رصيد','This settlement was correcting an old balance mistake for')} ${party?.name||''}؟
+${L('هيتسجل قيد واحد بتاريخها يشيل','One entry dated on it moves')} ${money(amt)} ${L('من','from')} «${lines[0].acct}» ${L('لـ','to')} «${lines[1].acct}». ${L('الرصيد نفسه مش هيتغير، الربح بس اللي هيتصلّح.','The balance does not change; only profit is corrected.')}`))return;
+  window.fatEnsureAccounts?.();if(!db.journal)db.journal=[];
+  db.journal.push({id:uid(),date:batch.date,ref:'RECLASS-'+String(batch.id).slice(-12).toUpperCase(),reclassOf:batch.id,
+    desc:L('نقل تسوية لمقابل الأرصدة الافتتاحية','Settlement moved to opening clearing')+' · '+(party?.name||'')+' · '+String(batch.ref||'').replace(/\s*·\s*[CS]-\d{8}-\w+$/,''),lines});
+  logAudit(L('نقل تسوية لرصيد أول المدة','Settlement reclassified'),(party?.name||'')+' — '+money(amt));
+  await save();toast(L('اتنقلت · الربح اتصلّح','Moved · profit corrected'),'ok');
+  if(party)snsVoidCenter(batch.kind==='customers'?'customer':'supplier',party.id);
+}
 function snsSettleTarget(kind,balance){
   const b=r2(+balance||0),isC=kind==='customers';
   return isC?{due:Math.max(b,0),credit:Math.max(-b,0)}:{due:Math.max(-b,0),credit:Math.max(b,0)};
@@ -14956,8 +14982,9 @@ function snsSettlePlan(form){
     after=r2((form.elements.side.value==='them'?-1:1)*Math.abs(+snsNormalizeNumberText(v)));}
   else if(mode==='refund'){if(!(before<0))return {error:L('العميل مالوش فلوس عند المحل','The shop owes this customer nothing')};if(!(amount>0)||amount>-before+0.005)return {error:L('المبلغ لازم يكون لحد','The amount must be up to')+' '+money(-before)};after=r2(before+amount);}
   const afterPayment=r2(before-paid),change=r2(after-afterPayment);
+  if(mode!=='refund'&&Math.abs(change)>=0.005&&form.elements.nature&&!form.elements.nature.value)return {error:L('اختار: الفرق ده خصم حقيقي ولا تصحيح غلط قديم؟','Choose: is this a real discount or a correction?')};
   return {party,kind,isC,mode,before,paid,afterPayment,after,change,cash:mode==='refund'?amount:paid,
-    counter:Math.abs(change)<0.005?'':SNS_SETTLE_COUNTER[kind][change<0?'down':'up']};
+    counter:Math.abs(change)<0.005?'':snsSettleCounter(form,kind,change)};
 }
 function snsSettlePreview(form){
   const out=form.querySelector('[data-settle-preview]'),plan=snsSettlePlan(form);
@@ -14970,7 +14997,7 @@ function snsSettlePreview(form){
     <div><small>${L('دلوقتي','Now')}</small><b>${esc(snsSettleWords(plan.kind,plan.before))}</b></div>
     ${plan.paid>0?`<div><small>${plan.isC?L('تحصيل نقدي','Cash received'):L('سداد نقدي','Cash paid')}</small><b>${money(plan.paid)}</b></div>`:''}
     ${plan.mode==='refund'?`<div><small>${L('فلوس خارجة للعميل','Cash refunded')}</small><b>${money(plan.cash)}</b></div>`:''}
-    ${plan.counter?`<div><small>${plan.change<0?L('خصم / تنازل','Discount / write-off'):L('زيادة على الحساب','Added to the account')}</small><b>${money(Math.abs(plan.change))}</b><small>${esc(acct)}</small></div>`:''}
+    ${plan.counter?`<div><small>${plan.counter==='3350'?L('تصحيح رصيد (مش ربح ولا خسارة)','Balance correction (no profit effect)'):plan.change<0?L('خصم / تنازل','Discount / write-off'):L('زيادة على الحساب','Added to the account')}</small><b>${money(Math.abs(plan.change))}</b><small>${esc(acct)}</small></div>`:''}
     <div class="sns-settle-after"><small>${L('بعد التسوية','After')}</small><b>${esc(snsSettleWords(plan.kind,plan.after))}</b></div></div>`;
 }
 async function snsSettleAccount(kind,id){
@@ -14995,6 +15022,10 @@ async function snsSettleAccount(kind,id){
     <div data-settle-for="refund"><label class="field">${L('الفلوس خارجة من','Paid from')}<select name="refundAccount">${fatPosAcctOptions('cash')}</select></label></div>
     <div data-settle-for="set" class="grid2"><label class="field">${L('الرصيد الصحيح','Agreed balance')}<input name="target" type="text" inputmode="decimal" autocomplete="off"></label>
       <label class="field">${L('لصالح مين؟','In whose favour?')}<select name="side"><option value="us">${isC?L('عليه للمحل','They owe the shop'):L('عليك للمورد','You owe the supplier')}</option><option value="them">${isC?L('ليه عند المحل','The shop owes them'):L('ليك عند المورد','The supplier owes you')}</option></select></label></div>
+    <div data-settle-for="settle discount increase set"><label class="field">${L('الفرق ده إيه؟','What is this difference?')}<select name="nature">
+      <option value="" selected disabled>${L('— اختار —','— choose —')}</option>
+      <option value="real">${L('خصم أو زيادة حقيقية (بتأثر على الربح)','A real discount/increase (affects profit)')}</option>
+      <option value="fix">${L('تصحيح غلط قديم في الرصيد (مش ربح ولا خسارة)','Correcting an old balance mistake (not profit or loss)')}</option></select></label></div>
     <label class="field">${L('السبب (هيظهر في كشف الحساب)','Reason (shown on the statement)')}<input name="reason" required minlength="3" maxlength="70" placeholder="${isC?L('مثال: خصم تصفية حساب آخر السنة','e.g. year-end settlement discount'):L('مثال: المورد نزّل الكسور عند التصفية','e.g. supplier waived the remainder')}"></label>
     <div data-settle-preview role="status" aria-live="polite"></div>
     <p class="hint">${L('مفيش فاتورة ولا حركة مخزون. الفلوس (لو فيه) بتطلع من الخزينة زي السداد العادي، والفرق بيتسجل قيد تسوية على الخادم ويظهر في كشف الحساب ودفتر اليومية.','No invoice or stock movement. Any cash moves like a normal payment; the difference is posted on the server and shown on the statement and journal.')}</p>
@@ -15056,7 +15087,7 @@ async function snsSaveSettleAccount(form){
       // r117: بنبعت تاريخ النهارده بتوقيت القاهرة. خادم من غير sns-r117-cairo-date.sql بيقارن بـUTC فبيرفضه بين 12 و2 الفجر،
       // ساعتها بس بنعيد بتاريخ الخادم (نفس حل r116) — فالشاشة شغالة قبل وبعد تركيب الـSQL.
       const response=await snsPartyBalancesRpc({p_org:org,p_kind:kind,p_reference:ref,p_mode:'replace',
-        p_counterpart:SNS_SETTLE_COUNTER[kind][change<0?'down':'up'],
+        p_counterpart:snsSettleCounter(form,kind,change),
         p_rows:[{id,due:target.due,credit:target.credit,expected:r2(+fresh.balance||0),expectedRef:fresh.partyBalance?.ref||''}]});
       if(response.error){const code=response.error.message;
         throw new Error(code==='SNS_BALANCE_STALE'?L('الرصيد اتغيّر على جهاز تاني. زامن وجرّب تاني.','The balance changed on another device. Sync and retry.')
@@ -15524,7 +15555,7 @@ function snsVoidCenter(kind,id){
       const label=isVoid?L('إلغاء تسوية','Settlement reversal'):L('تسوية','Settlement')+' · '+String(batch.ref||'').replace(/\s*·\s*[CS]-\d{8}-\w+$/,'');
       return `<tr><td data-label="${L('التاريخ','Date')}">${esc(dsp(batch.date))}</td><td data-label="${L('الحركة','Entry')}">${esc(label)}</td>
         <td class="t-num" data-label="${L('أثرها على الرصيد','Effect')}">${delta>0?'+':'−'}${money(Math.abs(delta))}</td>
-        <td>${isVoid?'':voided?`<span class="sns-void-tag">${L('ملغية','Voided')} · ${esc(dsp(voided.date))}</span>`:batch.changes.length===1?`<button type="button" class="btn btn-ghost btn-sm sns-void-btn" data-batch="${esc(batch.id)}" onclick="snsVoidPartyAdjustment(this.dataset.batch)">🔁 ${L('إلغاء','Void')}</button>`:''}</td></tr>`;}).join('');
+        <td>${isVoid?'':voided?`<span class="sns-void-tag">${L('ملغية','Voided')} · ${esc(dsp(voided.date))}</span>`:batch.changes.length===1?`<button type="button" class="btn btn-ghost btn-sm sns-void-btn" data-batch="${esc(batch.id)}" onclick="snsVoidPartyAdjustment(this.dataset.batch)">🔁 ${L('إلغاء','Void')}</button>`:''}${!isVoid&&!voided&&(batch.changes||[]).length===1&&isManager()&&snsPBReclassLines(batch)?(snsPBReclassOf(batch)?` <span class="sns-void-tag" data-reclassed>${L('اتنقلت لرصيد أول المدة','Moved to opening')}</span>`:` <button type="button" class="btn btn-ghost btn-sm sns-void-btn" data-reclass="${esc(batch.id)}" onclick="snsReclassPartyAdjustment(this.dataset.reclass)">📒 ${L('كانت تصحيح غلط','Was a correction')}</button>`):''}</td></tr>`;}).join('');
   openModal(`<div class="modal-h"><h3>🔁 ${L('إلغاء حركة','Void an entry')} · ${esc(party.name)}</h3><button type="button" class="x" onclick="closeModal()">×</button></div>
     <div class="modal-b" data-void-center="${esc(kind)}" data-party="${esc(party.id)}">
       <p class="hint">${L('الإلغاء مابيمسحش الحركة: بيعمل حركة عكسية بتاريخ النهارده، والأصل بيفضل في الكشف مكتوب عليه «ملغي». بعدها سجّل الصح عادي.','Voiding never deletes: it posts a reversal today and the original stays marked as voided. Then record the correct entry.')}</p>
@@ -15764,9 +15795,12 @@ function snsPartyOverviewAction(button,action){
   if(action==='statement'&&snsViewAccess(kind==='customer'?'customers':'suppliers')==='open')statement(kind,party);
   if(action==='purchase'&&kind==='supplier'&&snsViewAccess('purchases')==='open')invoiceForm('purchase',null,party);
 }
+// r168: الإيميل مايتطبعش للعميل كاسم الكاشير؛ الفواتير الجديدة بتتسجل باسم الدور لو مفيش اسم
+function snsCashierShown(v){v=String(v||'').trim();return /\S+@\S+/.test(v)?'':v;}
 function snsSaleOperator(original){
   if(original)return {cashier:original.cashier||'',operatorCode:original.operatorCode||''};
-  const name=typeof fatInvoiceCashierName==='function'?fatInvoiceCashierName():currentUserName();
+  let name=typeof fatInvoiceCashierName==='function'?fatInvoiceCashierName():currentUserName();
+  if(!snsCashierShown(name))name=roleName((CURRENT_ORG?CURRENT_ROLE:db.settings.role)||'manager');
   if(CURRENT_UID&&CURRENT_ORG)return {cashier:name,operatorCode:'EMP-'+CURRENT_UID};
   const offlineEmployees=(db.employees||[]).filter(employee=>employee.name?.trim()===name.trim());
   return {cashier:name,operatorCode:offlineEmployees.length===1?'EMP-'+offlineEmployees[0].id:''};
@@ -16054,10 +16088,21 @@ function snsStatementSheetHtml(c){
     <div class="sns-credit-sign sns-st-sign"><div><span>${L('اطلعت على الكشف وأوافق على الرصيد — توقيع العميل','Reviewed and agreed — customer signature')}</span><i></i></div></div></section>`;
 }
 function snsStatementWaText(c){
-  const rows=snsPartyStatementRows('customer',c).slice(-5);
+  // r167: الإيصال الواحد سطر واحد، من غير سطور صفر، بالرصيد السابق، والرصيد السالب يتكتب «رصيد مقدم ليك»
+  const all=snsPartyStatementRows('customer',c).filter(r=>Math.abs(+r.debit||0)>0.004||Math.abs(+r.credit||0)>0.004),grouped=[];
+  for(const r of all){const m=String(r.desc||'').match(/إيصال #(\d+)/),last=grouped[grouped.length-1];
+    if(m&&last&&last.receipt===m[1]&&last.date===r.date){last.debit+=+r.debit||0;last.credit+=+r.credit||0;const inv=String(r.desc).match(/فاتورة #(\d+)/);if(inv)last.invoices.push(inv[1]);continue;}
+    const inv=m&&String(r.desc).match(/فاتورة #(\d+)/);
+    grouped.push({date:r.date,desc:r.desc,debit:+r.debit||0,credit:+r.credit||0,receipt:m?m[1]:null,invoices:inv?[inv[1]]:[]});}
+  const rows=grouped.slice(-6),bal=r2(+c.balance||0);
+  const prev=r2(bal-rows.reduce((t,r)=>t+r.debit-r.credit,0));
+  const line=r=>{const net=r2(r.debit-r.credit);
+    const d=r.receipt&&r.invoices.length>1?`${L('تحصيل · إيصال','Receipt')} #${r.receipt} (${L('فواتير','invoices')} ${r.invoices.map(n=>'#'+n).join('، ')})`:r.desc;
+    return `• ${dsp(r.date)} ${d}: ${net>0?'+':'−'}${money(Math.abs(net))}`;};
+  const end=bal>0.004?`${L('المستحق عليك','Amount due')}: ${money(bal)}`:bal<-0.004?`${L('ليك عندنا رصيد مقدم','Your credit with us')}: ${money(-bal)}`:`${L('حسابك خالص','Your account is settled')} ✅`;
   return `${L('السلام عليكم','Hello')} ${c.name}\n${L('كشف حساب من','Statement from')} ${db.settings.company||''} — ${dsp(today())}\n`+
-    (rows.length?L('آخر الحركات','Latest movements')+':\n'+rows.map(r=>`• ${dsp(r.date)} ${r.desc}: ${+r.debit?'+'+money(r.debit):'-'+money(r.credit)}`).join('\n')+'\n':'')+
-    `${L('المستحق عليك','Amount due')}: ${money(c.balance)}\n${L('شكرًا لتعاملك معانا','Thank you')}`;
+    (rows.length?(Math.abs(prev)>0.004&&grouped.length>rows.length?`${L('الرصيد قبل كده','Previous balance')}: ${prev<0?'−':''}${money(Math.abs(prev))}\n`:'')+L('آخر الحركات','Latest movements')+':\n'+rows.map(line).join('\n')+'\n':'')+
+    `${end}\n${L('شكرًا لتعاملك معانا','Thank you')}`;
 }
 function snsStatementWa(id){
   const c=findCustomer(id);if(!c)return;
@@ -23102,7 +23147,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r166';
+const SNS_RELEASE_ID='2026.12.25-r167';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
