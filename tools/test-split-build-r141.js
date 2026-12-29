@@ -33,6 +33,9 @@ const root=path.resolve(__dirname,'..');
   assert.doesNotMatch(cfr,/\.html 200/,'targets without .html (Cloudflare strips it and loops)');
   assert.equal(fs.readFileSync(path.join(out,'app.html'),'utf8'),page,'app.html is the built program page');
   assert.match(cfh,/\/index\.html\n  Cache-Control: no-cache/);
+  // r170: إعدادات Cloudflare Worker بتنشر نفس مجلد البناء، والصفحات الغلط بتروح 404.html
+  const wr=JSON.parse(fs.readFileSync(path.join(root,'wrangler.jsonc'),'utf8').replace(/^\s*\/\/.*$/mg,''));
+  assert.equal(wr.assets.directory,'./vercel-out');assert.equal(wr.assets.not_found_handling,'404-page');assert.ok(!wr.main,'static files only, no server code');
   for(const f of ['tools','tests','supabase','REPORT-final.md','package.json'])assert.ok(!fs.existsSync(path.join(out,f)),'should not be published: '+f);
 
   // open it in a real browser

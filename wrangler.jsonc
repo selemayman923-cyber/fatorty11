@@ -1,0 +1,6 @@
+// r170: إعدادات Cloudflare (Worker بملفات ثابتة). البناء: node tools/build-vercel.js vercel-out ، والنشر: npx wrangler deploy
+{
+  "name": "sns-business",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./vercel-out", "not_found_handling": "404-page" }
+}
