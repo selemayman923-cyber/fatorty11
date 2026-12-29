@@ -43,6 +43,8 @@ if(require.main===module){
   // r153: نفس الناتج يشتغل على Cloudflare Pages المجاني لو المالك نقل الاستضافة (Vercel بيتجاهل الملفين دول)
   fs.writeFileSync(path.join(out,'_headers'),cloudflareHeaders(name));
   fs.writeFileSync(path.join(out,'_redirects'),cloudflareRedirects());
+  // r173: Cloudflare Pages بيحوّل /index.html لـ / (واللي بيفتح صفحة التعريف)، فالبرنامج بيتخدم من app.html بنفس المحتوى
+  fs.writeFileSync(path.join(out,'app.html'),page);
   // the copies must be byte-identical to the source, apart from the two files changed above
   const back=fs.readFileSync(path.join(out,name),'utf8');
   if(back!==js)fail('program file differs after writing');
@@ -54,6 +56,7 @@ function cloudflareHeaders(program){
     '/'+program,'  Cache-Control: public, max-age=31536000, immutable','  Content-Type: application/javascript; charset=utf-8',''].join('\n');
 }
 function cloudflareRedirects(){
-  return ['/ /landing.html 200',...['privacy','terms','refund','disclaimer'].map(p=>`/${p} /${p}.html 200`),''].join('\n');
+  // r173: من غير .html في الهدف (Cloudflare بيشيلها لوحده، ومعاها كان /privacy بيلف على نفسه)
+  return ['/index.html /app 200','/ /landing 200',''].join('\n');
 }
 module.exports={split,patchWorker,cloudflareHeaders,cloudflareRedirects};

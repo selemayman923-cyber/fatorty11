@@ -28,7 +28,11 @@ const root=path.resolve(__dirname,'..');
   const cfh=fs.readFileSync(path.join(out,'_headers'),'utf8'),cfr=fs.readFileSync(path.join(out,'_redirects'),'utf8');
   assert.match(cfh,new RegExp('/'+info.program.replace(/\./g,'\\.')+'\\n  Cache-Control: public, max-age=31536000, immutable'));
   assert.match(cfh,/\/sw\.js\n  Cache-Control: no-cache/);assert.match(cfh,/X-Frame-Options: DENY/);
-  assert.match(cfr,/^\/ \/landing\.html 200$/m);assert.match(cfr,/^\/terms \/terms\.html 200$/m);
+  // r173: على Cloudflare /index.html بيتحوّل لـ / (صفحة التعريف)، فالبرنامج لازم يتخدم من app.html بإعادة كتابة، والصفحات من غير .html
+  assert.match(cfr,/^\/index\.html \/app 200$/m,'program served on /index.html');assert.match(cfr,/^\/ \/landing 200$/m);
+  assert.doesNotMatch(cfr,/\.html 200/,'targets without .html (Cloudflare strips it and loops)');
+  assert.equal(fs.readFileSync(path.join(out,'app.html'),'utf8'),page,'app.html is the built program page');
+  assert.match(cfh,/\/index\.html\n  Cache-Control: no-cache/);
   for(const f of ['tools','tests','supabase','REPORT-final.md','package.json'])assert.ok(!fs.existsSync(path.join(out,f)),'should not be published: '+f);
 
   // open it in a real browser
