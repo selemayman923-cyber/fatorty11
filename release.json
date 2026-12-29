@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r157",
+  "release": "2026.12.25-r158",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r157 round: restaurant kitchen mark saved with the sale; cashier kitchen moves never stop the sync; not a new Git commit",
-  "parentRelease": "r156",
+  "source": "User-supplied archive; local r158 round: pharmacy: +box button on the sale line, active ingredient alternatives; not a new Git commit",
+  "parentRelease": "r157",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

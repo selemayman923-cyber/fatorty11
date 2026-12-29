@@ -6629,7 +6629,7 @@ function renderCart(){const items=document.getElementById('cartItems'),foot=docu
     if(c.measure||c.boxStock)return `<div class="cart-row"><div style="flex:1"><div class="ci-n">${esc(nm)}</div>${snsCartStockBadge(p)}<div class="ci-p">${money(lineTot)}</div></div><div class="qstep"><button title="${c.boxStock?L('تعديل التعبئة','Edit cartons and boxes'):L('تعديل القياس','Edit measurement')}" onclick="editCartLine('${c.lid}')">✎</button><button title="${L('ملاحظة','Note')}" onclick="cartNote('${c.lid}')">📝</button><button class="iconbtn del" title="${L('حذف','Remove')}" onclick="cartRemove('${c.lid}')">×</button></div></div>`;
     if(c.byWeight){const wlabel=c.grams>=1000?fmt(c.grams/1000)+' '+L('كجم','kg'):c.grams+' '+L('جم','g');
       return `<div class="cart-row"><div style="flex:1"><div class="ci-n">${esc(nm)}</div>${snsCartStockBadge(p)}${c.note?`<div style="font-size:10.5px;color:#b8860b">📝 ${esc(c.note)}</div>`:''}<div class="ci-p">${money(unit)}/${L('كجم','kg')} × ${wlabel} = ${money(lineTot)}</div></div><div class="qstep"><button title="${L('ملاحظة','Note')}" onclick="cartNote('${c.lid}')">📝</button><button title="${L('تعديل','Edit')}" onclick="openItemPicker('${c.pid}','${c.lid}')">✎</button><button class="iconbtn del" style="width:26px;height:26px" onclick="cartRemove('${c.lid}')">×</button></div></div>`;}
-    return `<div class="cart-row"><div style="flex:1"><div class="ci-n">${esc(nm)}</div>${snsCartStockBadge(p)}${c.note?`<div style="font-size:10.5px;color:#b8860b">📝 ${esc(c.note)}</div>`:''}<div class="ci-p">${c.disc?`<span style="text-decoration:line-through;color:var(--muted)">${money(c.grossUnit)}</span> `:''}${money(unit)} × ${c.qty} = ${money(lineTot)}${c.disc?` <span style="font-size:10.5px;background:#fde8e8;color:#c0392b;padding:0 5px;border-radius:5px;font-weight:700">${L('خصم','-')} ${c.discType==='pct'?c.disc+'%':money(c.discAmt||0)}</span>`:''}</div></div><div class="qstep"><button title="${L('تعديل','Edit')}" aria-label="${L('تعديل','Edit')} ${esc(nm)}" onclick="editCartLine('${c.lid}')">✏️</button><button title="${L('ملاحظة','Note')}" aria-label="${L('ملاحظة على','Note on')} ${esc(nm)}" onclick="cartNote('${c.lid}')">📝</button><button aria-label="${L('قلّل الكمية','Decrease quantity')}" onclick="cartQty('${c.lid}',-1)">−</button><button type="button" class="sns-qty-edit" title="${L('اكتب الكمية','Type the quantity')}" aria-label="${L('الكمية','Quantity')} ${fmtQty(c.qty)} — ${L('اكتب الكمية','Type the quantity')}" onclick="snsCartQtyEdit('${c.lid}')">${fmtQty(c.qty)}</button><button aria-label="${L('زوّد الكمية','Increase quantity')}" onclick="cartQty('${c.lid}',1)">+</button><button class="iconbtn del" style="width:26px;height:26px" title="${L('حذف','Remove')}" aria-label="${L('احذف','Remove')} ${esc(nm)}" onclick="cartRemove('${c.lid}')">×</button></div></div>`;}).join('');
+    return `<div class="cart-row"><div style="flex:1"><div class="ci-n">${esc(nm)}</div>${snsCartStockBadge(p)}${c.note?`<div style="font-size:10.5px;color:#b8860b">📝 ${esc(c.note)}</div>`:''}<div class="ci-p">${c.disc?`<span style="text-decoration:line-through;color:var(--muted)">${money(c.grossUnit)}</span> `:''}${money(unit)} × ${c.qty} = ${money(lineTot)}${c.disc?` <span style="font-size:10.5px;background:#fde8e8;color:#c0392b;padding:0 5px;border-radius:5px;font-weight:700">${L('خصم','-')} ${c.discType==='pct'?c.disc+'%':money(c.discAmt||0)}</span>`:''}</div></div><div class="qstep"><button title="${L('تعديل','Edit')}" aria-label="${L('تعديل','Edit')} ${esc(nm)}" onclick="editCartLine('${c.lid}')">✏️</button><button title="${L('ملاحظة','Note')}" aria-label="${L('ملاحظة على','Note on')} ${esc(nm)}" onclick="cartNote('${c.lid}')">📝</button><button aria-label="${L('قلّل الكمية','Decrease quantity')}" onclick="cartQty('${c.lid}',-1)">−</button><button type="button" class="sns-qty-edit" title="${L('اكتب الكمية','Type the quantity')}" aria-label="${L('الكمية','Quantity')} ${fmtQty(c.qty)} — ${L('اكتب الكمية','Type the quantity')}" onclick="snsCartQtyEdit('${c.lid}')">${fmtQty(c.qty)}</button><button aria-label="${L('زوّد الكمية','Increase quantity')}" onclick="cartQty('${c.lid}',1)">+</button>${snsPackButton(c,p)}<button class="iconbtn del" style="width:26px;height:26px" title="${L('حذف','Remove')}" aria-label="${L('احذف','Remove')} ${esc(nm)}" onclick="cartRemove('${c.lid}')">×</button></div></div>`;}).join('');
   const sub=cart.reduce((s,c)=>s+lineUnit(c)*c.qty,0);
   const vatOn=!!db.settings.posVat;
   foot.innerHTML=`<div class="tt" style="font-size:15px"><span>${L('الإجمالي الفرعي','Subtotal')}</span><span>${money(sub)}</span></div>`+
@@ -8638,6 +8638,25 @@ function snsRollLog(pid){
 {const _snsPfRoll=window.productForm;window.productForm=function(id){const out=_snsPfRoll.apply(this,arguments);
   setTimeout(()=>{try{const p=id?findProduct(id):null;const b=document.querySelector('#modal .modal-b');if(!p||!b||document.getElementById('snsRollLogBtn')||!(isManager()||db.settings.role==='accountant'))return;
     b.insertAdjacentHTML('afterbegin',`<button type="button" id="snsRollLogBtn" class="btn btn-ghost" style="min-height:44px;width:100%;margin-bottom:8px" data-pid="${esc(p.id)}" onclick="snsRollLog(this.dataset.pid)">📜 ${upholsteryKind(p)==='fabric'?L('سجل قطع التوب','Roll cut log'):L('حركة الصنف','Item movements')}</button>`);}catch(_){}},0);return out;};}
+/* r158: الصيدلية — زرار «+ علبة» في سطر الفاتورة للصنف اللي بيتشترى بوحدة أكبر (علبة = كام شريط)،
+   و«المادة الفعالة» علشان لو الصنف خلص البرنامج يقترح بدائل موجودة */
+function snsPackSize(p){const f=typeof fatUnitFactor==='function'?fatUnitFactor(p):1;return f>1&&Number.isInteger(f)?f:0;}
+function snsPackButton(c,p){const f=snsPackSize(p);if(!f||c.byWeight||c.measure)return '';const name=esc(p.buyUnit||L('علبة','box'));
+  return `<button type="button" class="sns-pack-btn" title="${name} = ${f} ${esc(prodUnit(p))}" aria-label="${L('زوّد','Add')} ${name} (${f} ${esc(prodUnit(p))})" onclick="cartQty('${c.lid}',${f})">+${name}</button>`;}
+function snsAlternatives(pid){const p=findProduct(pid);const g=String(p?.generic||'').trim();if(!g)return [];
+  return db.products.filter(x=>x.id!==pid&&!x.archived&&String(x.generic||'').trim()===g&&snsPosStockHere(x)>0).sort((a,b)=>(+a.price||0)-(+b.price||0));}
+function snsAlternativesModal(pid){const p=findProduct(pid);const list=snsAlternatives(pid);if(!p||!list.length)return false;
+  openModal(`<div class="modal-h"><h3>🔁 ${L('بدائل','Alternatives')}: ${esc(p.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b"><p class="hint">${L('الصنف ده خلص هنا. دول أصناف بنفس المادة الفعالة','This item is out of stock here. Items with the same active ingredient')}: <b>${esc(p.generic)}</b></p>
+      ${list.map(x=>`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;justify-content:space-between;margin-bottom:6px" data-pid="${esc(x.id)}" onclick="closeModal();addToCart(this.dataset.pid)"><span>${esc(x.name)}</span><span>${money(effPrice(x))} · ${L('متاح','in stock')} <bdi>${fmtQty(snsPosStockHere(x))}</bdi></span></button>`).join('')}</div>
+    <div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);return true;}
+{const _snsPtAlt=window.posTap;window.posTap=function(pid){try{const p=findProduct(pid);if(p&&String(p.generic||'').trim()&&snsPosStockHere(p)<=0&&!(typeof snsPosAway==='function'&&snsPosAway(p).found)&&snsAlternativesModal(pid))return;}catch(_){}return _snsPtAlt.apply(this,arguments);};}
+{const _snsPfGen=window.productForm;window.productForm=function(id){const out=_snsPfGen.apply(this,arguments);
+  setTimeout(()=>{try{if(snsActivityType()!=='pharmacy'||document.getElementById('f_generic'))return;const b=document.querySelector('#modal .modal-b');const n=document.getElementById('f_name');if(!b||!n)return;const p=id?findProduct(id):null;
+    n.closest('.field')?.insertAdjacentHTML('afterend',`<div class="field"><label for="f_generic">${L('المادة الفعالة (للبدائل)','Active ingredient (for alternatives)')}</label><input id="f_generic" list="snsGenericList" value="${esc(p?.generic||'')}" placeholder="${L('مثال: باراسيتامول 500','e.g. Paracetamol 500')}"><datalist id="snsGenericList">${[...new Set(db.products.map(x=>String(x.generic||'').trim()).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>`);}catch(_){}},0);return out;};}
+{const _snsSpGen=window.saveProduct;window.saveProduct=async function(id){const el=document.getElementById('f_generic');const g=el?String(el.value||'').trim().slice(0,80):null;const name=String(document.getElementById('f_name')?.value||'').trim();const n=db.products.length;
+  const r=await _snsSpGen.apply(this,arguments);
+  try{if(g!==null){const p=id?findProduct(id):(db.products.length>n?db.products.at(-1):db.products.find(x=>x.name===name));if(p&&String(p.generic||'')!==g){if(g)p.generic=g;else delete p.generic;save();}}}catch(_){}return r;};}
 /* r156: الأصناف اللي وصلت لحد التنبيه (من غير مخازن التخزين)، وشريط صغير في شاشة البيع */
 function snsLowStock(){return db.products.filter(p=>!p.archived&&+p.min>0&&+p.qty<=+p.min).sort((a,b)=>(+a.qty/+a.min)-(+b.qty/+b.min));}
 function snsRenderLowStrip(){
@@ -22979,7 +22998,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r157';
+const SNS_RELEASE_ID='2026.12.25-r158';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -49202,6 +49221,8 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
   .sns-all-st-list td:last-child{grid-column:1/-1}
   .sns-all-st-list .row-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 }
+/* r158: زرار «+علبة» في سطر الفاتورة */
+.qstep .sns-pack-btn{width:auto!important;min-width:44px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap}
 /* r154: على الموبايل كل زرار جوه النافذة 44 بكسل، وزرار الإغلاق «×» كمان */
 @media (max-width:899px){
   #modal .modal-h .x{width:44px;height:44px;min-width:44px;flex:0 0 44px}
