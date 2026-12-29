@@ -7715,8 +7715,16 @@ function snsAdvanceForCart(total,tip=0){
 }
 function snsHoldLineCanSplit(line){
   const p=findProduct(line.pid);
+  if(snsHoldLineMetres(line))return true;
   return !!p&&!line.measure&&!line.byWeight&&!line.cartons&&!p.byWeight&&Number.isSafeInteger(line.qty);
 }
+// r165: سطر قماش بالمتر يتسلم على دفعات (لأقرب سنتيمتر)
+function snsHoldLineMetres(line){
+  const p=findProduct(line?.pid);
+  return !!p&&typeof upholsteryKind==='function'&&upholsteryKind(p)==='fabric'&&!line.byWeight&&!line.cartons&&
+    (!line.measure||line.measure.mode==='m')&&Number.isFinite(line.qty)&&line.qty>0;
+}
+function snsHoldQtyOk(line,qty){return snsHoldLineMetres(line)?Math.abs(qty*100-Math.round(qty*100))<1e-6:Number.isSafeInteger(qty);}
 function snsQuantityLeft(whole,used){return Math.round((whole-used)*1e9)/1e9;}
 function snsStockHoldPlan(hold,lines){
   if(!snsIsStockHoldActive(hold)||hold.branch!==activeBranch()||!lines.length)return null;
@@ -7730,8 +7738,8 @@ function snsStockHoldPlan(hold,lines){
     if(!Number.isSafeInteger(key)||!original||seen.has(key)||line.pid!==original.pid||line.stockHoldRef!==hold.id||
       (original.variant||'')!==(line.variant||'')||
       !Number.isFinite(line.qty)||line.qty<=0||line.qty>remaining[key]||
-      (line.qty!==remaining[key]&&(!snsHoldLineCanSplit(original)||!Number.isSafeInteger(line.qty))))return null;
-    if(original.measure&&JSON.stringify(original.measure)!==JSON.stringify(line.measure))return null;
+      (line.qty!==remaining[key]&&(!snsHoldLineCanSplit(original)||!snsHoldQtyOk(original,line.qty))))return null;
+    if(original.measure&&(snsHoldLineMetres(original)?JSON.stringify({...original.measure,amount:line.qty})!==JSON.stringify(line.measure):JSON.stringify(original.measure)!==JSON.stringify(line.measure)))return null;
     seen.add(key);
     remaining[key]=snsQuantityLeft(remaining[key],line.qty);
   }
@@ -7756,7 +7764,7 @@ function snsStockHoldShipmentForm(id){
     <form data-hold="${esc(id)}" onsubmit="event.preventDefault();snsResumeStockHold(this.dataset.hold,this)">
       <div class="modal-b"><p>${L('اختار الكمية اللي هتتسلم في الفاتورة دي. باقي الحجز يفضل محجوز.','Choose quantities for this invoice. The rest stays reserved.')}</p>
       ${hold.items.map((line,i)=>remaining[i]>0?`<label class="field">${esc(lineName(line))} · ${L('متبقي','Remaining')} ${remaining[i]}
-        ${snsHoldLineCanSplit(line)?`<input type="number" data-line="${i}" min="0" max="${remaining[i]}" step="1" inputmode="numeric" value="0">`:
+        ${snsHoldLineCanSplit(line)?`<input type="number" data-line="${i}" min="0" max="${remaining[i]}" step="${snsHoldLineMetres(line)?'0.01':'1'}" inputmode="${snsHoldLineMetres(line)?'decimal':'numeric'}" value="0">${snsHoldLineMetres(line)?` <small>${L('متر','m')}</small>`:''}`:
           `<span><input type="checkbox" data-line="${i}" value="${remaining[i]}"> ${L('تسليم البند كاملًا','Deliver this line in full')}</span>`}</label>`:'').join('')}
       </div><div class="modal-f"><button type="submit" class="btn btn-primary">${L('فتح الدفعة في الكاشير','Open shipment in POS')}</button></div>
     </form>`,true);
@@ -7811,7 +7819,7 @@ function snsOpenStockHold(){
   openModal(`<div class="modal-h"><h3>${L('حجز أصناف للعميل','Reserve stock for a customer')}</h3><button class="x" onclick="closeModal()">×</button></div>
     <form onsubmit="event.preventDefault();snsSaveStockHold(this)" data-branch="${esc(activeBranch())}">
     <div class="modal-b"><label class="field">${L('العميل أو مرجع الطلب','Customer or reference')}<input name="customer" value="${esc(name)}" required maxlength="100"></label>
-      <label class="field">${L('مدة الحجز بالساعات','Reserve for hours')}<input name="hours" type="number" required min="1" max="720" value="24"></label>
+      <label class="field">${L('مدة الحجز بالأيام (لحد 90 يوم)','Reserve for days (up to 90)')}<input name="days" type="number" required min="1" max="90" step="1" inputmode="numeric" value="7"></label>
       <div class="grid2"><label class="field">${L('عربون (اختياري)','Advance (optional)')}<input name="advance" type="number" min="0" step="0.01" max="${snsReservationOrderTotal()}" value="0"></label>
       <label class="field">${L('حساب استلام العربون','Advance receipt account')}<select name="account">${fatPosAcctOptions('cash')}</select></label></div>
       <button type="button" class="btn btn-ghost btn-sm" onclick="this.form.elements.advance.value=snsReservationOrderTotal()">
@@ -7822,12 +7830,12 @@ function snsOpenStockHold(){
 async function snsSaveStockHold(form){
   if(form.dataset.busy||!form.closest('#modalBg.open'))return;
   const {branch}=form.dataset, org=CURRENT_ORG, original=JSON.stringify(cart);
-  const data=new FormData(form),customer=String(data.get('customer')||'').trim(),hours=+data.get('hours');
+  const data=new FormData(form),customer=String(data.get('customer')||'').trim(),hours=data.has('days')?Math.round(+data.get('days')*24):+data.get('hours');
   const advance=Number(data.get('advance')),account=String(data.get('account')||'cash');
   if(!Number.isFinite(advance)||advance<0||r2(advance)!==advance||advance>snsReservationOrderTotal()||
     (account!=='cash'&&!findBank(account)))
     return toast(L('راجع مبلغ العربون وحساب الاستلام','Check the advance amount and account'),'err');
-  if(!customer||!Number.isInteger(hours)||hours<1||hours>720||!cart.length)return;
+  if(!customer||!Number.isInteger(hours)||hours<1||hours>2160||!cart.length)return;
   form.dataset.busy='1';
   try{
     if(!await snsStockHoldAllowed()||!form.closest('#modalBg.open')||CURRENT_ORG!==org||activeBranch()!==branch||
@@ -8050,6 +8058,7 @@ function snsResumeStockHold(id,form){
     const qty=selection.get(i)||0;
     if(qty<=0)return [];
     const {holdUnitPrice,...stored}=line;
+    if(stored.measure&&snsHoldLineMetres(line))stored.measure={...stored.measure,amount:qty};
     return [{...stored,lid:uid(),stockHoldRef:id,stockHoldLine:i,qty,
       ...(Number.isFinite(holdUnitPrice)?{price:holdUnitPrice,lineDiscPct:0}:{})}];
   });
@@ -23093,7 +23102,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r164';
+const SNS_RELEASE_ID='2026.12.25-r165';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
