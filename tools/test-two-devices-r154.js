@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
 const {ids,createAccountingDatabase}=require('./accounting-postgres-fixture');const {createShopApp}=require('./shop-app-fixture');
 const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0;const tick=(ms=40)=>new Promise(r=>setTimeout(r,ms));
 const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
-const SEEDS=(process.env.TWO_SEEDS||'11').split(',').map(Number),OPS=+process.env.TWO_OPS||45;
+const SEEDS=(process.env.TWO_SEEDS||'11,23,37').split(',').map(Number),OPS=+process.env.TWO_OPS||45;
 (async()=>{const totals={};
   for(const seed of SEEDS){const pg=await createAccountingDatabase();const apps=[];try{
     for(const f of ['sns-warehouse-requests.sql','sns-r62-operations.sql','sns-r66-invoice-permissions.sql','org-party-balances.sql','sns-r72-staff-finance-compat.sql'])await pg.exec(await fs.readFile('supabase/'+f,'utf8'));

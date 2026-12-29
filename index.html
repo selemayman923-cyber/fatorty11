@@ -2817,10 +2817,14 @@ async function syncV2(options={}){
    • رقم الفاتورة: لو جهاز تاني أخد نفس الرقم، فاتورتنا تاخد الرقم الجاي، والرقم القديم يتحفظ في offlineNo.
    • عدّاد الفواتير والإعدادات: دمج على مستوى كل مفتاح.
    أي تغيير تاني (اسم، سعر، تعديل فاتورة قديمة…) = نسيب التعارض للمراجعة زي الأول. */
-const SNS_REBASE_FIELDS={products:['qty','bq'],customers:['balance'],suppliers:['balance']};
+// r162 (قرار المالك): كمان الفواتير لو اللي اتغير فيها بس المدفوع والمتبقي (تحصيل من جهازين على نفس الفاتورة):
+// اللي اتدفع من الجهازين يتجمع، ولو عدّى الفاتورة الزيادة تفضل رصيد مقدم للعميل (رصيده أصلاً اتدمج بالفرق).
+const SNS_REBASE_INVOICE_FIELDS=['paidAmount','dueAmount','creditApplied','settlementRefs'];
+const SNS_REBASE_FIELDS={products:['qty','bq'],customers:['balance'],suppliers:['balance'],sales:SNS_REBASE_INVOICE_FIELDS,purchases:SNS_REBASE_INVOICE_FIELDS};
 const SNS_REBASE_IGNORED=new Set(['updatedAt','_dev','ts']);
 const SNS_REBASE_NUMBERED={sales:'sale',purchases:'purchase'};
 async function snsRebaseBalanceConflict(org,upserts){
+  window._snsRebaseSplits=[];
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const changed=upserts.filter(row=>row.base);
   for(const row of changed){
@@ -2856,6 +2860,24 @@ async function snsRebaseBalanceConflict(org,upserts){
       const qty=Math.round(((+remote.qty||0)+(+row.data.qty||0)-(+row.base.qty||0))*1e6)/1e6;
       if(qty<-1e-6||Math.abs(Object.values(bq).reduce((sum,value)=>sum+value,0)-qty)>1e-6)return false;
       next.bq=bq;next.qty=Math.max(0,qty);
+    }else if(row.kind==='sales'||row.kind==='purchases'){
+      if(remote.voided)return false;
+      const delta=key=>(+row.data[key]||0)-(+row.base[key]||0);
+      let paid=r2((+remote.paidAmount||0)+delta('paidAmount')),due=r2((+remote.dueAmount||0)+delta('dueAmount')),credit=r2((+remote.creditApplied||0)+delta('creditApplied'));
+      let split=null;
+      if(due<-0.005){const extra=r2(-due);due=0;paid=r2(paid-extra);
+        // الزيادة اتدفعت فعلاً (إيصال جديد من الجهاز ده مربوط بالفاتورة): الجزء الزيادة من الإيصال يتحول تحصيل على حساب العميل
+        const isSale=row.kind==='sales',moves=upserts.filter(u=>u.kind==='cash'&&!u.base&&u.data.ref===record.id&&u.data.type===(isSale?'in':'out'))
+          .map(u=>(db.cash||[]).find(c=>String(c.id)===u.local_id)).filter(Boolean);
+        if(moves.reduce((t,m)=>t+(+m.amount||0),0)<extra-0.005)return false;
+        split={moves,extra,isSale,party:isSale?(remote.customerId||record.customerId):(remote.supplierId||record.supplierId)};if(!split.party)return false;}
+      if(paid<-0.005||due<-0.005)return false;
+      next.paidAmount=Math.max(0,paid);next.dueAmount=Math.max(0,due);
+      if(credit>0||remote.creditApplied!=null||row.data.creditApplied!=null)next.creditApplied=Math.max(0,credit);
+      const refKey=ref=>(ref?.kind||'')+'|'+(ref?.id||'');const baseRefs=new Set((row.base.settlementRefs||[]).map(refKey));
+      const refs=[...(remote.settlementRefs||[])];for(const ref of row.data.settlementRefs||[])if(!baseRefs.has(refKey(ref))&&!refs.some(x=>refKey(x)===refKey(ref)))refs.push(ref);
+      if(refs.length)next.settlementRefs=refs;else delete next.settlementRefs;
+      if(split)(window._snsRebaseSplits=window._snsRebaseSplits||[]).push(split);
     }else next.balance=r2((+remote.balance||0)+(+row.data.balance||0)-(+row.base.balance||0));
     plan.push({row,record,remote,next});
   }
@@ -2887,6 +2909,19 @@ async function snsRebaseBalanceConflict(org,upserts){
     Object.assign(record,next);
     V2_SNAP[row.kind]=V2_SNAP[row.kind]||{};
     V2_SNAP[row.kind][row.local_id]=snapStr(remote);
+  }
+  // r162: الجزء الزيادة من إيصال الفاتورة يبقى إيصال تحصيل على حساب العميل (رصيد مقدم)، والدرج نفس المبلغ
+  for(const {moves,extra,isSale,party} of (window._snsRebaseSplits||[]).splice(0)){
+    let left=extra;const last=moves.at(-1);
+    for(const move of moves.slice().reverse()){if(left<=0.004)break;const before=+move.amount||0,take=r2(Math.min(before,left)),after=r2(before-take);left=r2(left-take);
+      if(after<=0.004){db.cash=db.cash.filter(c=>c!==move);continue;}
+      move.amount=after;if(move.postingLines)move.postingLines=move.postingLines.map(line=>snsPostingLine(line.code,r2(((+line.debit||0)-(+line.credit||0))*after/before)));
+      if(move.invoiceSettlement)move.invoiceSettlement.amount=r2(Math.min(+move.invoiceSettlement.amount||after,after));}
+    const acct=last.acct||'cash';
+    db.cash.push({id:uid(),date:last.date,ts:new Date().toISOString(),user:last.user,type:isSale?'in':'out',amount:extra,acct,ref:party,
+      note:(String(last.note||'').split(' #')[0]||L('تحصيل','Collection'))+' · '+L('زيادة عن الفاتورة ← رصيد مقدم','over the invoice ← credit'),
+      cashPurpose:isSale?'customerReceipt':'supplierPayment',...(last.branch?{branch:last.branch}:{}),
+      postingLines:isSale?[snsPostingLine(snsCashAccount(acct),extra),snsPostingLine('1300',-extra)]:[snsPostingLine('2100',extra),snsPostingLine(snsCashAccount(acct),-extra)]});
   }
   const freshIds=new Set(upserts.filter(row=>!row.base).map(row=>row.kind+'|'+row.local_id));
   for(const {invoice,from,to} of renumber){
@@ -23058,7 +23093,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r161';
+const SNS_RELEASE_ID='2026.12.25-r162';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){

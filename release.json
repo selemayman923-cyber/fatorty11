@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r161",
+  "release": "2026.12.25-r162",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r161 round: negative drawer warning with an opening cash deposit button; not a new Git commit",
-  "parentRelease": "r160",
+  "source": "User-supplied archive; local r162 round: merge invoice collections from two devices automatically, extra becomes customer credit; not a new Git commit",
+  "parentRelease": "r161",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
