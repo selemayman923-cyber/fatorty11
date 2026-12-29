@@ -23093,7 +23093,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r162';
+const SNS_RELEASE_ID='2026.12.25-r163';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47915,6 +47915,20 @@ function snsOldDebtChanged(quiet){
   if(!quiet)posUpdateChange();
 }
 try{document.addEventListener('change',e=>{if(e.target&&e.target.id==='posCustomer')setTimeout(snsRenderOldDebt,0);});}catch(_){}
+// r163: سعر الورشة الخاص في «فاتورة بيع» الكاملة (هنا بعد آخر تعريف لـ setLineProduct و invPartyPick)
+window._snsInvSp=new WeakMap();// السطر ← السعر الخاص اللي اتحط عليه (لو اتغير بإيد المستخدم مانلمسوش)
+function snsInvSpecial(p){if(invKind!=='sale'||!p)return 0;const cid=document.getElementById('inv_party')?.value||'';return cid?snsSpecialPrice(p,cid):0;}
+function snsInvApplySpecial(){if(invKind!=='sale')return 0;let n=0;
+  for(const ln of invLines){const p=findProduct(ln.pid);if(!p||ln.measure)continue;const sp=snsInvSpecial(p),was=window._snsInvSp.get(ln);
+    const untouched=was!=null?Math.abs((+ln.price||0)-was)<0.005:Math.abs((+ln.price||0)-(+p.price||0))<0.005;
+    if(!untouched){window._snsInvSp.delete(ln);continue;}
+    const want=sp>0?sp:(+p.price||0);if(+ln.price!==want){ln.price=want;n++;}
+    if(sp>0)window._snsInvSp.set(ln,sp);else window._snsInvSp.delete(ln);}
+  if(n){renderInvLines();calcInv();}return n;}
+try{const _snsSlpSp=window.setLineProduct;window.setLineProduct=function(i,pid){const out=_snsSlpSp.apply(this,arguments);try{if(invKind==='sale'){const ln=invLines[i],p=findProduct(pid);const sp=snsInvSpecial(p);
+  if(ln&&p&&!ln.measure&&sp>0){ln.price=sp;window._snsInvSp.set(ln,sp);renderInvLines();calcInv();}}}catch(_){}return out;};}catch(_){}
+try{const _snsIppSp=window.invPartyPick;window.invPartyPick=function(){const out=_snsIppSp.apply(this,arguments);try{const n=snsInvApplySpecial();const cid=document.getElementById('inv_party')?.value||'';
+  if(n&&cid)toast('🏷️ '+L('اتطبق سعر الورشة الخاص','Workshop special price applied'),'ok');}catch(_){}return out;};}catch(_){}
 // r161: تنبيه الخزينة بالسالب (هنا بعد آخر تعريف لشاشة الخزينة)
 try{const _snsTrNeg=views.treasury;views.treasury=function(){const out=_snsTrNeg.apply(this,arguments);try{const c=document.getElementById('content');const h=snsNegativeDrawerHtml();if(c&&h&&!c.querySelector('[data-negative-drawer]'))c.insertAdjacentHTML('afterbegin',h);}catch(_){}return out;};}catch(_){}
 try{fatOn('sale:completed',()=>setTimeout(()=>{try{snsRenderLowStrip();}catch(_){}},0));}catch(_){}

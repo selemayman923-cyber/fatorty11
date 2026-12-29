@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r162",
+  "release": "2026.12.25-r163",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r162 round: merge invoice collections from two devices automatically, extra becomes customer credit; not a new Git commit",
-  "parentRelease": "r161",
+  "source": "User-supplied archive; local r163 round: workshop special price in the full sale invoice; not a new Git commit",
+  "parentRelease": "r162",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
