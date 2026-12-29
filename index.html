@@ -8707,6 +8707,16 @@ function snsOtherSizes(pid){const p=findProduct(pid);const f=String(p?.family||'
     if(list.length){openModal(`<div class="modal-h"><h3>👕 ${L('المقاس ده خلص','This size is out of stock')}: ${esc(p.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
       <div class="modal-b"><p class="hint">${L('مقاسات تانية من نفس الموديل موجودة','Other sizes of this model in stock')}</p>${list.map(x=>`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;justify-content:space-between;margin-bottom:6px" data-pid="${esc(x.id)}" onclick="closeModal();addToCart(this.dataset.pid)"><span>${esc(x.size||x.name)}${x.color?' · '+esc(x.color):''}</span><span>${L('متاح','in stock')} <bdi>${fmtQty(snsPosStockHere(x))}</bdi></span></button>`).join('')}</div>
       <div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);return;}}}catch(_){}return _snsPtSize.apply(this,arguments);};}
+/* r161: الخزينة بالسالب (عند التقوى −71,920): الدرج مايبقاش بالسالب في الحقيقة، فده معناه إن رصيد أول المدة ماتسجلش.
+   تنبيه للمالك في شاشة الخزينة، وزرار يفتح إيداع «رصيد أول المدة» من المالك (3100) */
+function snsNegativeDrawerHtml(){
+  if(!isManager())return '';let bal=0;try{bal=Math.round(cashBalance()*100)/100;}catch(_){return '';}if(bal>=0)return '';
+  return `<div class="panel" data-negative-drawer style="border:1px solid var(--warn,#c98a00);padding:12px 14px;margin-bottom:12px"><b>⚠️ ${L('الخزينة النقدية بالسالب في البرنامج','The cash drawer is negative in the app')}: <bdi>${money(bal)}</bdi></b>
+    <p class="hint" style="margin:6px 0 8px">${L('الدرج الحقيقي مايبقاش بالسالب. ده معناه إن فيه فلوس اتصرفت من الدرج (شراء وسداد موردين) أكتر من اللي دخلته في البرنامج، وغالبًا رصيد أول المدة ماتسجلش. عدّ الفلوس اللي في الدرج، وسجّل الفرق كإيداع «رصيد أول المدة».','A real drawer cannot be negative: more was paid out than recorded in. Usually the opening cash was never entered. Count the drawer and record the difference as an opening deposit.')}</p>
+    <button type="button" class="btn btn-primary" style="min-height:44px" onclick="snsOpeningCashForm()">💵 ${L('سجّل رصيد أول المدة','Record opening cash')}</button></div>`;
+}
+function snsOpeningCashForm(){cashForm('in');setTimeout(()=>{const o=document.getElementById('c_offset');if(o&&[...o.options].some(x=>x.value==='3100')){o.value='3100';o.dispatchEvent(new Event('change',{bubbles:true}));}
+  const n=document.getElementById('c_note');if(n&&!n.value)n.value=L('رصيد أول المدة','Opening balance');const a=document.getElementById('c_acct');if(a)a.value='cash';},0);}
 /* r156: الأصناف اللي وصلت لحد التنبيه (من غير مخازن التخزين)، وشريط صغير في شاشة البيع */
 function snsLowStock(){return db.products.filter(p=>!p.archived&&+p.min>0&&+p.qty<=+p.min).sort((a,b)=>(+a.qty/+a.min)-(+b.qty/+b.min));}
 function snsRenderLowStrip(){
@@ -23048,7 +23058,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r160';
+const SNS_RELEASE_ID='2026.12.25-r161';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47870,6 +47880,8 @@ function snsOldDebtChanged(quiet){
   if(!quiet)posUpdateChange();
 }
 try{document.addEventListener('change',e=>{if(e.target&&e.target.id==='posCustomer')setTimeout(snsRenderOldDebt,0);});}catch(_){}
+// r161: تنبيه الخزينة بالسالب (هنا بعد آخر تعريف لشاشة الخزينة)
+try{const _snsTrNeg=views.treasury;views.treasury=function(){const out=_snsTrNeg.apply(this,arguments);try{const c=document.getElementById('content');const h=snsNegativeDrawerHtml();if(c&&h&&!c.querySelector('[data-negative-drawer]'))c.insertAdjacentHTML('afterbegin',h);}catch(_){}return out;};}catch(_){}
 try{fatOn('sale:completed',()=>setTimeout(()=>{try{snsRenderLowStrip();}catch(_){}},0));}catch(_){}
 try{const _ppc=window.posPayChanged;if(typeof _ppc==='function')window.posPayChanged=function(){const r=_ppc.apply(this,arguments);try{snsRenderOldDebt();}catch(_){}return r;};}catch(_){}
 try{fatOn('sale:completed',rec=>{
