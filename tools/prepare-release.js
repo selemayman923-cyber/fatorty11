@@ -13,7 +13,7 @@ async function main(){
   for(const entry of runtime)await fs.cp(path.join(root,entry),path.join(out,entry),{recursive:true});
   const entries=await files(out),hashes=[];
   for(const entry of entries){const source=await fs.readFile(path.join(root,entry)),copy=await fs.readFile(path.join(out,entry));if(!source.equals(copy))throw Error('Runtime differs: '+entry);hashes.push(createHash('sha256').update(copy).digest('hex')+'  '+entry);}
-  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r156 round: workshop special prices, roll cut log, owner day summary, running-low strip; not a new Git commit',parentRelease:'r155',parentArchiveSha256:'unrecorded',files:entries.length};
+  const metadata={release,sourceCommit:'dc06c9b94f50a63dca606b9564e8a23cb4865949',source:'User-supplied archive; local r157 round: restaurant kitchen mark saved with the sale; cashier kitchen moves never stop the sync; not a new Git commit',parentRelease:'r156',parentArchiveSha256:'unrecorded',files:entries.length};
   await fs.writeFile(path.join(out,'release.json'),JSON.stringify(metadata,null,2)+'\n');
   hashes.push(createHash('sha256').update(await fs.readFile(path.join(out,'release.json'))).digest('hex')+'  release.json');
   await fs.writeFile(path.join(out,'SHA256SUMS.txt'),hashes.join('\n')+'\n');

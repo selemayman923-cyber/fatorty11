@@ -22979,7 +22979,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r156';
+const SNS_RELEASE_ID='2026.12.25-r157';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -32747,6 +32747,17 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     return s;
   };
 
+  // r157: علامة المطبخ تتحط على الفاتورة قبل ما تتحفظ (جوه البيع نفسه)، علشان الفاتورة تطلع للخادم مرة واحدة.
+  // قبل كده كانت بتتحط بعد الحفظ، فالكاشير كان بيبعت «تعديل» لفاتورة والخادم بيرفضه والمزامنة تقف.
+  try { fatOn('sale:completed', function (rec) { try { if (window.fatKdsEnabled()) window.fatKdsStamp(rec); } catch (e) {} }); } catch (e) {}
+  // r157: الخادم مابيسمحش للكاشير يعدّل فاتورة؛ فحالة الطلب في المطبخ من حساب الكاشير بتتحفظ على الجهاز ده بس
+  window.fatKdsRecordWritable = function () {
+    if (typeof sb === 'undefined' || !sb || typeof CURRENT_ORG === 'undefined' || !CURRENT_ORG) return true;
+    return CURRENT_ROLE === 'manager' || CURRENT_ROLE === 'accountant';
+  };
+  window.fatKdsLocalKey = function () { return 'sns_kds_local:' + ((typeof CURRENT_ORG !== 'undefined' && CURRENT_ORG) || 'device'); };
+  window.fatKdsLocal = function () { try { return JSON.parse(localStorage.getItem(window.fatKdsLocalKey()) || '{}') || {}; } catch (e) { return {}; } };
+  window.fatKdsView = function (s) { var o = s && window.fatKdsLocal()[s.id]; return (o && s.kds) ? Object.assign({}, s, { kds: Object.assign({}, s.kds, o) }) : s; };
   (function () {
     var _pc = window.posCheckout;
     if (typeof _pc !== 'function') return;
@@ -32774,6 +32785,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
       src.forEach(function (s) {
         if (s.date !== t) return;
         if (!s.kds) return;
+        s = window.fatKdsView(s);
         if (s.kds.status === 'served') return;
         if (s.voided || s.canceled) return;
         out.push(s);
@@ -32804,13 +32816,16 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     try {
       var s = (db.sales || []).filter(function (x) { return x.id === id; })[0];
       if (!s || !s.kds) return;
-      s.kds.status = status;
-      s.kds[status + 'At'] = new Date().toISOString();
+      var change = { status: status };
+      change[status + 'At'] = new Date().toISOString();
       if (status === 'ready') {
-        s.kds.prepMins = window.fatKdsMins(s);
+        change.prepMins = window.fatKdsMins(window.fatKdsView(s));
         try { window.fatKdsBeep('ready'); } catch (e) {}
       }
-      save();
+      if (window.fatKdsRecordWritable()) { Object.assign(s.kds, change); save(); }
+      else { var local = window.fatKdsLocal(); local[id] = Object.assign({}, local[id] || {}, change);
+        for (var k in local) { var x = (db.sales || []).filter(function (y) { return y.id === k; })[0]; if (!x || x.date !== today()) delete local[k]; }
+        try { localStorage.setItem(window.fatKdsLocalKey(), JSON.stringify(local)); } catch (e) {} }
       if (typeof current !== 'undefined' && current === 'kds') views.kds();
     } catch (e) {}
   };
@@ -32818,6 +32833,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
   window.fatKdsAdvance = function (id) {
     var s = (db.sales || []).filter(function (x) { return x.id === id; })[0];
     if (!s || !s.kds) return;
+    s = window.fatKdsView(s);
     var next = s.kds.status === 'new' ? 'preparing' : (s.kds.status === 'preparing' ? 'ready' : 'served');
     window.fatKdsSet(id, next);
   };
@@ -32825,6 +32841,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
   window.fatKdsBack = function (id) {
     var s = (db.sales || []).filter(function (x) { return x.id === id; })[0];
     if (!s || !s.kds) return;
+    s = window.fatKdsView(s);
     var prev = s.kds.status === 'ready' ? 'preparing' : 'new';
     window.fatKdsSet(id, prev);
   };
@@ -32948,6 +32965,7 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     var served = 0, avg = 0, n = 0;
     try {
       (db.sales || []).forEach(function (s) {
+        s = window.fatKdsView(s);
         if (s.date === today() && s.kds && s.kds.status === 'served') {
           served++;
           if (s.kds.prepMins != null) { avg += s.kds.prepMins; n++; }
