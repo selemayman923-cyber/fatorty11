@@ -5675,11 +5675,16 @@ function snsPosProductCodes(product){
   return [product.barcode,product.sku,product.code,product.upholstery?.roll,upholsteryRollLabel(product),product.cartonIdentity?.code,product.foamOffcut?product.id:'']
     .filter(value=>value!==null&&value!==undefined&&String(value).trim()!=='');
 }
+// r171: البحث بالأرقام العربي (١٢٠×٢٠٠ / ٣٠)، وبـ x أو * بدل ×، و«اسفنج» = «فوم»
+function snsSearchNorm(value){return norm(value).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776))
+  .replace(/(\d)\s*[x×*✕✖]\s*(?=\d)/g,'$1×');}
+const SNS_SEARCH_SYN={'اسفنج':['اسفنج','فوم'],'الاسفنج':['اسفنج','فوم'],'فوم':['فوم','اسفنج'],'الفوم':['فوم','اسفنج']};
 function snsPosMatches(product,query,terms=norm(query).trim().split(/\s+/).filter(Boolean)){
   if(!terms.length)return true;
   // r85: «قطيفة بيج» ماكانتش بتلاقي حاجة لأن كل كلمة لازم تبقى في نفس الحقل؛ دلوقتي كل كلمة تتدور في الاسم ورقم التوب واللون مع بعض
-  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product)].map(value=>norm(value)).join(' ');
-  return terms.every(term=>haystack.includes(term));
+  const words=snsSearchNorm(typeof query==='string'&&query.trim()?query:terms.join(' ')).split(/\s+/).filter(Boolean);
+  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product)].map(value=>snsSearchNorm(value)).join(' ');
+  return words.every(term=>(SNS_SEARCH_SYN[term]||[term]).some(t=>haystack.includes(t)));
 }
 const snsPosNameSort=new Intl.Collator('ar');
 
@@ -12354,7 +12359,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
   const items=lines.map(l=>{const p=l.pid?findProduct(l.pid):null;return {pid:p?p.id:'',name:p?(isSale&&l.label?l.label:snsCartonItemName(p)):(l.name||'').trim(),qty:l.qty,price:l.price,unit:p?(isSale?prodUnit(p):(p.buyUnit||prodUnit(p))):'',cost:p?effCost(p):l.price,cat:p?(p.cat||''):(l.name||'').trim(),
     ...(isSale&&l.measure?{measure:l.measure,
       ...(l.lineDiscPct?{lineDiscPct:l.lineDiscPct,grossUnit:upholsteryPrice({...l,price:undefined},p)}:{})}:{}),
-    ...(snsCartonBoxes(p)?{boxStock:true}:{}),...(!isSale&&p?{stockFactor:fatUnitFactor(p)}:{})};});
+    ...(snsCartonBoxes(p)?{boxStock:true}:{}),...(!isSale&&p?{stockFactor:fatUnitFactor(p)}:{}),...(l.revRet?{revRet:l.revRet}:{})};});
   if(invKind==='quote'){const party=partyId?findCustomer(partyId):null;db.quotes.push(snsQuoteStamp({id:uid(),no:db.seq.quote++,date,customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,...(T.vat>0&&snsVatInclusive()&&(typeof invKind==="undefined"||invKind!=="purchase")?{vatInclusive:true}:{}),total:T.total,status:'open'},document.getElementById('inv_validDays')?.value));save();closeModal();go('quotes');toast(L('تم حفظ العرض','Quote saved'));return;}
   if(!snsCanPost(date,editSaleCtx?.orig?.date))return;
   const branch=isSale?activeBranch():snsPurchaseWarehouse();
@@ -15479,6 +15484,10 @@ async function snsVoidMoneyDoc(kind,no){
   toast(L('اتلغى','Voided')+' '+label+' · '+snsSettleWords(isSale?'customers':'suppliers',party.balance),'ok');
   statement(isSale?'customer':'supplier',party.id);
 }
+// r170: الكشف اللي بيروح للعميل مايبانش فيه أكواد داخلية: الرصيد الافتتاحي «رصيد أول المدة»، والتسوية من غير كود المرجع
+function snsPBStatementLabel(batch){const ref=String(batch?.ref||'');
+  if(batch?.mode==='opening'||/OPENING/i.test(ref))return L('رصيد أول المدة','Opening balance');
+  const why=ref.replace(/\s*·?\s*[CS]-\d{8}-\w+$/,'').trim();return L('تسوية رصيد','Balance adjustment')+(why?' · '+why:'');}
 function snsPBVoidTag(batch){return 'VOID-'+String(batch.id||'').slice(-12).toUpperCase();}
 function snsPBIsVoid(batch){return /^VOID-[0-9A-F]{12}\b/i.test(String(batch?.ref||''));}
 function snsPBVoidOf(batch){const tag=snsPBVoidTag(batch);return (db.partyBalanceHistory||[]).find(row=>String(row.ref||'').toUpperCase().startsWith(tag))||null;}
@@ -15827,7 +15836,7 @@ function snsPartyStatementRows(kind,party){
     rowTs=String(batch.createdAt||'');
     // r120: إلغاء التسوية بيظهر بكلامه، والتسوية الملغية مكتوب جنبها «اتلغت»
     fromPosting(batch.date,snsPBIsVoid(batch)?L('إلغاء تسوية','Settlement reversal')+' · '+String(batch.ref).replace(/^VOID-[0-9A-F]{12}\s*·?\s*/i,''):
-      L('تسوية رصيد','Balance adjustment')+' · '+batch.ref+(snsPBVoidOf(batch)?' · '+L('اتلغت','voided'):''),change.lines);
+      snsPBStatementLabel(batch)+(snsPBVoidOf(batch)?' · '+L('اتلغت','voided'):''),change.lines);
   }
   for(const invoice of invoices){
     rowTs=String(invoice.ts||'');
@@ -23147,7 +23156,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r167';
+const SNS_RELEASE_ID='2026.12.25-r168';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47985,10 +47994,11 @@ try{const _snsIppSp=window.invPartyPick;window.invPartyPick=function(){const out
   if(n&&cid)toast('🏷️ '+L('اتطبق سعر الورشة الخاص','Workshop special price applied'),'ok');}catch(_){}return out;};}catch(_){}
 // r166: إلغاء مرتجع البيع (للمدير): بيفتح فاتورة بيع عكسية بنفس الأصناف والقيمة لنفس العميل وبنفس طريقة رد الفلوس،
 // فالمخزون والرصيد والدرج يرجعوا زي ما كانوا والتقارير تفضل مظبوطة. المرتجع نفسه مايتغيرش، ويبان عليه «ملغي بفاتورة #».
-function snsReturnReversal(r){return r?(db.sales||[]).find(s=>!s.voided&&!s.canceled&&(s.items||[]).some(i=>i.revRet===r.id))||null:null;}
+function snsReturnReversal(r){return r?(r.type==='purchase'?db.purchases:db.sales||[]).find(s=>!s.voided&&!s.canceled&&(s.items||[]).some(i=>i.revRet===r.id))||null:null;}
 function snsReturnWarehouse(r){return r.stockReturnWarehouse||r.branch||activeBranch();}
 function snsReturnReversalPlan(r){
-  if(!r||r.type!=='sale')return {error:L('الإلغاء لمرتجعات البيع بس','Only sales returns can be cancelled')};
+  if(!r||!['sale','purchase'].includes(r.type))return {error:L('المرتجع مش موجود','Return not found')};
+  if(r.type==='purchase')return snsPurchaseReturnReversalPlan(r);
   if(snsReturnReversal(r))return {error:L('المرتجع ده اتلغى قبل كده','This return is already cancelled')};
   const wh=snsReturnWarehouse(r),lines=[],need=new Map();let gross=0;
   for(const it of r.items||[]){
@@ -48011,12 +48021,35 @@ function snsReturnReversalPlan(r){
   const pay=refunds.length||r.mode==='refund'?(acct==='cash'?'cash':(findBank(acct)?.accountType==='wallet'?'wallet':'transfer')):(customerId?'credit':'cash');
   return {wh,lines,disc:Math.max(0,disc),customerId,pay,acct,target};
 }
+// r172: إلغاء مرتجع المورد: فاتورة شراء عكسية بنفس الأصناف والسعر لنفس المورد (آجل، أو نقدي لو المورد كان رجّع فلوس)
+function snsPurchaseReturnReversalPlan(r){
+  if(snsReturnReversal(r))return {error:L('المرتجع ده اتلغى قبل كده','This return is already cancelled')};
+  const inv=r.refId?(db.purchases||[]).find(x=>x.id===r.refId):null,supplierId=r.partyId||inv?.supplierId||'';
+  if(!supplierId||!findSupplier(supplierId))return {error:L('المورد بتاع المرتجع مش موجود','The supplier of this return was not found')};
+  const lines=[];let gross=0;
+  for(const it of r.items||[]){const p=findProduct(it.pid);if(!p)return {error:(it.name||'')+': '+L('الصنف مش موجود','item not found')};
+    lines.push({pid:p.id,qty:+it.qty,price:+it.price||0});gross+=(+it.qty)*(+it.price||0);}
+  gross=r2(gross);const target=r2(+r.total||0),disc=r2(gross-target);
+  if(disc<-0.009)return {error:L('قيمة المرتجع أكبر من أسعار أصنافه، راجعها يدوي','The return value is above its item prices; review it manually')};
+  const refunds=(db.cash||[]).filter(c=>c.ref===r.id&&c.type==='in'),acct=refunds[0]?.acct||'cash';
+  return {kind:'purchase',wh:snsReturnWarehouse(r),lines,disc:Math.max(0,disc),supplierId,pay:refunds.length?'cash':'credit',acct,target};
+}
 async function snsReverseReturn(id){
   const r=(db.returns||[]).find(x=>x.id===id);
   if(!isManager())return toast(L('إلغاء المرتجع للمدير بس','Only the manager can cancel a return'),'err');
   if(!snsCanPost(today()))return;
   const plan=snsReturnReversalPlan(r);if(plan.error)return toast(plan.error,'err');
   if(plan.wh!==activeBranch()&&(db.branches||[]).length>1)return toast(L('المرتجع دخل','The return went into')+' '+snsWarehouseName(plan.wh)+'. '+L('غيّر الفرع ليه الأول وبعدين الغيه.','Switch to it first.'),'err');
+  if(plan.kind==='purchase'){
+    const sup=findSupplier(plan.supplierId);
+    if(!await confirmBox(`${L('إلغاء مرتجع المورد','Cancel supplier return')} #${r.no} — ${sup.name}\n${L('هتتفتح فاتورة شراء عكسية بنفس الأصناف بقيمة','A reversing purchase invoice opens for')} ${money(plan.target)}، ${plan.pay==='credit'?L('على حساب المورد (آجل)','on the supplier account (credit)'):L('مدفوعة من الدرج/الحساب لأن المورد كان رجّع فلوس','paid back from the drawer/account')}.\n${L('راجعها واحفظها. لو الأصناف بأتواب أو دفعات هيطلب منك أرقامها زي أي فاتورة شراء.','Review and save it.')}`))return;
+    invoiceForm('purchase',null,plan.supplierId);
+    invLines=plan.lines.map(l=>{const p=findProduct(l.pid);return {pid:l.pid,qty:l.qty,price:l.price,priceEntered:true,name:p?.name||'',revRet:r.id};});
+    renderInvLines();const d=document.getElementById('inv_disc');if(d&&plan.disc>0){d.value=String(plan.disc);}
+    const pm=document.getElementById('inv_pm');if(pm){pm.value=plan.pay;try{togglePaid();}catch(_){}}
+    const ac=document.getElementById('inv_acct');if(ac&&plan.pay==='cash'&&[...ac.options].some(o=>o.value===plan.acct))ac.value=plan.acct;
+    calcInv();toast(L('دي فاتورة إلغاء مرتجع المورد','This is the supplier-return cancelling invoice')+' #'+r.no+' — '+L('راجعها واحفظها','review and save'));return;
+  }
   if(current==='pos'&&cart.length)return toast(L('افرغ السلة الحالية أو علّقها الأول','Clear or hold the current cart first'),'err');
   const payTxt=plan.pay==='credit'?L('هتتضاف على حساب العميل (آجل)','added back to the customer account'):L('الفلوس ترجع الدرج/الحساب','money goes back to the drawer/account');
   if(!await confirmBox(`${L('إلغاء مرتجع','Cancel return')} #${r.no} — ${r.partyName||''}\n${L('هيتفتح في الكاشير فاتورة بيع عكسية بنفس الأصناف بقيمة','A reversing sale opens in the POS for')} ${money(plan.target)}، ${payTxt}.${r.exchange?'\n'+L('ده كان استبدال: فاتورة الصنف الجديد مش بتتلغي هنا — لو هي كمان غلط الغيها من شاشة الفواتير.','This was an exchange: the new item sale stays; void it from Sales if it was also wrong.'):''}\n${L('راجعها واضغط «إتمام البيع». بعدها اعمل المرتجع الصح لو محتاج.','Review it and press Checkout. Then record the correct return if needed.')}`))return;
@@ -48033,7 +48066,7 @@ async function snsReverseReturn(id){
 function snsReturnActionsHtml(r){
   const rev=snsReturnReversal(r);
   if(rev)return `<span class="badge" data-ret-cancelled>${L('ملغي بفاتورة','Cancelled by sale')} #${rev.no}</span>`;
-  return isManager()&&r.type==='sale'?`<button type="button" class="btn btn-ghost btn-sm" data-ret-cancel="${esc(r.id)}" onclick="snsReverseReturn('${esc(r.id)}')">${L('إلغاء المرتجع','Cancel return')}</button>`:'';
+  return isManager()&&(r.type==='sale'||r.type==='purchase')?`<button type="button" class="btn btn-ghost btn-sm" data-ret-cancel="${esc(r.id)}" onclick="snsReverseReturn('${esc(r.id)}')">${L('إلغاء المرتجع','Cancel return')}</button>`:'';
 }
 // r164: تقرير الشهر للأقمشة والإسفنج (للمالك): المبيعات والربح لكل قسم، أكتر الأصناف، عائلات الفوم، الورش، والفضلات
 function snsFamilyName(p,name){const f=String(p?.upholstery?.family||'').trim();if(f)return f;
@@ -49518,6 +49551,10 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
 /* r166: زرار إلغاء المرتجع */
 @media (max-width:899px){.sns-ret-cards [data-ret-cancel]{min-height:44px!important;height:auto!important}}
 [data-ret-cancelled]{white-space:normal}
+
+/* r170: تاريخ الكشف مايتقسمش على سطرين، وخانات الصفر ماتتطبعش */
+.sns-st-date{white-space:nowrap}
+@media print{.sns-st-dr.is-zero,.sns-st-cr.is-zero{color:transparent}}
 `;
 function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
