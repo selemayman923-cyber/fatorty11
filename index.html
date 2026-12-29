@@ -7477,7 +7477,7 @@ function posCheckout(){
       if(dueNow>0&&cid){const _ok=window._snsOverdueOk;
         if(_ok&&_ok.cid===cid&&Date.now()<_ok.until)window._snsOverdueOk=null; // الموافقة بتتصرف مرة واحدة
         else{const _late=snsOverdueSales(cid);if(_late.length){snsAskOverdueThenCheckout(cid,_late);return;}}}
-    const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(c.color?{color:c.color}:{}),...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
+    const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(c.color?{color:c.color}:{}),...(c.revRet?{revRet:c.revRet}:{}),...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
     const cost=items.reduce((s,i)=>s+i.cost*i.qty,0);const party=cid?findCustomer(cid):null;let _ptsU=0,_ptsV=0;if(window.posPointsUse&&party&&posPointsUse.cid===party.id&&(T.ptsVal||0)>0){_ptsV=T.ptsVal;const pv=db.settings.loyaltyValue||0.1;_ptsU=Math.min(party.points||0,Math.ceil(_ptsV/pv));}let _wal=(T.walVal||0),_wel=(T.welVal||0);
     if(db.sales.some(s=>s.no===db.seq.sale)){db.seq.sale=Math.max(...db.sales.map(s=>s.no||0))+1;}const rec={id:uid(),no:db.seq.sale++,...snsDeviceNoField(),date:today(),ts:new Date().toISOString(),customerId:cid,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,...(T.vat>0&&snsVatInclusive()?{vatInclusive:true}:{}),total:T.total,cost,profit:r2(T.total-(T.tip||0)-T.vat-cost),...(T.tip?{tip:T.tip}:{}),paidAmount:r2(paidNow+advance),dueAmount:dueNow,dueDate:dueNow>0?posDue:'',payMethod,received,change,splitCash,splitCard,priceTier:posPriceTier,branch:activeBranch(),orderType:posOrderType||'dinein',deliveryFee:T.deliv||0,tableNo:posTable||'',...snsSaleOperator(),pointsUsed:_ptsU,pointsValue:_ptsV,walletUsed:_wal,welcomeDisc:_wel,shiftSessionId:(_activeShift?_activeShift.id:''),source:'pos',promoCode:(posPromo&&findPromoterByCode(posPromo))?posPromo.toUpperCase():''};
     var _payAcct=(payMethod==='cash'||payMethod==='credit')?'cash':((document.getElementById('posPayAcct')||{}).value||'cash');var _splitAcct=(document.getElementById('posSplitAcct')||{}).value||'cash';rec.payAcct=_payAcct;rec.acct=(payMethod==='split')?'cash':_payAcct;if(payMethod==='split'){rec.splitCash=splitCash;rec.splitCard=splitCard;rec.splitAcct=_splitAcct;}if(T.tip)rec.tip=T.tip;if(reservation){
@@ -14220,8 +14220,8 @@ views.returns=()=>{const sR=db.returns.filter(r=>r.type==='sale').reduce((s,r)=>
   document.getElementById('content').innerHTML=`<div class="hint">↩️ ${L('سجّل مرتجعًا من زر «↩️» بجانب أي فاتورة. ولو الفاتورة مش موجودة، المالك يستخدم «مرتجع من غير فاتورة».','Create a return from the ↩️ button next to any invoice. Without an invoice, the owner uses Return without invoice.')}</div>
     <div class="cards" style="grid-template-columns:repeat(2,1fr)"><div class="card kpi-2"><div class="lbl">${L('مرتجعات البيع','Sales Returns')}</div><div class="val" style="font-size:21px;color:var(--accent)">${money(sR)}</div></div><div class="card kpi-1"><div class="lbl">${L('مرتجعات الشراء','Purchase Returns')}</div><div class="val" style="font-size:21px">${money(pR)}</div></div></div>
     <div class="panel"><div class="panel-h"><h3>${L('سجل المرتجعات','Returns Log')}</h3></div><div class="panel-b">
-    ${db.returns.length?`<table class="sns-ret-cards"><thead><tr><th>#</th><th>${L('النوع','Type')}</th><th>${L('التاريخ','Date')}</th><th>${L('الأصلية','Ref')}</th><th>${L('الطرف','Party')}</th><th>${L('القيمة','Value')}</th></tr></thead><tbody>
-    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">${r.noInvoice?`<span class="badge warn">${r.exchange?L('استبدال','Exchange'):L('من غير فاتورة','No invoice')}</span> <small>${esc(r.reason||'')}</small>`:'#'+r.refNo+(r.type==='sale'&&r.stockReturnWarehouse?` <small class="muted" data-return-warehouse>${L('دخل','into')} ${esc(snsWarehouseName(r.stockReturnWarehouse))}</small>`:'')}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
+    ${db.returns.length?`<table class="sns-ret-cards"><thead><tr><th>#</th><th>${L('النوع','Type')}</th><th>${L('التاريخ','Date')}</th><th>${L('الأصلية','Ref')}</th><th>${L('الطرف','Party')}</th><th>${L('القيمة','Value')}</th><th></th></tr></thead><tbody>
+    ${[...db.returns].reverse().map(r=>`<tr><td class="sns-r-no"><b>#${r.no}</b></td><td class="sns-r-type">${r.type==='sale'?`<span class="badge" style="background:var(--accent-soft);color:var(--accent)">${L('بيع','Sale')}</span>`:`<span class="badge ok">${L('شراء','Purchase')}</span>`}</td><td class="sns-r-date">${dsp(r.date)}</td><td class="sns-r-ref" data-label="${L('من فاتورة','From invoice')}">${r.noInvoice?`<span class="badge warn">${r.exchange?L('استبدال','Exchange'):L('من غير فاتورة','No invoice')}</span> <small>${esc(r.reason||'')}</small>`:'#'+r.refNo+(r.type==='sale'&&r.stockReturnWarehouse?` <small class="muted" data-return-warehouse>${L('دخل','into')} ${esc(snsWarehouseName(r.stockReturnWarehouse))}</small>`:'')}</td><td class="sns-r-party">${esc(r.partyName)||'—'}</td><td class="t-num sns-r-total">${money(r.total)}</td><td class="sns-r-act">${snsReturnActionsHtml(r)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty"><span class="big">↩️</span>${L('لا توجد مرتجعات','No returns')}</div>`}</div></div>`;};
 
 /* Quotes */
 views.quotes=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-primary" onclick="invoiceForm('quote')">+ ${L('عرض سعر','Quotation')}</button>`;
@@ -23102,7 +23102,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r165';
+const SNS_RELEASE_ID='2026.12.25-r166';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47938,6 +47938,58 @@ try{const _snsSlpSp=window.setLineProduct;window.setLineProduct=function(i,pid){
   if(ln&&p&&!ln.measure&&sp>0){ln.price=sp;window._snsInvSp.set(ln,sp);renderInvLines();calcInv();}}}catch(_){}return out;};}catch(_){}
 try{const _snsIppSp=window.invPartyPick;window.invPartyPick=function(){const out=_snsIppSp.apply(this,arguments);try{const n=snsInvApplySpecial();const cid=document.getElementById('inv_party')?.value||'';
   if(n&&cid)toast('🏷️ '+L('اتطبق سعر الورشة الخاص','Workshop special price applied'),'ok');}catch(_){}return out;};}catch(_){}
+// r166: إلغاء مرتجع البيع (للمدير): بيفتح فاتورة بيع عكسية بنفس الأصناف والقيمة لنفس العميل وبنفس طريقة رد الفلوس،
+// فالمخزون والرصيد والدرج يرجعوا زي ما كانوا والتقارير تفضل مظبوطة. المرتجع نفسه مايتغيرش، ويبان عليه «ملغي بفاتورة #».
+function snsReturnReversal(r){return r?(db.sales||[]).find(s=>!s.voided&&!s.canceled&&(s.items||[]).some(i=>i.revRet===r.id))||null:null;}
+function snsReturnWarehouse(r){return r.stockReturnWarehouse||r.branch||activeBranch();}
+function snsReturnReversalPlan(r){
+  if(!r||r.type!=='sale')return {error:L('الإلغاء لمرتجعات البيع بس','Only sales returns can be cancelled')};
+  if(snsReturnReversal(r))return {error:L('المرتجع ده اتلغى قبل كده','This return is already cancelled')};
+  const wh=snsReturnWarehouse(r),lines=[],need=new Map();let gross=0;
+  for(const it of r.items||[]){
+    const ids=it.remnantIds||[];
+    if(ids.length){const each=Math.round(it.qty/ids.length*1000)/1000;
+      for(const id of ids){const p=findProduct(id);if(!p)return {error:L('قصّة القماش المرتجعة اتمسحت','The returned cut was deleted')};
+        lines.push({pid:id,qty:each,price:+it.price||0,fabric:true});}}
+    else{const p=findProduct(it.pid);if(!p)return {error:(it.name||'')+': '+L('الصنف مش موجود','item not found')};
+      lines.push({pid:p.id,qty:+it.qty,price:+it.price||0,fabric:upholsteryKind(p)==='fabric'});}
+  }
+  for(const l of lines){need.set(l.pid,(need.get(l.pid)||0)+l.qty);gross+=l.qty*l.price;}
+  for(const [pid,q] of need){const p=findProduct(pid),have=snsWarehouseSellable(p,wh);
+    if(q>have+1e-8)return {error:`${p.name}: ${L('المخزن فيه','the warehouse has')} ${fmtQty(have)} ${L('بس — البضاعة المرتجعة اتباعت أو اتنقلت، فالإلغاء محتاج تسوية يدوي.','only — the returned goods were sold or moved.')}`};}
+  gross=r2(gross);const target=r2(+r.total||0),disc=r2(gross-target);
+  if(disc<-0.009)return {error:L('قيمة المرتجع أكبر من أسعار أصنافه، راجعها يدوي','The return value is above its item prices; review it manually')};
+  const refunds=(db.cash||[]).filter(c=>c.ref===r.id&&c.type==='out');
+  const inv=r.refId?(db.sales||[]).find(s=>s.id===r.refId):null;
+  const customerId=r.partyId||inv?.customerId||'';
+  const acct=refunds[0]?.acct||r.refundAcct||'cash';
+  const pay=refunds.length||r.mode==='refund'?(acct==='cash'?'cash':(findBank(acct)?.accountType==='wallet'?'wallet':'transfer')):(customerId?'credit':'cash');
+  return {wh,lines,disc:Math.max(0,disc),customerId,pay,acct,target};
+}
+async function snsReverseReturn(id){
+  const r=(db.returns||[]).find(x=>x.id===id);
+  if(!isManager())return toast(L('إلغاء المرتجع للمدير بس','Only the manager can cancel a return'),'err');
+  if(!snsCanPost(today()))return;
+  const plan=snsReturnReversalPlan(r);if(plan.error)return toast(plan.error,'err');
+  if(plan.wh!==activeBranch()&&(db.branches||[]).length>1)return toast(L('المرتجع دخل','The return went into')+' '+snsWarehouseName(plan.wh)+'. '+L('غيّر الفرع ليه الأول وبعدين الغيه.','Switch to it first.'),'err');
+  if(current==='pos'&&cart.length)return toast(L('افرغ السلة الحالية أو علّقها الأول','Clear or hold the current cart first'),'err');
+  const payTxt=plan.pay==='credit'?L('هتتضاف على حساب العميل (آجل)','added back to the customer account'):L('الفلوس ترجع الدرج/الحساب','money goes back to the drawer/account');
+  if(!await confirmBox(`${L('إلغاء مرتجع','Cancel return')} #${r.no} — ${r.partyName||''}\n${L('هيتفتح في الكاشير فاتورة بيع عكسية بنفس الأصناف بقيمة','A reversing sale opens in the POS for')} ${money(plan.target)}، ${payTxt}.${r.exchange?'\n'+L('ده كان استبدال: فاتورة الصنف الجديد مش بتتلغي هنا — لو هي كمان غلط الغيها من شاشة الفواتير.','This was an exchange: the new item sale stays; void it from Sales if it was also wrong.'):''}\n${L('راجعها واضغط «إتمام البيع». بعدها اعمل المرتجع الصح لو محتاج.','Review it and press Checkout. Then record the correct return if needed.')}`))return;
+  go('pos');
+  if(cart.length)return toast(L('افرغ السلة الحالية أو علّقها الأول','Clear or hold the current cart first'),'err');
+  cart=plan.lines.map(l=>({lid:uid(),pid:l.pid,qty:l.qty,price:l.price,lineDiscPct:0,revRet:r.id,...(l.fabric?{measure:{mode:'m',amount:l.qty}}:{})}));
+  posDiscount=plan.disc;posDiscountOverride=plan.disc>0;window._discPct=false;posPriceTier='default';
+  const c=document.getElementById('posCustomer');if(c){c.value=plan.customerId;c.dispatchEvent(new Event('change',{bubbles:true}));}
+  renderCart();
+  const pay=document.getElementById('posPay');if(pay){pay.value=plan.pay;pay.dispatchEvent(new Event('change',{bubbles:true}));}
+  posSaveDraft();
+  toast(L('دي فاتورة إلغاء المرتجع','This is the return-cancelling sale')+' #'+r.no+' — '+L('راجعها واضغط إتمام البيع','review and press Checkout'));
+}
+function snsReturnActionsHtml(r){
+  const rev=snsReturnReversal(r);
+  if(rev)return `<span class="badge" data-ret-cancelled>${L('ملغي بفاتورة','Cancelled by sale')} #${rev.no}</span>`;
+  return isManager()&&r.type==='sale'?`<button type="button" class="btn btn-ghost btn-sm" data-ret-cancel="${esc(r.id)}" onclick="snsReverseReturn('${esc(r.id)}')">${L('إلغاء المرتجع','Cancel return')}</button>`:'';
+}
 // r164: تقرير الشهر للأقمشة والإسفنج (للمالك): المبيعات والربح لكل قسم، أكتر الأصناف، عائلات الفوم، الورش، والفضلات
 function snsFamilyName(p,name){const f=String(p?.upholstery?.family||'').trim();if(f)return f;
   return String(name||p?.name||'').split('|')[0].replace(/\s*\([^)]*\)/g,'').replace(/\s*\d+([.,]\d+)?\s*(سم|ملي|مم).*$/,'').replace(/\s+/g,' ').trim()||String(name||'');}
@@ -49417,6 +49469,10 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
 .sns-month-tiles b{font-size:16px}
 .sns-month-tiles em{font-style:normal;font-size:12px;opacity:.75}
 [data-month-report] h4{margin:14px 0 6px}
+
+/* r166: زرار إلغاء المرتجع */
+@media (max-width:899px){.sns-ret-cards [data-ret-cancel]{min-height:44px!important;height:auto!important}}
+[data-ret-cancelled]{white-space:normal}
 `;
 function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
