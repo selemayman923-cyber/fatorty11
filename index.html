@@ -23093,7 +23093,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r163';
+const SNS_RELEASE_ID='2026.12.25-r164';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -47929,6 +47929,64 @@ try{const _snsSlpSp=window.setLineProduct;window.setLineProduct=function(i,pid){
   if(ln&&p&&!ln.measure&&sp>0){ln.price=sp;window._snsInvSp.set(ln,sp);renderInvLines();calcInv();}}}catch(_){}return out;};}catch(_){}
 try{const _snsIppSp=window.invPartyPick;window.invPartyPick=function(){const out=_snsIppSp.apply(this,arguments);try{const n=snsInvApplySpecial();const cid=document.getElementById('inv_party')?.value||'';
   if(n&&cid)toast('🏷️ '+L('اتطبق سعر الورشة الخاص','Workshop special price applied'),'ok');}catch(_){}return out;};}catch(_){}
+// r164: تقرير الشهر للأقمشة والإسفنج (للمالك): المبيعات والربح لكل قسم، أكتر الأصناف، عائلات الفوم، الورش، والفضلات
+function snsFamilyName(p,name){const f=String(p?.upholstery?.family||'').trim();if(f)return f;
+  return String(name||p?.name||'').split('|')[0].replace(/\s*\([^)]*\)/g,'').replace(/\s*\d+([.,]\d+)?\s*(سم|ملي|مم).*$/,'').replace(/\s+/g,' ').trim()||String(name||'');}
+function snsFabricMonth(month){
+  const ym=month||today().slice(0,7);const inMonth=d=>String(d||'').slice(0,7)===ym;
+  const rows=new Map(),cats=new Map(),fams=new Map(),buyers=new Map();let sales=0,returns=0,profit=0,noCost=0,count=0,metres=0;
+  const add=(map,key,o)=>{const r=map.get(key)||{key,qty:0,rev:0,profit:0,unit:o.unit||''};if(r.unit!==(o.unit||''))r.mixed=true;r.qty+=o.qty;r.rev+=o.rev;r.profit+=o.profit;map.set(key,r);};
+  for(const s of db.sales||[]){if(!inMonth(s.date)||s.voided||s.canceled)continue;count++;const items=s.items||[];const gross=items.reduce((t,i)=>t+(+i.qty||0)*(+i.price||0),0)||1;
+    const net=(+s.total||0)-(+s.vat||0)-(+s.tip||0)-(+s.delivery||+s.deliveryFee||0);const k=Math.max(0,net)/gross;sales+=net;
+    if(s.customerId){const b=buyers.get(s.customerId)||0;buyers.set(s.customerId,b+net);}
+    for(const i of items){const p=findProduct(i.pid);const qty=+i.qty||0,rev=qty*(+i.price||0)*k,cost=+i.cost||0;const pr=cost>0?rev-qty*cost:0;if(!(cost>0))noCost++;profit+=pr;
+      if(upholsteryKind(p)==='fabric'||(p?.unit||i.unit)==='متر')metres+=qty;
+      const o={qty,rev,profit:pr,unit:p?.unit||''};add(rows,i.pid||i.name,{...o});rows.get(i.pid||i.name).name=i.name||p?.name;
+      add(cats,p?.cat||L('بدون قسم','No category'),o);if(/فوم|إسفنج/.test(p?.cat||i.name||''))add(fams,snsFamilyName(p,i.name),o);}}
+  for(const r of db.returns||[]){if(r.type!=='sale'||!inMonth(r.date))continue;returns+=(+r.total||0)-(+r.vat||0);
+    for(const i of r.items||[]){const p=findProduct(i.pid);const qty=+i.qty||0,rev=qty*(+i.price||0),cost=+i.cost||0;const pr=cost>0?rev-qty*cost:0;profit-=pr;
+      const o={qty:-qty,rev:-rev,profit:-pr,unit:p?.unit||''};if(rows.has(i.pid))add(rows,i.pid,o);add(cats,p?.cat||L('بدون قسم','No category'),o);if(/فوم|إسفنج/.test(p?.cat||i.name||''))add(fams,snsFamilyName(p,i.name),o);
+      if(r.partyId&&buyers.has(r.partyId))buyers.set(r.partyId,buyers.get(r.partyId)-rev);}}
+  const top=[...rows.values()].filter(x=>x.rev>0.004).sort((a,b)=>b.rev-a.rev);
+  const remnants=db.products.filter(p=>upholsteryKind(p)==='fabric'&&+p.qty>0&&typeof snsFabricRemnantAt==='function'&&+p.qty<=snsFabricRemnantAt(p)+1e-9).map(p=>({name:p.name,roll:p.upholstery?.roll||'',qty:+p.qty}));
+  return {month:ym,count,sales:r2(sales),returns:r2(returns),net:r2(sales-returns),profit:r2(profit),noCost,metres:Math.round(metres*100)/100,
+    cats:[...cats.values()].sort((a,b)=>b.rev-a.rev).map(x=>({...x,rev:r2(x.rev),profit:r2(x.profit)})),
+    top:top.slice(0,10).map(x=>({name:x.name,qty:Math.round(x.qty*1000)/1000,unit:x.unit,rev:r2(x.rev),profit:r2(x.profit)})),
+    fams:[...fams.values()].filter(x=>x.rev>0.004).sort((a,b)=>b.rev-a.rev).slice(0,8).map(x=>({name:x.key,qty:x.mixed?null:Math.round(x.qty*1000)/1000,unit:x.mixed?'':x.unit,rev:r2(x.rev),profit:r2(x.profit)})),
+    buyers:[...buyers].filter(([,v])=>v>0.004).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,v])=>({name:findCustomer(id)?.name||'—',value:r2(v)})),
+    owing:(db.customers||[]).filter(c=>+c.balance>0.009).sort((a,b)=>b.balance-a.balance).slice(0,5).map(c=>({name:c.name,value:r2(c.balance)})),remnants};
+}
+function snsFabricMonthText(m){const lines=[`📊 ${L('تقرير الشهر','Monthly report')} · ${esc(db.settings.company||'')} · \u2066${m.month}\u2069`,
+  `${L('المبيعات','Sales')}: ${money(m.sales)} (${m.count})`,`${L('المرتجع','Returns')}: ${money(m.returns)}`,`${L('الصافي','Net')}: ${money(m.net)}`,`${L('الربح','Profit')}: ${money(m.profit)}`+(m.noCost?` (${m.noCost} ${L('سطر من غير تكلفة','lines without cost')})`:'')];
+  if(m.cats.length)lines.push('',`📦 ${L('حسب القسم','By category')}:`,...m.cats.slice(0,6).map(c=>`• ${c.key}: ${money(c.rev)} · ${L('ربح','profit')} ${money(c.profit)}`));
+  if(m.fams.length)lines.push('',`🟨 ${L('أكتر الفوم مبيعًا','Top foam')}:`,...m.fams.slice(0,5).map(f=>`• ${f.name}: ${money(f.rev)}`+(f.qty!=null?` (${fmtQty(f.qty)} ${f.unit})`:'')));
+  if(m.buyers.length)lines.push('',`🏭 ${L('أكبر الورش شراءً','Top buyers')}:`,...m.buyers.map(b=>`• ${b.name}: ${money(b.value)}`));
+  if(m.owing.length)lines.push('',`💳 ${L('أكبر الآجل','Largest balances')}:`,...m.owing.map(b=>`• ${b.name}: ${money(b.value)}`));
+  return lines.join('\n');}
+function snsFabricMonthModal(month){
+  if(!isManager())return toast(L('التقرير ده للمالك بس','Owner only'),'err');
+  const ym=month||today().slice(0,7);const m=snsFabricMonth(ym);const prev=(()=>{const [y,mo]=ym.split('-').map(Number);const d=new Date(Date.UTC(y,mo-2,1));return d.toISOString().slice(0,7);})();
+  const table=(head,rows)=>rows.length?`<div class="table-wrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="empty">${L('مفيش','None')}</div>`;
+  const pct=(p,r)=>r>0.004?Math.round(p/r*100)+'%':'—';
+  openModal(`<div class="modal-h"><h3>📊 ${L('تقرير الشهر للأقمشة والإسفنج','Monthly fabric & foam report')}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-b" data-month-report>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><b><bdi>${m.month}</bdi></b><span style="flex:1"></span>
+        <button type="button" class="btn btn-ghost" style="min-height:44px" onclick="snsFabricMonthModal('${prev}')">${L('الشهر اللي قبله','Previous month')}</button>
+        ${ym!==today().slice(0,7)?`<button type="button" class="btn btn-ghost" style="min-height:44px" onclick="snsFabricMonthModal()">${L('الشهر ده','This month')}</button>`:''}</div>
+      <div class="sns-month-tiles">${[[L('المبيعات','Sales'),money(m.sales),`${m.count} ${L('فاتورة','invoices')}`],[L('المرتجع','Returns'),money(m.returns),''],[L('الصافي','Net'),money(m.net),''],[L('الربح','Profit'),money(m.profit),m.net>0.004?`<bdi>${Math.round(m.profit/m.net*100)}%</bdi>`:'']].map(([k,v,e])=>`<div><span>${k}</span><b>${v}</b>${e?`<em>${e}</em>`:''}</div>`).join('')}</div>
+      ${m.noCost?`<p class="hint">⚠️ ${L(`${m.noCost} سطر من غير تكلفة، فالربح الحقيقي أقل شوية. حط التكلفة من شاشة الفواتير.`,`${m.noCost} lines have no cost; real profit is a bit lower.`)}</p>`:''}
+      <h4>${L('حسب القسم','By category')}</h4>${table([L('القسم','Category'),L('المبيعات','Sales'),L('الربح','Profit'),'%'],m.cats.map(c=>`<tr><td>${esc(c.key)}</td><td class="t-num">${money(c.rev)}</td><td class="t-num">${money(c.profit)}</td><td class="t-num"><bdi>${pct(c.profit,c.rev)}</bdi></td></tr>`))}
+      <h4>${L('أكتر 10 أصناف','Top 10 items')}</h4>${table([L('الصنف','Item'),L('الكمية','Qty'),L('المبيعات','Sales'),L('الربح','Profit')],m.top.map(t=>`<tr><td>${esc(t.name)}</td><td class="t-num"><bdi>${fmtQty(t.qty)}</bdi> ${esc(t.unit)}</td><td class="t-num">${money(t.rev)}</td><td class="t-num">${money(t.profit)}</td></tr>`))}
+      <h4>${L('عائلات الفوم','Foam families')}</h4>${table([L('العائلة','Family'),L('اتباع','Sold'),L('المبيعات','Sales'),L('الربح','Profit')],m.fams.map(f=>`<tr><td>${esc(f.name)}</td><td class="t-num">${f.qty!=null?`<bdi>${fmtQty(f.qty)}</bdi> ${esc(f.unit)}`:'—'}</td><td class="t-num">${money(f.rev)}</td><td class="t-num">${money(f.profit)}</td></tr>`))}
+      <div class="grid2"><div><h4>${L('أكبر الورش شراءً','Top buyers')}</h4>${table([L('العميل','Customer'),L('اشترى','Bought')],m.buyers.map(b=>`<tr><td>${esc(b.name)}</td><td class="t-num">${money(b.value)}</td></tr>`))}</div>
+        <div><h4>${L('أكبر الآجل دلوقتي','Largest balances now')}</h4>${table([L('العميل','Customer'),L('عليه','Owes')],m.owing.map(b=>`<tr><td>${esc(b.name)}</td><td class="t-num">${money(b.value)}</td></tr>`))}</div></div>
+      ${m.remnants.length?`<h4>${L('فضلات القماش','Fabric remnants')}</h4>${table([L('التوب','Roll'),L('الباقي','Left')],m.remnants.map(x=>`<tr><td>${esc(x.name)}${x.roll?' · <bdi>'+esc(x.roll)+'</bdi>':''}</td><td class="t-num"><bdi>${fmtQty(x.qty)}</bdi></td></tr>`))}`:''}
+    </div>
+    <div class="modal-f"><button type="button" class="btn btn-primary" onclick="snsFabricMonthShare('${ym}')">📱 ${L('ابعته واتساب','Share on WhatsApp')}</button><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);
+}
+function snsFabricMonthShare(ym){const text=snsFabricMonthText(snsFabricMonth(ym));try{window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');}catch(_){}}
+try{const _snsUpDash=window.snsUpholsteryDashboardPanel;window.snsUpholsteryDashboardPanel=function(){const panel=_snsUpDash.apply(this,arguments);try{if(panel&&isManager()&&!panel.querySelector('[data-month-btn]')){
+  panel.querySelector('.panel-b')?.insertAdjacentHTML('beforeend',`<button type="button" class="btn btn-ghost" data-month-btn style="min-height:44px;width:100%;margin-top:10px" onclick="snsFabricMonthModal()">📊 ${L('تقرير الشهر للأقمشة والإسفنج','Monthly fabric & foam report')}</button>`);}}catch(_){}return panel;};}catch(_){}
 // r161: تنبيه الخزينة بالسالب (هنا بعد آخر تعريف لشاشة الخزينة)
 try{const _snsTrNeg=views.treasury;views.treasury=function(){const out=_snsTrNeg.apply(this,arguments);try{const c=document.getElementById('content');const h=snsNegativeDrawerHtml();if(c&&h&&!c.querySelector('[data-negative-drawer]'))c.insertAdjacentHTML('afterbegin',h);}catch(_){}return out;};}catch(_){}
 try{fatOn('sale:completed',()=>setTimeout(()=>{try{snsRenderLowStrip();}catch(_){}},0));}catch(_){}
@@ -49342,6 +49400,14 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
   #modal .modal-h .x{width:44px;height:44px;min-width:44px;flex:0 0 44px}
   #modal button:not(.x),#modal .btn,#modal select{min-height:44px}
 }
+
+/* r164: تقرير الشهر */
+.sns-month-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.sns-month-tiles>div{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.sns-month-tiles span{font-size:12px;opacity:.75}
+.sns-month-tiles b{font-size:16px}
+.sns-month-tiles em{font-style:normal;font-size:12px;opacity:.75}
+[data-month-report] h4{margin:14px 0 6px}
 `;
 function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
