@@ -53,7 +53,8 @@ const plain=v=>JSON.parse(JSON.stringify(v));const tick=(ms=60)=>new Promise(r=>
   await A.evalJs(`snsSettleParty('sale','w',{preset:{amount:300,account:'cash'}})`);try{A.call(()=>closeModal());}catch(_){}
   A.call(()=>{db.expenses.push({id:uid(),date:today(),amount:45,note:'أكياس',acct:'cash',cat:'نثريات'});});
   const text=A.call(()=>snsZFabricText(today()));
-  assert.match(text,/آجل النهارده: 210/);assert.match(text,/تحصيل من العملاء: 300/);assert.match(text,/مصروفات: 45/);assert.match(text,/في الدرج دلوقتي/);
+  assert.match(text,/آجل النهارده: 210/);assert.match(text,/تحصيل من العملاء: 300/);assert.match(text,/مصروفات: 45/);assert.match(text,/الدرج النهارده: داخل 540\.00 ج\.م · خارج 0\.00 ج\.م · الصافي 540\.00 ج\.م/,text);assert.doesNotMatch(text,/في الدرج دلوقتي/);
+  assert.doesNotMatch(text,/القماش: 0 متر/,'no fabric line when no fabric was sold');
   assert.match(text,/قرب يخلص: .*فوم أصفر 4 سم \(4\)/);assert.doesNotMatch(text,/undefined|NaN/);
 
   // D) شريط النواقص في شاشة البيع: المالك يقدر يطلب من المورد، والكاشير يشوف بس

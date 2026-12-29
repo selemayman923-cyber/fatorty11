@@ -23048,7 +23048,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r159';
+const SNS_RELEASE_ID='2026.12.25-r160';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -27097,8 +27097,11 @@ function snsZFabricText(date){
   const C=(db.cash||[]).filter(m=>m.date===date&&m.type==='in'&&m.cashPurpose==='customerReceipt');
   if(C.length)lines.push(`${L('تحصيل من العملاء','Collections')}: ${money(C.reduce((t,m)=>t+(+m.amount||0),0))} (${C.length})`);
   const E=(db.expenses||[]).filter(e=>e.date===date&&!e.voided);if(E.length)lines.push(`${L('مصروفات','Expenses')}: ${money(E.reduce((t,e)=>t+(+e.amount||0),0))}`);
-  try{lines.push(`💵 ${L('في الدرج دلوقتي','Cash in drawer now')}: ${money(cashBalance())}`);}catch(_){}
-  lines.push(`🧵 ${L('القماش','Fabric')}: ${fmtQty(z.metres)} ${L('متر','m')}`);
+  // r160: حركة الدرج في اليوم ده (مش رصيد الدرج كله — عند التقوى الرصيد الكلي بالسالب لأن رصيد أول المدة ماتسجلش)
+  const D=(db.cash||[]).filter(m=>m.date===date&&(!m.acct||m.acct==='cash')&&!m.voided);
+  if(D.length){const din=D.filter(m=>m.type==='in').reduce((t,m)=>t+(+m.amount||0),0),dout=D.filter(m=>m.type!=='in').reduce((t,m)=>t+(+m.amount||0),0);
+    lines.push(`💵 ${L('الدرج النهارده','Drawer today')}: ${L('داخل','in')} ${money(din)} · ${L('خارج','out')} ${money(dout)} · ${L('الصافي','net')} ${money(din-dout)}`);}
+  if(Math.abs(z.metres)>1e-9)lines.push(`🧵 ${L('القماش','Fabric')}: ${fmtQty(z.metres)} ${L('متر','m')}`);
   for(const r of z.rows.slice(0,10))lines.push(`• ${r.name}${r.color?' '+r.color:''}: ${fmtQty(r.metres)} ${L('متر','m')}`);
   if(z.remnants.length)lines.push(`${L('فضلات في المخزن','Remnants in stock')}: `+z.remnants.slice(0,8).map(r=>`${r.roll||r.name} ${fmtQty(r.qty)}م`).join('، '));
   const low=snsLowStock();if(low.length)lines.push(`⚠️ ${L('قرب يخلص','Running low')}: `+low.slice(0,8).map(p=>`${p.name} (${fmtQty(+p.qty)})`).join('، '));
