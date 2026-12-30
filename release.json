@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r172",
+  "release": "2026.12.25-r173",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r172 round: motorcycle and tuk-tuk parts: part number, fits, grade, alternatives, mechanic price; not a new Git commit",
-  "parentRelease": "r171",
+  "source": "User-supplied archive; local r173 round: fabric shop: discount at collection; convert a foam block item with no sales to a piece item; not a new Git commit",
+  "parentRelease": "r172",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

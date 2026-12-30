@@ -4199,15 +4199,17 @@ function confirmBox(message,opts){opts=opts||{};return new Promise(res=>{
 });}
 function promptBox(message,opts){opts=opts||{};return new Promise(res=>{
   const bg=document.getElementById('dlgBg'),d=document.getElementById('dlg');
+  window._snsDlgExtra=null;
   d.innerHTML=`${opts.title?`<h4>${esc(opts.title)}</h4>`:''}<p>${esc(message)}</p>
     <input id="dlgInput" type="${opts.type||'text'}" value="${esc(opts.value||'')}" placeholder="${esc(opts.placeholder||'')}" ${opts.step?`step="${opts.step}"`:''}>
+    ${opts.extra?`<label class="sns-dlg-extra" for="dlgInput2">${esc(opts.extra.label)}</label><input id="dlgInput2" type="text" inputmode="decimal" autocomplete="off" value="${esc(opts.extra.value||'')}" placeholder="${esc(opts.extra.placeholder||'')}">${opts.extra.hint?`<small class="hint">${esc(opts.extra.hint)}</small>`:''}`:''}
     <div class="dlg-actions">
       <button class="btn btn-ghost" id="dlgNo">${esc(opts.cancel||L('إلغاء','Cancel'))}</button>
       <button class="btn btn-primary" id="dlgYes">${esc(opts.ok||L('تم','OK'))}</button>
     </div>`;
   bg.classList.add('open');
   const inp=d.querySelector('#dlgInput');
-  const done=v=>{bg.classList.remove('open');d.innerHTML='';res(v);};
+  const done=v=>{const x=d.querySelector('#dlgInput2');window._snsDlgExtra=v!==null&&x?x.value:null;bg.classList.remove('open');d.innerHTML='';res(v);};
   d.querySelector('#dlgYes').onclick=()=>done(inp.value);
   d.querySelector('#dlgNo').onclick=()=>done(null);
   inp.onkeydown=e=>{if(e.key==='Enter')done(inp.value);if(e.key==='Escape')done(null);};
@@ -8752,6 +8754,37 @@ function snsPartLine(p){if(!p||!snsPartsActive())return '';const bits=[snsPartGr
   try{if(vals.fits!==null){const p=id?findProduct(id):(db.products.length>n?db.products.at(-1):null);if(p){let changed=false;const lim={partNo:40,fits:160,grade:8};
     for(const [k,raw] of Object.entries(vals)){let v=String(raw||'').slice(0,lim[k]);if(k==='grade'&&!SNS_PART_GRADES[v])v='';if(String(p[k]||'')!==v){if(v)p[k]=v;else delete p[k];changed=true;}}
     if(changed)save();}}}catch(_){}return r;};}
+// r173: صنف إسفنج اتسجل «بالمتر المكعب» بالغلط (زي ريبوند 17 سم) ومفيش عليه بيع: المالك يحوّله لصنف عادي بالقطعة.
+// الكمية والتكلفة بنفس الأرقام (المالك بيأكد إنها قطع)، فقيمة المخزون مابتتغيرش. لو عليه بيع أو قصّ: الزرار مش بيظهر.
+function snsFoamToPieceBlock(p){
+  if(!p||upholsteryKind(p)!=='foam')return L('الصنف مش إسفنج بالمتر المكعب','This item is not a cubic-metre foam item');
+  const used=row=>!row.voided&&!row.canceled&&(row.items||[]).some(i=>i.pid===p.id);
+  if((db.sales||[]).some(used)||(db.returns||[]).some(used))return L('الصنف ده عليه بيع، فمينفعش تتغير وحدته. اعمل صنف جديد بالقطعة.','This item has sales; create a new piece item instead.');
+  if((db.cutJobs||[]).some(j=>!j.voided&&(j.pid===p.id||(j.items||[]).some(i=>i.pid===p.id))))return L('الصنف ده عليه أوامر قصّ','This item has cut jobs');
+  return '';
+}
+async function snsFoamToPiece(id){
+  const p=findProduct(id);if(!p||!isManager())return;
+  const block=snsFoamToPieceBlock(p);if(block)return toast(block,'err');
+  const qty=+p.qty||0;
+  if(!await confirmBox(L(`«${p.name}» متسجل بالمتر المكعب. هيتحوّل لصنف عادي بالقطعة: الكمية ${fmtQty(qty)} هتبقى ${fmtQty(qty)} قطعة، والتكلفة ${money(+p.cost||0)} للقطعة. متأكد إن ${fmtQty(qty)} دول قطع؟`,
+    `«${p.name}» is stored per cubic metre. It becomes a standard piece item: ${fmtQty(qty)} pieces at ${money(+p.cost||0)} each. Are these pieces?`)))return;
+  const raw=await promptBox(L('سعر بيع القطعة','Price per piece'),{value:+p.price>0?p.price:'',type:'number',placeholder:L('مثال: 2600','e.g. 2600')});
+  if(raw===null)return;
+  const price=String(raw).trim()===''?(+p.price||0):r2(+snsNormalizeNumberText(String(raw)));
+  if(!Number.isFinite(price)||price<0)return toast(L('اكتب سعر صحيح','Enter a valid price'),'err');
+  const live=findProduct(id);if(!live||snsFoamToPieceBlock(live))return;
+  const was=live.unit||'';
+  delete live.upholstery;live.unit=L('قطعة','pc');live.allowFraction=false;live.price=price;
+  logAudit(L('تحويل صنف إسفنج لقطعة','Foam item converted to piece'),live.name+' — '+was+' → '+live.unit+' · '+money(price));
+  save();try{closeModal();}catch(_){}
+  toast(L('اتحوّل لصنف بالقطعة','Converted to a piece item')+' · '+live.name,'ok');
+  if(current==='products')views.products();
+}
+{const _snsPfFoamPc=window.productForm;window.productForm=function(id){const out=_snsPfFoamPc.apply(this,arguments);
+  setTimeout(()=>{try{const p=id?findProduct(id):null;if(!p||!isManager()||document.getElementById('snsFoamToPiece')||snsFoamToPieceBlock(p))return;
+    const sel=document.getElementById('up_kind');if(!sel)return;
+    sel.closest('.field')?.insertAdjacentHTML('beforeend',`<button type="button" id="snsFoamToPiece" class="btn btn-ghost" style="min-height:44px;margin-top:6px" data-id="${esc(p.id)}" onclick="snsFoamToPiece(this.dataset.id)">🔁 ${L('حوّل لصنف بالقطعة','Convert to a piece item')}</button><small class="hint">${L('لو الكمية دي قطع مش متر مكعب (مفيش عليه بيع لسه).','If this stock is really pieces, not cubic metres (no sales yet).')}</small>`);}catch(_){}},0);return out;};}
 /* r159: الملابس والأحذية — «مقاسات وألوان»: من صنف واحد يتعمل صنف لكل لون ومقاس، بباركود خاص ومخزون لوحده،
    وكلهم في نفس المجموعة (family) علشان الاستبدال بمقاس تاني يبقى سهل */
 function snsSizeActivity(){return ['clothing','shoes'].includes(snsActivityType());}
@@ -14997,7 +15030,9 @@ const SNS_SETTLE_PNL=['4210','5296','5295','4220'];
 function snsPBReclassOf(batch){return (db.journal||[]).find(je=>je.reclassOf===batch.id&&!je.voided)||null;}
 function snsPBReclassLines(batch){
   const change=batch?.changes?.[0],code=snsPBCounterpart(change);if(!SNS_SETTLE_PNL.includes(code))return null;
-  const line=(change.lines||[]).find(l=>l.code===code),dr=r2(+line?.debit||0),cr=r2(+line?.credit||0);if(!(dr>0.004||cr>0.004))return null;
+  // r173: التسوية ممكن يبقى فيها أكتر من سطر لنفس الحساب (رافت لبن: سطرين 50,000 = 100,000) — نجمعهم كلهم، مش أول سطر بس
+  const same=(change.lines||[]).filter(l=>l.code===code),net=r2(same.reduce((t,l)=>t+(+l.debit||0)-(+l.credit||0),0));
+  const dr=net>0?net:0,cr=net<0?-net:0;if(!(dr>0.004||cr>0.004))return null;
   return [{acct:snsAccountLabel(code),debit:cr,credit:dr},{acct:snsAccountLabel('3350'),debit:dr,credit:cr}];
 }
 async function snsReclassPartyAdjustment(batchId){
@@ -15348,6 +15383,7 @@ function snsCollectionReceiptHtml(no){
     <p class="sns-receipt-line">${L('طريقة الدفع','Paid by')}: <b>${esc(accounts)}</b></p>
     <div class="sns-credit-sum"><div class="sns-receipt-for">${L('وذلك عن','For')}:</div>${lines}
       ${first.receiptBalanceBefore!=null?`<div class="sns-credit-row"><span>${L('رصيد العميل قبل الدفعة','Balance before')}</span><b class="t-num">${money(first.receiptBalanceBefore)}</b></div>
+      ${first.receiptDiscount>0?`<div class="sns-credit-row" data-receipt-discount><span>${L('خصم','Discount')}</span><b class="t-num">${money(first.receiptDiscount)}</b></div>`:''}
       <div class="sns-credit-row sns-credit-total"><span>${L('الرصيد المتبقي على العميل بعد الدفعة','Balance remaining after payment')}</span><b class="t-num">${money(first.receiptBalanceAfter)}</b></div>`:''}</div>
     <div class="sns-credit-sign"><div><span>${L('المستلم','Received by')}</span><i></i><small>${esc(first.user||'')}</small></div><div><span>${L('توقيع الدافع','Payer signature')}</span><i></i><small>${esc(party.name)}</small></div></div>
   </section>`;
@@ -15370,6 +15406,7 @@ function snsCollectionReceiptWhatsApp(no){
   const amount=r2(moves.reduce((sum,row)=>sum+(+row.amount||0),0));
   const lines=[`*${db.settings.company||''}*`,`🧾 ${L('إيصال استلام','Payment receipt')} #${no} — ${first.date}`,
     `${L('استلمنا منك','We received')}: *${money(amount)}*`,snsArabicAmountWords(amount)];
+  if(first.receiptDiscount>0)lines.push(`${L('خصم','Discount')}: ${money(first.receiptDiscount)}`);
   if(first.receiptBalanceAfter!=null)lines.push(`${L('الرصيد المتبقي عليك','Your remaining balance')}: ${money(first.receiptBalanceAfter)}`);
   lines.push(L('شكرًا لتعاملكم معنا 🌿','Thank you 🌿'));
   waSendMsg(party.phone,lines.join('\n'),{title:L('إيصال استلام','Payment receipt')});
@@ -15401,7 +15438,7 @@ function snsMoneyDocThermal(kind,no){
   <div class="muted">${esc(snsArabicAmountWords(amount))}</div>
   <div class="line"></div>
   ${moves.map(m=>{const doc=list.find(x=>x.id===m.ref);return row(doc?L('فاتورة','Invoice')+' '+esc(invNo(doc)):L('على الحساب','On account'),fmt(m.amount));}).join('')}
-  ${before!=null?row(L('الرصيد قبل','Before'),fmt(before))+row(L('الرصيد بعد','After'),fmt(after),true):''}
+  ${before!=null?row(L('الرصيد قبل','Before'),fmt(before))+(kind!=='voucher'&&first.receiptDiscount>0?row(L('خصم','Discount'),fmt(first.receiptDiscount)):'')+row(L('الرصيد بعد','After'),fmt(after),true):''}
   <div class="line"></div>
   <div style="margin-top:14px">${kind==='voucher'?L('توقيع المستلم','Receiver signature'):L('توقيع المستلم','Received by')}: ____________</div>
   </body></html>`);
@@ -15629,7 +15666,7 @@ function snsVoidCenter(kind,id){
       ${adjustments?`<table class="sns-void-list"><tbody>${adjustments}</tbody></table>`:`<p class="hint">${L('مفيش','None')}</p>`}
     </div><div class="modal-f"><button type="button" class="btn btn-ghost" data-kind="${esc(kind)}" data-id="${esc(party.id)}" onclick="statement(this.dataset.kind,this.dataset.id)">${L('رجوع للكشف','Back to statement')}</button></div>`);
 }
-async function snsSettleParty(kind,id,{fromPos=false,preset=null}={}){
+async function snsSettleParty(kind,id,{fromPos=false,preset=null,discountDone=null}={}){
   const isSale=kind==='sale';
   if(!isSale&&!snsCanPaySupplier())return;
   const findParty=isSale?findCustomer:findSupplier;
@@ -15638,12 +15675,25 @@ async function snsSettleParty(kind,id,{fromPos=false,preset=null}={}){
   if(!party||!(party.balance>0)&&!isSale||!snsCanPost(today()))return;
   const advance=isSale&&!(party.balance>0);
   const action=advance?L('دفعة مقدمة من','Advance from'):isSale?L('تحصيل من','Collect from'):L('سداد لـ','Pay to');
-  const amount=preset?preset.amount:await promptBox(`${action} ${party.name} (${advance?L('مفيش عليه حاجة دلوقتي — المبلغ هيتسجل رصيد لصالحه','nothing is due now — this becomes credit in their favour'):money(party.balance)})${isSale?'':snsSupplierPayInfoText(party)}`,{value:advance?'':party.balance,type:'number'});
+  // r173: المالك يقدر يكتب «خصم» مع التحصيل (العميل فاصل): الخصم بيتسجل «خصم مسموح به للعملاء» ويقفل الفواتير ويظهر في الإيصال
+  const canDiscount=isSale&&!advance&&!preset&&snsOwnerBalanceTools()&&snsPBReady();
+  window._snsDlgExtra=null;
+  const amount=preset?preset.amount:await promptBox(`${action} ${party.name} (${advance?L('مفيش عليه حاجة دلوقتي — المبلغ هيتسجل رصيد لصالحه','nothing is due now — this becomes credit in their favour'):money(party.balance)})${isSale?'':snsSupplierPayInfoText(party)}`,{value:advance?'':party.balance,type:'number',...(canDiscount?{extra:{label:L('خصم للعميل (اختياري)','Discount for the customer (optional)'),placeholder:'0',hint:L('لو فاصل: اكتب المدفوع فوق والخصم هنا','If they bargained: paid above, discount here')}}:{})});
   if(amount===null||amount===undefined||amount==='')return;
   const value=r2(+amount);
   if(!Number.isFinite(value)||value<=0)return;
+  const discountText=canDiscount?String(window._snsDlgExtra??'').trim():'';
+  const discount=discountText?r2(+snsNormalizeNumberText(discountText)):0;
+  if(!Number.isFinite(discount)||discount<0)return toast(L('اكتب الخصم رقم صحيح','Enter a valid discount'),'err');
+  if(discount>0&&value+discount>r2(+party.balance||0)+0.005)return toast(L('المدفوع + الخصم أكبر من اللي عليه','Payment plus discount is more than the balance')+' ('+money(party.balance)+')','err');
   const account=preset?preset.account:await fatAskAccount(action+' '+party.name,'cash');
   if(account===null||findParty(id)!==party||!snsCanPost(today()))return;
+  // r173: الخصم الأول (على الخادم)، وبعدين التحصيل — فالإيصال بيتكتب صح من الأول، ولو الخصم فشل مفيش حاجة بتتسجل
+  if(discount>0){
+    const balanceAtStart=r2(+party.balance||0);
+    if(!await snsCollectDiscount(id,discount))return;
+    return snsSettleParty(kind,id,{fromPos,preset:{amount:value,account},discountDone:{amount:discount,before:balanceAtStart}});
+  }
   if(!isSale){
     // r84: السداد من محفظة/خزينة رصيدها مايكفيش كان بيعدّي ويخلي فودافون كاش بالسالب من غير ما حد ياخد باله
     const available=account==='cash'?cashBalance():bankBalance(account);
@@ -15678,7 +15728,8 @@ async function snsSettleParty(kind,id,{fromPos=false,preset=null}={}){
       [snsPostingLine('2100',remainder),snsPostingLine(snsCashAccount(account),-remainder)];
     movement.cashPurpose=isSale?'customerReceipt':'supplierPayment';
   }
-  const receiptNo=isSale?snsStampCollectionReceipt(receiptStart,party,receiptBefore):null;
+  const receiptNo=isSale?snsStampCollectionReceipt(receiptStart,party,discountDone?discountDone.before:receiptBefore):null;
+  if(receiptNo&&discountDone){const first=snsReceiptMoves(receiptNo)[0];if(first)first.receiptDiscount=r2(discountDone.amount);}
   const voucherNo=isSale?null:snsStampPaymentVoucher(receiptStart,party,receiptBefore);
   logAudit(action,party.name+' — '+money(value));
   save();
@@ -15686,6 +15737,35 @@ async function snsSettleParty(kind,id,{fromPos=false,preset=null}={}){
     if(current==='pos')renderPosMemberCard();
   }else if(isSale)views.customers();else views.suppliers();
   if(receiptNo)snsReceiptToast(receiptNo);else if(voucherNo)snsVoucherToast(voucherNo);else toast(L('تم تسجيل الدفعة','Payment recorded'));
+}
+// r173: الخصم وقت التحصيل = نفس «تصفية الرصيد ← خصم حقيقي» (قيد على الخادم على «خصم مسموح به للعملاء» 5295)،
+// وبعده الفواتير المفتوحة بتتقفل بالخصم. بيتعمل قبل التحصيل (الإيصال بعد ما يتنشر مايتعدلش)
+async function snsCollectDiscount(id,amount){
+  const kind='customers',org=CURRENT_ORG,user=CURRENT_UID;
+  try{
+    if(!await snsPBAllowed())throw new Error(L('الخصم محتاج صلاحية «إدارة الأرصدة» ونت.','The discount needs balance permission and a connection.'));
+    window.fatEnsureAccounts?.();
+    await snsWaitForSync(org);
+    if(org!==CURRENT_ORG||user!==CURRENT_UID)return false;
+    if(window._syncLock||snsReadOutbox()||V2_CONFLICT_ORG===org)throw new Error(L('كمّل مزامنة العمليات اللي قبلها.','Finish syncing earlier changes.'));
+    const fresh=findParty(kind,id);if(!fresh)throw new Error(L('العميل مش موجود','Customer not found'));
+    const before=r2(+fresh.balance||0),after=r2(before-amount);
+    if(after<-0.005)throw new Error(L('الخصم أكبر من الرصيد اللي عليه','The discount exceeds the balance'));
+    const target=snsSettleTarget(kind,after);
+    const ref=(L('خصم وقت التحصيل','Discount at collection')+' · C-'+today().replace(/-/g,'')+'-'+uid().slice(-5)).slice(0,100);
+    const response=await snsPartyBalancesRpc({p_org:org,p_kind:kind,p_reference:ref,p_mode:'replace',p_counterpart:'5295',
+      p_rows:[{id,due:target.due,credit:target.credit,expected:before,expectedRef:fresh.partyBalance?.ref||''}]});
+    if(response.error){const code=response.error.message;
+      throw new Error(code==='SNS_BALANCE_STALE'?L('الرصيد اتغيّر على جهاز تاني. زامن واعمل الخصم من «تصفية الرصيد».','The balance changed on another device.'):code);}
+    try{await pullV2();cacheLocal(user);}catch(_){}
+    if(org!==CURRENT_ORG||user!==CURRENT_UID)return false;
+    snsApplyPartyCredit('customer',id,{quiet:true});
+    logAudit(L('خصم وقت التحصيل','Discount at collection'),(findParty(kind,id)?.name||'')+' — '+money(amount));
+    return true;
+  }catch(error){
+    toast(L('الخصم ماتسجلش، ومفيش تحصيل اتسجل. جرّب تاني.','The discount was not recorded and no payment was taken. Try again.')+' ('+error.message+')','err');
+    return false;
+  }
 }
 function collect(id){return snsSettleParty('sale',id);}
 views.suppliers=()=>{document.getElementById('topActions').innerHTML=`<button class="btn btn-accent" onclick="partyForm('supplier')">+ ${L('مورد','Supplier')}</button> <button class="btn btn-ghost" onclick="snsImportOptions('suppliers')">📥 ${L('استيراد الموردين CSV','Import suppliers CSV')}</button> <button type="button" class="btn btn-ghost" onclick="snsPBSetup('suppliers')">${L('مطابقة الأرصدة','Reconcile balances')}</button>`;
@@ -23211,7 +23291,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r172';
+const SNS_RELEASE_ID='2026.12.25-r173';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -48972,6 +49052,7 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+.sns-dlg-extra{display:block;margin-top:10px;font-weight:600}#dlg #dlgInput2{width:100%;margin-top:4px}
 .sns-part-line{font-size:11.5px;color:var(--muted)}
 /* r144: كروت الملخص السريع في الكاشير ماتطلعش برا الصندوق، واختصارات الكيبورد مالهاش لازمة على الموبايل */
 #posKpiBar.pos-kpi{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
