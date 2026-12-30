@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r173",
+  "release": "2026.12.25-r174",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r173 round: fabric shop: discount at collection; convert a foam block item with no sales to a piece item; not a new Git commit",
-  "parentRelease": "r172",
+  "source": "User-supplied archive; local r174 round: owner dashboard: accounts whose balance differs from the statement; not a new Git commit",
+  "parentRelease": "r173",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

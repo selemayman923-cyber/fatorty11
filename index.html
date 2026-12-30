@@ -23291,7 +23291,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r173';
+const SNS_RELEASE_ID='2026.12.25-r174';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -49052,6 +49052,7 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+.sns-drift-card{border-inline-start:4px solid var(--warn,#d97706);margin-bottom:12px}.sns-drift-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sns-drift-item{min-height:44px;height:auto;white-space:normal;text-align:start}
 .sns-dlg-extra{display:block;margin-top:10px;font-weight:600}#dlg #dlgInput2{width:100%;margin-top:4px}
 .sns-part-line{font-size:11.5px;color:var(--muted)}
 /* r144: كروت الملخص السريع في الكاشير ماتطلعش برا الصندوق، واختصارات الكيبورد مالهاش لازمة على الموبايل */
@@ -49919,6 +49920,38 @@ function snsCalmAfterView(){
   },true);
   let queued=false;const link=()=>{queued=false;try{snsLinkFieldLabels(document.getElementById('content'));snsLinkFieldLabels(document.getElementById('modal'));snsOwnTableLabels(document);}catch(_){}};
   try{new MutationObserver(()=>{if(!queued){queued=true;setTimeout(link,0);}}).observe(document.body,{childList:true,subtree:true});}catch(_){}
+})();
+// r174: تنبيه للمالك في لوحة التحكم لو رصيد عميل أو مورد مش مطابق لكشف حسابه، أو عميل عنده رصيد مقدّم والفواتير لسه مفتوحة.
+// (عند التقوى رصيدين اتأخر فيهم زيادة فاتورة آجل على إصدار قديم ومحدش خد باله.) الفحص بيتعمل مرة لكل تغيير في البيانات.
+let SNS_DRIFT_CACHE={key:'',rows:[]};
+function snsBalanceDrift(){
+  try{if(!snsOwnerBalanceTools())return [];}catch(_){return [];}
+  const sum=list=>(list||[]).reduce((t,p)=>t+(+p.balance||0),0);
+  const key=[db.sales?.length,db.cash?.length,db.returns?.length,db.purchases?.length,(db.partyBalanceHistory||[]).length,db.customers?.length,db.suppliers?.length,r2(sum(db.customers)),r2(sum(db.suppliers)),
+    r2((db.sales||[]).reduce((t,s)=>t+(+s.dueAmount||0),0))].join('|');
+  if(SNS_DRIFT_CACHE.key===key)return SNS_DRIFT_CACHE.rows;
+  const rows=[];
+  for(const [kind,list] of [['customer',db.customers],['supplier',db.suppliers]])for(const p of list||[]){
+    try{const ledger=r2(snsPartyLedgerBalance(kind,p)),bal=r2(+p.balance||0);if(Math.abs(ledger-bal)>0.009)rows.push({kind,id:p.id,name:p.name,type:'gap',bal,ledger});}catch(_){}}
+  for(const c of db.customers||[]){
+    try{const bal=r2(+c.balance||0),due=r2((db.sales||[]).filter(s=>s.customerId===c.id&&!s.voided).reduce((t,s)=>t+(+s.dueAmount||0),0));
+      if(due>0.009&&bal<due-0.009&&!rows.some(r=>r.id===c.id))rows.push({kind:'customer',id:c.id,name:c.name,type:'credit',bal,due});}catch(_){}}
+  SNS_DRIFT_CACHE={key,rows};return rows;
+}
+function snsDriftCardHtml(){
+  const rows=snsBalanceDrift();if(!rows.length)return '';
+  const item=r=>`<button type="button" class="btn btn-ghost sns-drift-item" data-drift-party="${esc(r.id)}" data-kind="${r.kind}" onclick="statement(this.dataset.kind,this.dataset.driftParty)">${esc(r.name)} · ${r.type==='gap'
+    ?`${L('الرصيد','balance')} <bdi>${money(r.bal)}</bdi> ${L('والكشف','statement')} <bdi>${money(r.ledger)}</bdi>`
+    :`${L('فواتير مفتوحة','open invoices')} <bdi>${money(r.due)}</bdi> ${L('والرصيد','balance')} <bdi>${money(r.bal)}</bdi>`}</button>`;
+  return `<section class="panel sns-drift-card" data-drift role="status"><div class="panel-b"><b>⚠️ ${L('حسابات محتاجة مراجعة','Accounts to review')} (${rows.length})</b>
+    <p class="hint">${L('افتح الكشف: «صحّح الرصيد على الكشف» لو الرصيد مختلف، و«اقفل الفواتير المفتوحة من رصيده» لو عنده رصيد مقدّم.','Open the statement: correct the balance to the statement, or close open invoices from the credit.')}</p>
+    <div class="sns-drift-list">${rows.slice(0,8).map(item).join('')}</div>${rows.length>8?`<small class="hint">${L('و','and')} ${rows.length-8} ${L('غيرهم','more')}</small>`:''}</div></section>`;
+}
+(function(){
+  const dashboard=views.dashboard;
+  if(typeof dashboard==='function')views.dashboard=function(){const result=dashboard.apply(this,arguments);
+    try{const ws=document.querySelector('#content .sns-dashboard-workspace')||document.getElementById('content');if(ws&&!ws.querySelector('[data-drift]')){const html=snsDriftCardHtml();if(html)ws.insertAdjacentHTML('afterbegin',html);}}catch(_){}
+    return result;};
 })();
 
 </script>
