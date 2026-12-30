@@ -5694,13 +5694,13 @@ function snsPosProductCodes(product){
 }
 // r171: البحث بالأرقام العربي (١٢٠×٢٠٠ / ٣٠)، وبـ x أو * بدل ×، و«اسفنج» = «فوم»
 function snsSearchNorm(value){return norm(value).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776))
-  .replace(/(\d)\s*[x×*✕✖]\s*(?=\d)/g,'$1×');}
+  .replace(/(\d)\s*[x×*✕✖]\s*(?=\d)/g,'$1×').replace(/تو?ك\s*تو?ك/g,'تكتك');}
 const SNS_SEARCH_SYN={'اسفنج':['اسفنج','فوم'],'الاسفنج':['اسفنج','فوم'],'فوم':['فوم','اسفنج'],'الفوم':['فوم','اسفنج']};
 function snsPosMatches(product,query,terms=norm(query).trim().split(/\s+/).filter(Boolean)){
   if(!terms.length)return true;
   // r85: «قطيفة بيج» ماكانتش بتلاقي حاجة لأن كل كلمة لازم تبقى في نفس الحقل؛ دلوقتي كل كلمة تتدور في الاسم ورقم التوب واللون مع بعض
   const words=snsSearchNorm(typeof query==='string'&&query.trim()?query:terms.join(' ')).split(/\s+/).filter(Boolean);
-  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product),product.fits||''].map(value=>snsSearchNorm(value)).join(' ');
+  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product),product.fits||'',product.grade?snsPartGrade(product):''].map(value=>snsSearchNorm(value)).join(' ');
   return words.every(term=>(SNS_SEARCH_SYN[term]||[term]).some(t=>haystack.includes(t)));
 }
 const snsPosNameSort=new Intl.Collator('ar');
@@ -6005,7 +6005,7 @@ function renderSearchSuggest(q){
     const available=snsPosStockHere(p);
     const label=available>0?snsStockQuantityLabel(p,available):snsPosAway(p).label;
     return `<button type="button" class="ss-item" data-id="${esc(p.id)}"
-      onclick="posTap(this.dataset.id);document.getElementById('posSearch').value='';hideSearchSuggest();renderPosGrid('')"><span class="ss-nm">${esc(p.name)}</span>
+      onclick="posTap(this.dataset.id);document.getElementById('posSearch').value='';hideSearchSuggest();renderPosGrid('')"><span class="ss-nm">${esc(p.name)}${snsPartsActive()&&(p.partNo||p.grade)?`<small class="sns-part-line" style="display:block;font-weight:400">${esc([p.partNo,snsPartGrade(p)].filter(Boolean).join(' · '))}</small>`:''}</span>
       <span class="ss-pr">${money(effPrice(p))}</span><span class="hint">${esc(label)}</span></button>`;
   }).join('');
   box.style.display='block';
@@ -6265,7 +6265,7 @@ function renderPriceTier(){
   if(!row) return;
   // الأزرار الثلاثة تظهر دائمًا (أونلاين + جملة). لو منتج ملوش سعر أونلاين/جملة،
   // يرجع effPrice تلقائيًا للسعر الافتراضي — فلا بيع بصفر ولا كسر لأي منطق.
-  var hasOnline=true, hasWholesale=true;
+  var hasOnline=!snsPartsActive()||posPriceTier==='online'||db.products.some(function(p){return (+p.onlinePrice||0)>0;}), hasWholesale=true; // r175: محل قطع الغيار: قطاعي وميكانيكي بس
   var btn=function(tier,lbl){
     var on=(posPriceTier===tier);
     return '<button type="button" onclick="setPriceTier(\''+tier+'\')" style="flex:1;padding:8px 4px;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;transition:all .18s;-webkit-tap-highlight-color:transparent;'+
@@ -7499,7 +7499,7 @@ function posCheckout(){
       if(dueNow>0&&cid){const _ok=window._snsOverdueOk;
         if(_ok&&_ok.cid===cid&&Date.now()<_ok.until)window._snsOverdueOk=null; // الموافقة بتتصرف مرة واحدة
         else{const _late=snsOverdueSales(cid);if(_late.length){snsAskOverdueThenCheckout(cid,_late);return;}}}
-    const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(c.color?{color:c.color}:{}),...(c.revRet?{revRet:c.revRet}:{}),...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
+    const items=cart.map(c=>{const p=findProduct(c.pid);return {pid:p.id,name:lineName(c),qty:c.qty,price:lineUnit(c),cost:effCost(p),byWeight:!!c.byWeight,grams:c.grams||0,...(c.cartons?{cartons:c.cartons,cartonUnitQty:c.cartonUnitQty}:{}),...(c.boxStock?{boxStock:true}:{}),variant:c.variant||'',note:c.note||'',...(c.color?{color:c.color}:{}),...(c.revRet?{revRet:c.revRet}:{}),...(p.partNo?{partNo:p.partNo}:{}),...(!c.measure&&c.disc>0&&c.grossUnit>0?{itemDisc:c.disc,itemDiscType:c.discType==='pct'?'pct':'amount',grossUnit:c.grossUnit}:{}),...(c.measure?{measure:c.measure,lineId:c.lid,...(c.lineDiscPct?{lineDiscPct:c.lineDiscPct,grossUnit:upholsteryPrice(c,p)}:{})}:{})};});
     const cost=items.reduce((s,i)=>s+i.cost*i.qty,0);const party=cid?findCustomer(cid):null;let _ptsU=0,_ptsV=0;if(window.posPointsUse&&party&&posPointsUse.cid===party.id&&(T.ptsVal||0)>0){_ptsV=T.ptsVal;const pv=db.settings.loyaltyValue||0.1;_ptsU=Math.min(party.points||0,Math.ceil(_ptsV/pv));}let _wal=(T.walVal||0),_wel=(T.welVal||0);
     if(db.sales.some(s=>s.no===db.seq.sale)){db.seq.sale=Math.max(...db.sales.map(s=>s.no||0))+1;}const rec={id:uid(),no:db.seq.sale++,...snsDeviceNoField(),date:today(),ts:new Date().toISOString(),customerId:cid,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,...(T.vat>0&&snsVatInclusive()?{vatInclusive:true}:{}),total:T.total,cost,profit:r2(T.total-(T.tip||0)-T.vat-cost),...(T.tip?{tip:T.tip}:{}),paidAmount:r2(paidNow+advance),dueAmount:dueNow,dueDate:dueNow>0?posDue:'',payMethod,received,change,splitCash,splitCard,priceTier:posPriceTier,branch:activeBranch(),orderType:posOrderType||'dinein',deliveryFee:T.deliv||0,tableNo:posTable||'',...snsSaleOperator(),pointsUsed:_ptsU,pointsValue:_ptsV,walletUsed:_wal,welcomeDisc:_wel,shiftSessionId:(_activeShift?_activeShift.id:''),source:'pos',promoCode:(posPromo&&findPromoterByCode(posPromo))?posPromo.toUpperCase():''};
     var _payAcct=(payMethod==='cash'||payMethod==='credit')?'cash':((document.getElementById('posPayAcct')||{}).value||'cash');var _splitAcct=(document.getElementById('posSplitAcct')||{}).value||'cash';rec.payAcct=_payAcct;rec.acct=(payMethod==='split')?'cash':_payAcct;if(payMethod==='split'){rec.splitCash=splitCash;rec.splitCard=splitCard;rec.splitAcct=_splitAcct;}if(T.tip)rec.tip=T.tip;if(reservation){
@@ -8973,7 +8973,7 @@ function renderProductsList(list){var _full=list;list=list.slice(0,_cap('product
       const low=fatShowsInStock(p)&&p.qty<=p.min;
       const stockVal=p.cost*p.qty;
       return `<tr>
-        <td class="sns-p-name"><div style="display:flex;align-items:center;gap:9px">${p.img?`<img src="${p.img}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:''}<div><b>${esc(p.name)}</b>${fatItemTypeBadge(p)}${p.byWeight?` <span class="badge info" style="font-size:10.5px">⚖️</span>`:''}${(p.variants&&p.variants.length)?` <span class="badge muted" style="font-size:10.5px">🏷️ ${p.variants.length}</span>`:''}${expiryBadge(p)}<div style="font-size:11px;color:var(--muted)">${esc(prodUnit(p))||''}${snsCartonLabel(p)?' · '+esc(snsCartonLabel(p)):''}${upholsteryRollLabel(p)?' · '+esc(upholsteryRollLabel(p)):''}${p.location?' · 📍 '+esc(p.location):''}${p.expiry?' · 📅 '+p.expiry:''}${(p.variants&&p.variants.length)?' · '+p.variants.map(v=>esc(v.name)).join('، '):''}</div></div></div></td>
+        <td class="sns-p-name"><div style="display:flex;align-items:center;gap:9px">${p.img?`<img src="${p.img}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:''}<div><b>${esc(p.name)}</b>${fatItemTypeBadge(p)}${p.byWeight?` <span class="badge info" style="font-size:10.5px">⚖️</span>`:''}${(p.variants&&p.variants.length)?` <span class="badge muted" style="font-size:10.5px">🏷️ ${p.variants.length}</span>`:''}${expiryBadge(p)}<div style="font-size:11px;color:var(--muted)">${esc(prodUnit(p))||''}${snsCartonLabel(p)?' · '+esc(snsCartonLabel(p)):''}${upholsteryRollLabel(p)?' · '+esc(upholsteryRollLabel(p)):''}${p.location?' · 📍 '+esc(p.location):''}${p.expiry?' · 📅 '+p.expiry:''}${(p.variants&&p.variants.length)?' · '+p.variants.map(v=>esc(v.name)).join('، '):''}</div>${snsPartListLine(p)}</div></div></td>
         <td class="sns-p-sku" style="font-size:12px">${esc(p.sku)||'—'}</td>
         <td class="sns-p-cat">${p.cat?`<span class="badge muted">${esc(snsUpholsteryCategory(p.cat))}</span>`:'—'}</td>
         <td class="t-num sns-p-cost" data-label="${L('تكلفة','Cost')}">${money(p.cost)}${p.byWeight?`<span style="font-size:10px;color:var(--muted)">/${L('كجم','kg')}</span>`:''}</td>
@@ -12447,7 +12447,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
   const items=lines.map(l=>{const p=l.pid?findProduct(l.pid):null;return {pid:p?p.id:'',name:p?(isSale&&l.label?l.label:snsCartonItemName(p)):(l.name||'').trim(),qty:l.qty,price:l.price,unit:p?(isSale?prodUnit(p):(p.buyUnit||prodUnit(p))):'',cost:p?effCost(p):l.price,cat:p?(p.cat||''):(l.name||'').trim(),
     ...(isSale&&l.measure?{measure:l.measure,
       ...(l.lineDiscPct?{lineDiscPct:l.lineDiscPct,grossUnit:upholsteryPrice({...l,price:undefined},p)}:{})}:{}),
-    ...(snsCartonBoxes(p)?{boxStock:true}:{}),...(!isSale&&p?{stockFactor:fatUnitFactor(p)}:{}),...(l.revRet?{revRet:l.revRet}:{})};});
+    ...(snsCartonBoxes(p)?{boxStock:true}:{}),...(!isSale&&p?{stockFactor:fatUnitFactor(p)}:{}),...(l.revRet?{revRet:l.revRet}:{}),...(p?.partNo?{partNo:p.partNo}:{})};});
   if(invKind==='quote'){const party=partyId?findCustomer(partyId):null;db.quotes.push(snsQuoteStamp({id:uid(),no:db.seq.quote++,date,customerId:partyId,customerName:party?party.name:'',items,sub:T.sub,disc:T.disc,vat:T.vat,vatP:T.vatP,...(T.vat>0&&snsVatInclusive()&&(typeof invKind==="undefined"||invKind!=="purchase")?{vatInclusive:true}:{}),total:T.total,status:'open'},document.getElementById('inv_validDays')?.value));save();closeModal();go('quotes');toast(L('تم حفظ العرض','Quote saved'));return;}
   if(!snsCanPost(date,editSaleCtx?.orig?.date))return;
   const branch=isSale?activeBranch():snsPurchaseWarehouse();
@@ -22781,6 +22781,11 @@ var COL_ALIASES={
   balance:['balance','رصيد','الرصيد','opening balance','رصيد افتتاحي','الرصيد الافتتاحي'],
   warehouse:['warehouse','branch','المخزن','الفرع','اسم المخزن','اسم الفرع'],
   notes:['notes','ملاحظات','note'],
+  partNo:['partno','part no','part number','رقم القطعة','رقم القطعه','رقم قطعة','رقم الصنف الأصلي','oem'],
+  fits:['fits','fitment','يركب على','يركب علي','بيركب على','الموديل','الموديلات','الموتوسيكل','العربية'],
+  grade:['grade','النوع','أصلي/تقليد','اصلي/تقليد','أصلي ولا تقليد'],
+  wholesale:['wholesale','wholesale price','سعر الجملة','سعر الجمله','سعر الميكانيكي','سعر الورشة','جملة'],
+  generic:['alternatives','alternative group','مجموعة البدائل','البدائل','بديل','المادة الفعالة'],
 };
 function resolveCol(headers,field){var aliases=COL_ALIASES[field]||[field];for(var i=0;i<aliases.length;i++){var idx=headers.indexOf(aliases[i]);if(idx>=0)return idx;}return -1;}
 function csvImport(type){
@@ -22898,7 +22903,7 @@ function csvPreview(type,text){
     snsPBSetup(isSupplier?'suppliers':'customers');
     return toast(L('ملف تقرير. ارفعه في شاشة مطابقة الأرصدة للمعاينة.','Upload the report in Reconcile balances for preview.'));
   }
-  var fields=isProduct?['name','sku','barcode','notes','price','cost','qty','min','cat','unit','expiry','warehouse']:
+  var fields=isProduct?['name','sku','barcode','notes','price','cost','qty','min','cat','unit','expiry','warehouse','partNo','fits','grade','wholesale','generic']:
     (isSupplier?['name','phone','address']:['name','phone','address','balance']);
   var label=isProduct?L('أصناف','Products'):(isSupplier?L('موردين','Suppliers'):L('عملاء','Customers'));
   // map columns
@@ -23045,7 +23050,7 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
   const byWarehouse=new Map();
   const read=(row,key)=>String(row[columns[key]]??'').trim();
   for(const row of rows){
-    const barcode=code(read(row,'barcode')),sku=code(read(row,'sku'))||barcode;
+    const barcode=code(read(row,'barcode')),sku=code(read(row,'sku'))||barcode||code(read(row,'partNo'));
     if(!sku)continue;
     for(const value of [sku,barcode].filter(Boolean)){
       if(!codeOwners.has(value))codeOwners.set(value,sku);
@@ -23057,7 +23062,10 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
     const line=lineNumbers[index]??index+2;
     const item={};
     for(const field of ['name','sku','barcode','notes','cat','unit','expiry'])item[field]=read(row,field);
-    item.sku=item.sku||item.barcode;
+    // r175: قطع الغيار: رقم القطعة (ويبقى هو الكود لو مفيش كود)، يركب على، أصلي/تقليد، مجموعة البدائل، سعر الجملة/الميكانيكي
+    for(const [field,key,max] of [['partNo','partNo',40],['fits','fits',160],['generic','generic',80]]){const v=read(row,key);if(v)item[field]=v.slice(0,max);}
+    {const g=snsParseGrade(read(row,'grade'));if(g)item.grade=g;}
+    item.sku=item.sku||item.barcode||item.partNo||'';
     const errors=[];
     const requestedWarehouse=read(row,'warehouse');
     const matchesWarehouse=requestedWarehouse?warehouses.filter(site=>site.id===requestedWarehouse||norm(site.name)===norm(requestedWarehouse)):[];
@@ -23082,6 +23090,7 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
       ['price',L('سعر البيع','Sale price')],
       ['cost',L('التكلفة','Cost')],
       ['min',L('الحد الأدنى','Minimum stock')],
+      ['wholesale',L('سعر الجملة','Wholesale price')],
     ];
     for(const [key,label] of numberFields){
       const raw=read(row,key);
@@ -23103,6 +23112,8 @@ function snsReviewOpeningStock(rows,columns,lineNumbers=[]){
       issues.push({line,name:item.name,message:errors.join(' · '),warning:false});
       continue;
     }
+    if(item.wholesale>0)item.wholeSalePrice=item.wholesale;
+    delete item.wholesale;
     if(item.qty&&!item.unit)issues.push({line,name:item.name,message:L('الوحدة فاضية. راجع وحدة الصنف قبل البيع.','Missing unit. Review the item unit before selling.'),warning:true});
     if(!read(row,'qty'))issues.push({line,name:item.name,message:L('الكمية فاضية، هيتضاف برصيد صفر','Blank quantity will import as zero'),warning:true});
     if(!previous)seen.set(sku,{identity,warehouses:new Set([warehouse])});
@@ -23291,7 +23302,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r174';
+const SNS_RELEASE_ID='2026.12.25-r175';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25232,7 +25243,11 @@ function fatSectionsCustomizePanel(){
       ['attendance','📅 الحضور والغياب'],['advances','📒 السُلف'],['schedule','🗓️ جدولة الموظفين'],
       ['targets','🎯 أهداف المبيعات'],['members','👥 المشتركون'],['subdelivery','🚚 تسليمات الاشتراكات'],
       ['promoters','🤝 المسوّقين'],['reservations','📋 الحجوزات'],['services','🔧 أوامر الشغل'],
-      ['catalog','🛍️ الكتالوج']
+      ['catalog','🛍️ الكتالوج'],
+      // r175: الأقسام الإضافية كمان (عشان أي قسم يستخبى يقدر يرجع من هنا)
+      ['drivers','🛵 الطيارين'],['costCenters','🏷️ مراكز التكلفة'],['budget','📋 الموازنة التقديرية'],['currency','💱 العملات'],
+      ['fixedAssets','🏢 الأصول الثابتة'],['production','🏭 أوامر التصنيع'],['batches','📅 التشغيلات والصلاحيات'],['satisfaction','⭐ رضا العملاء'],
+      ['rfm','🎯 شرائح العملاء'],['basket','🧺 سلة الشراء'],['loyalty','⭐ مستويات الولاء'],['leaves','🏖️ الإجازات'],['commissions','🧑‍💼 عمولات المندوبين']
     ];
     var hidden = db.settings.hiddenSections || [];
     var rows = '';
@@ -25432,7 +25447,10 @@ function fatImportProductsUI(){
   if(typeof openModal==='function') openModal(html, true);
 }
 function fatDownloadTemplate(namedColumns){
-  var content = namedColumns?L(
+  var content = namedColumns&&snsPartsActive()?L(
+    'الاسم,رقم القطعة,يركب على,النوع,مجموعة البدائل,سعر البيع,سعر الجملة,التكلفة,الكمية الافتتاحية,الحد الأدنى,التصنيف,الوحدة\r\n',
+    'name,part number,fits,grade,alternatives,price,wholesale,cost,opening quantity,min,cat,unit\r\n'
+  ):namedColumns?L(
     'الاسم,الكود,سعر البيع,التكلفة,الكمية الافتتاحية,الحد الأدنى,التصنيف,الوحدة,تاريخ انتهاء الصلاحية\r\n',
     'name,sku,price,cost,opening quantity,min,cat,unit,expiry\r\n'
   ):
@@ -37952,7 +37970,12 @@ function snsPrepareAppUpdate(){
       { key: 'unit', label: 'الوحدة', labelEn: 'Unit', names: COL_ALIASES.unit },
       { key: 'min', label: 'الحد الأدنى', labelEn: 'Minimum', names: COL_ALIASES.min },
       { key: 'expiry', label: 'الصلاحية', labelEn: 'Expiry', names: COL_ALIASES.expiry },
-      { key: 'warehouse', label: 'المخزن', labelEn: 'Warehouse', names: COL_ALIASES.warehouse }
+      { key: 'warehouse', label: 'المخزن', labelEn: 'Warehouse', names: COL_ALIASES.warehouse },
+      { key: 'partNo', label: 'رقم القطعة', labelEn: 'Part number', parts: true, names: COL_ALIASES.partNo },
+      { key: 'fits', label: 'يركب على', labelEn: 'Fits', parts: true, names: COL_ALIASES.fits },
+      { key: 'grade', label: 'أصلي / تقليد', labelEn: 'Original / aftermarket', parts: true, names: COL_ALIASES.grade },
+      { key: 'generic', label: 'مجموعة البدائل', labelEn: 'Alternatives group', parts: true, names: COL_ALIASES.generic },
+      { key: 'wholesale', label: 'سعر الجملة / الميكانيكي', labelEn: 'Wholesale price', num: true, names: COL_ALIASES.wholesale }
     ],
     customers: [
       { key: 'name', label: 'الاسم', labelEn: 'Name', required: true, names: ['name', 'الاسم', 'customer', 'العميل'] },
@@ -37962,6 +37985,7 @@ function snsPrepareAppUpdate(){
     ]
   };
 
+  window.SNS_IMPORT_FIELDS = IMPORT_FIELDS;
   window._impState = null;
 
   window.fatImportOpen = function (kind) {
@@ -38004,7 +38028,7 @@ function snsPrepareAppUpdate(){
   window.fatImportMapUI = function () {
     var st = window._impState;
     if (!st) return;
-    var fields = IMPORT_FIELDS[st.kind];
+    var fields = snsImportFields(st.kind);
     var body = document.getElementById('imp_body');
     if (!body) return;
 
@@ -38045,7 +38069,7 @@ function snsPrepareAppUpdate(){
     var st = window._impState;
     var box = document.getElementById('imp_preview');
     if (!st || !box) return;
-    var fields = IMPORT_FIELDS[st.kind];
+    var fields = snsImportFields(st.kind);
     if(st.kind==='products'){
       const review=snsReviewOpeningStock(st.rows,st.map,st.lineNumbers);
       box.innerHTML=snsOpeningStockPreview(review,activeBranch());
@@ -38074,7 +38098,7 @@ function snsPrepareAppUpdate(){
     if(!snsCanPost(today()))return;
     var st = window._impState;
     if (!st) return;
-    var fields = IMPORT_FIELDS[st.kind];
+    var fields = snsImportFields(st.kind);
     var req = fields.filter(function (f) { return f.required; });
     for (var i = 0; i < req.length; i++) {
       if (st.map[req[i].key] === -1 || st.map[req[i].key] === undefined) {
@@ -49052,6 +49076,7 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+.sns-hide-weight .panel:has(#f_byweight),.sns-hide-expiry .field:has(#f_expiry),.sns-hide-serial .field:has(#f_trackserial),.sns-hide-batch div:has(> label #f_trackbatch),.sns-hide-online .field:has(#f_onlinePrice){display:none!important}
 .sns-drift-card{border-inline-start:4px solid var(--warn,#d97706);margin-bottom:12px}.sns-drift-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sns-drift-item{min-height:44px;height:auto;white-space:normal;text-align:start}
 .sns-dlg-extra{display:block;margin-top:10px;font-weight:600}#dlg #dlgInput2{width:100%;margin-top:4px}
 .sns-part-line{font-size:11.5px;color:var(--muted)}
@@ -49953,6 +49978,41 @@ function snsDriftCardHtml(){
     try{const ws=document.querySelector('#content .sns-dashboard-workspace')||document.getElementById('content');if(ws&&!ws.querySelector('[data-drift]')){const html=snsDriftCardHtml();if(html)ws.insertAdjacentHTML('afterbegin',html);}}catch(_){}
     return result;};
 })();
+// r175: مراجعة نشاط «قطع غيار الموتوسيكلات والتكاتك»:
+// اسم النشاط بيظهر صح (مش «قطع غيار سيارات»)، رقم القطعة في قايمة الأصناف والفاتورة، استيراد أعمدة قطع الغيار،
+// وبطاقة الصنف من غير حقول الأدوية والأجهزة (الوزن، الصلاحية، IMEI، التشغيلات) إلا لو الصنف مستخدمها.
+function snsParseGrade(raw){const v=norm(String(raw||'')).replace(/\s+/g,' ').trim();if(!v)return '';
+  if(/^(orig|original|oem|اصلي|اصلى|أصلي|اصل|ياباني اصلي)$/.test(v)||/اصلي|اصلى|original/.test(v)&&!/تقليد|كوبي|copy/.test(v))return 'orig';
+  if(/تقليد|كوبي|copy|aftermarket|هاي ?كوبي|صيني|تجاري/.test(v))return 'copy';return '';}
+function snsPartListLine(p){if(!p||!snsPartsActive())return '';const bits=[p.partNo?L('رقم','No.')+' '+String(p.partNo):'',snsPartGrade(p),p.fits?L('يركب على','Fits')+': '+String(p.fits):''].filter(Boolean);
+  return bits.length?`<div class="sns-part-line" style="font-size:11px;color:var(--muted)">${esc(bits.join(' · '))}</div>`:'';}
+function snsImportFields(kind){const list=(window.SNS_IMPORT_FIELDS||{})[kind]||[];return kind==='products'&&!snsPartsActive()?list.filter(f=>!f.parts):list;}
+function snsMotoFieldName(bp){const key=(bp||db.settings.bizProfile||{}).industryKey;const f=key==='moto_parts'?SNS_INDUSTRY_CATALOG?.fields?.[key]:null;return f?L(f.ar,f.en):'';}
+// أي قسم مخفي بيختفي من القايمة حتى لو اتضاف من كود إضافي بيبص على الصلاحية بس
+function snsApplyHiddenNav(){try{const core=['dashboard','pos','sales','products','settings'];const h=(db.settings.hiddenSections||[]).filter(v=>/^[A-Za-z]+$/.test(v)&&!core.includes(v));
+  let el=document.getElementById('snsHiddenNav');if(!el){el=document.createElement('style');el.id='snsHiddenNav';document.head.appendChild(el);}
+  el.textContent=h.map(v=>`#nav [data-view="${v}"]`).join(',')+(h.length?'{display:none!important}':'');}catch(_){}}
+{const _snsNavHide=window.renderNav;if(typeof _snsNavHide==='function')window.renderNav=function(){const r=_snsNavHide.apply(this,arguments);snsApplyHiddenNav();return r;};}
+{const _snsTogHide=window.fatToggleSection;if(typeof _snsTogHide==='function')window.fatToggleSection=function(){const r=_snsTogHide.apply(this,arguments);snsApplyHiddenNav();return r;};}
+setTimeout(snsApplyHiddenNav,0);
+// أقسام مالهاش علاقة بمحل قطع غيار بتستخبى أول ما النشاط يتختار (المالك يرجّعها من «تخصيص الأقسام»)
+const SNS_MOTO_HIDE=['drivers','costCenters','budget','currency','fixedAssets','production','satisfaction','rfm','basket','loyalty','forecast','dailystock','batches',
+  'schedule','leaves','targets','commissions','catalog','promoters','members','subdelivery','reservations','recipes','kds','floorPlan'];
+{const _snsSetActMoto=window.snsSetActivity;window.snsSetActivity=function(type,options={}){
+  const fresh=!(snsActivityType()===type&&db.settings.bizProfile?.industryKey===(options.industryKey??db.settings.bizProfile?.industryKey));
+  const r=_snsSetActMoto.apply(this,arguments);
+  try{if(r!==false&&type==='autoparts'&&db.settings.bizProfile?.industryKey==='moto_parts'){const n=SNS_INDUSTRY_CATALOG.fields.moto_parts.ar;
+    Object.assign(db.settings.bizProfile,{typeName:n});db.settings.businessTypeName=n;db.settings.activity=n;
+    if(fresh)db.settings.hiddenSections=[...new Set([...(db.settings.hiddenSections||[]),...SNS_MOTO_HIDE])];
+    try{renderNav?.();}catch(_){}}snsApplyHiddenNav();}catch(_){}return r;};}
+{const _snsBizNameMoto=window.snsBizTypeName;window.snsBizTypeName=function(bp){return snsMotoFieldName(bp)||_snsBizNameMoto.apply(this,arguments);};}
+{const _snsInvNameParts=window.snsInvoiceItemName;window.snsInvoiceItemName=function(it){const name=_snsInvNameParts.apply(this,arguments);
+  const no=it?.partNo||(snsPartsActive()&&it?.pid?findProduct(it.pid)?.partNo:'')||'';return no&&!String(name).includes(no)?name+' — '+no:name;};}
+{const _snsPfPartsHide=window.productForm;window.productForm=function(id){const out=_snsPfPartsHide.apply(this,arguments);
+  const tidy=()=>{try{if(!snsPartsActive())return;const body=document.querySelector('#modal .modal-b');if(!body)return;const p=id?findProduct(id):null;
+    body.classList.toggle('sns-hide-weight',!(p&&p.byWeight));body.classList.toggle('sns-hide-expiry',!(p&&p.expiry));
+    body.classList.toggle('sns-hide-serial',!(p&&p.trackSerial));body.classList.toggle('sns-hide-batch',!(p&&p.trackBatch));body.classList.toggle('sns-hide-online',!(p&&(+p.onlinePrice||0)>0));}catch(_){}};
+  setTimeout(tidy,0);setTimeout(tidy,80);return out;};}
 
 </script>
 </body>
