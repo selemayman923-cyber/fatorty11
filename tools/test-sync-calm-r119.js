@@ -60,8 +60,11 @@ const idle=async x=>{for(let i=0;i<200&&x.evalJs('window._syncLock');i++)await n
   assert.deepEqual(await tick(),[1,true],'a settings change on another device triggers the full pull');
   assert.equal(b.evalJs('db.settings.company'),'أقمشة بدران');
   assert.deepEqual(await tick(),[1,false]);
+  // r170: السحب الكامل الاحتياطي بقى كل 30 دقيقة بدل 10 (توفير نقل البيانات)
   b.evalJs('snsAutoPullState.lastFullPull-=11*60000');
-  assert.deepEqual(await tick(),[1,true],'a full pull at least every 10 minutes');
+  assert.deepEqual(await tick(),[1,false],'no full pull after 11 minutes when nothing changed');
+  b.evalJs('snsAutoPullState.lastFullPull-=20*60000');
+  assert.deepEqual(await tick(),[1,true],'a full pull at least every 30 minutes');
   // لو السؤال الصغير فشل: مفيش سحب كامل، والجهاز يستنى
   b.cloudFailure({message:'upstream timeout',code:''});
   assert.deepEqual(await tick(),[1,false]);
@@ -70,7 +73,7 @@ const idle=async x=>{for(let i=0;i<200&&x.evalJs('window._syncLock');i++)await n
   assert.deepEqual(await tick(),[0,false],'still waiting');
   await b.evalJs('snsRefreshStockNow()');
   assert.equal(b.evalJs('snsSyncBackoff.fails'),0,'«حدّث الرصيد» tries at once and succeeds');
-  console.log('PASS auto pull asks a small question first: full pull only after an edit, a delete, a settings change, or 10 minutes; a failed question waits instead of pulling; «حدّث الرصيد» tries at once');
+  console.log('PASS auto pull asks a small question first: full pull only after an edit, a delete, a settings change, or 30 minutes; a failed question waits instead of pulling; «حدّث الرصيد» tries at once');
 
   // ── ٣) مهلة الطلبات ──
   const args=a.evalJs('window.__snsCreateClientArgs');

@@ -23156,7 +23156,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r169';
+const SNS_RELEASE_ID='2026.12.25-r170';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -27467,7 +27467,8 @@ window.fatMergeKind=function(localArr,cloudArr,snap){
 let snsLastAutoPull=0;
 // r119: علامة تغيير خفيفة (عدد السجلات + آخر تعديل + آخر تعديل للإعدادات) بدل سحب كل البيانات كل دقيقة
 let snsPullMark=null,snsPullMarkOrg=null,snsLastFullPull=0;
-const SNS_FULL_PULL_MS=10*60000;
+// r170: السحب الكامل الاحتياطي كل 30 دقيقة (علامة التغيير بتتسأل كل دقيقة، فأي تعديل من جهاز تاني بيوصل فورًا)
+const SNS_FULL_PULL_MS=30*60000;
 async function snsRemoteChangeMark(org){
   const records=await sb.from(V2_RECORDS).select('updated_at',{count:'exact'}).eq('org_id',org)
     .order('updated_at',{ascending:false}).limit(1);
