@@ -172,9 +172,10 @@ setTimeout(() => {
   `) === true);
   ok('FEFO لسه بيخصم الأقرب انتهاءً', ev(`
     (function(){
+      var y=new Date().getFullYear();
       db.products=[{id:'p9',name:'ت',qty:20,cost:1,trackBatch:true,bq:{b1:20},batches:[
-        {id:'x1',code:'بعيد',expiry:'2027-01-01',qty:10,branch:'b1'},
-        {id:'x2',code:'قريب',expiry:'2026-08-01',qty:10,branch:'b1'}]}];
+        {id:'x1',code:'بعيد',expiry:(y+3)+'-01-01',qty:10,branch:'b1'},
+        {id:'x2',code:'قريب',expiry:(y+2)+'-08-01',qty:10,branch:'b1'}]}];
       db.stockMoves=[];
       fatBatchConsume(findProduct('p9'), 4, 'b1');
       var near=findProduct('p9').batches.filter(function(b){return b.code==='قريب';})[0];

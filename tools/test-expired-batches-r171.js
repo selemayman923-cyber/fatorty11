@@ -1,8 +1,8 @@
-// r163 (قرار المالك): البيع بالأقرب انتهاء كان بياخد من التشغيلة المنتهية لو تاريخها هو الأقرب — يعني دوا منتهي بيتباع من غير ما حد ياخد باله.
+// r171 (قرار المالك): البيع بالأقرب انتهاء كان بياخد من التشغيلة المنتهية لو تاريخها هو الأقرب — يعني دوا منتهي بيتباع من غير ما حد ياخد باله.
 // دلوقتي: البيع بيخصم من التشغيلات السليمة الأول. لو السليم مش مكفّي: الكاشير بيتمنع، والمالك بياخد تحذير واضح ويقرر.
 const assert=require('node:assert/strict');const fs=require('node:fs/promises');
 const {ids,createAccountingDatabase}=require('./accounting-postgres-fixture');const {createShopApp}=require('./shop-app-fixture');
-const plain=v=>JSON.parse(JSON.stringify(v));const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms));
+const plain=v=>v===undefined?v:JSON.parse(JSON.stringify(v));const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const pg=await createAccountingDatabase();
   for(const f of ['sns-warehouse-requests.sql','sns-r62-operations.sql','sns-r66-invoice-permissions.sql','org-party-balances.sql','sns-r72-staff-finance-compat.sql'])await pg.exec(await fs.readFile('supabase/'+f,'utf8'));
   await pg.exec(await fs.readFile('tools/fixtures/stock-reservations.sql.reference','utf8'));
@@ -14,8 +14,8 @@ const plain=v=>JSON.parse(JSON.stringify(v));const tick=(ms=60)=>new Promise(r=>
       batches:[{id:'bX',code:'X-01',expiry:'2026-12-01',qty:3,branch:'main',cost:40,received:'2026-06-01'},{id:'bY',code:'Y-02',expiry:'2027-06-30',qty:5,branch:'main',cost:40,received:'2026-11-20'}]}];_rebuildProdIdx();});
   await A.evalJs('snsWaitForSync(CURRENT_ORG)');await A.sync();
   const lots=app=>plain(app.call(()=>findProduct('amx').batches.map(b=>[b.code,b.qty])));
-  const sell=(app,q)=>app.call(q=>{go('pos');cart=[{lid:uid(),pid:'amx',qty:q}];renderCart();const p=document.getElementById('posPay');p.value='cash';p.dispatchEvent(new Event('change',{bubbles:true}));
-    const n=db.sales.length;posCheckout();try{closeModal();}catch(_){}return db.sales.length>n?plain(db.sales.at(-1).items[0].batches||null):'refused: '+(document.getElementById('toast')?.textContent||'');},q);
+  const sell=(app,q)=>plain(app.call(q=>{go('pos');cart=[{lid:uid(),pid:'amx',qty:q}];renderCart();const p=document.getElementById('posPay');p.value='cash';p.dispatchEvent(new Event('change',{bubbles:true}));
+    const n=db.sales.length;posCheckout();try{closeModal();}catch(_){}return db.sales.length>n?JSON.parse(JSON.stringify((db.stockMoves||[]).filter(m=>m.pid==='amx'&&m.delta<0).at(-1)?.batches||null)):'refused: '+(document.getElementById('toast')?.textContent||'');},q));
   // 1) 2 علب: من Y-02 السليمة، المنتهية زي ما هي
   A.call(()=>{window.confirmBox=async()=>{window.__asked=(window.__asked||0)+1;return true;};});
   const s1=sell(A,2);await tick();
@@ -38,13 +38,13 @@ const plain=v=>JSON.parse(JSON.stringify(v));const tick=(ms=60)=>new Promise(r=>
   // ولو وافق: بيتباع من المنتهي والسجل بيبيّن التشغيلة
   A.call(()=>{window.confirmBox=async()=>true;});A.call(()=>{go('pos');cart=[{lid:uid(),pid:'amx',qty:1}];renderCart();const p=document.getElementById('posPay');p.value='cash';p.dispatchEvent(new Event('change',{bubbles:true}));posCheckout();});
   await tick(120);try{A.call(()=>closeModal());}catch(_){}
-  const last=plain(A.call(()=>db.sales.at(-1).items[0].batches));assert.deepEqual(last.map(l=>[l.code,l.qty]),[['X-01',1]],'owner override sells from the expired lot, recorded');
+  const last=plain(A.call(()=>(db.stockMoves||[]).filter(m=>m.pid==='amx'&&m.delta<0).at(-1)?.batches));assert.deepEqual(last.map(l=>[l.code,l.qty]),[['X-01',1]],'owner override sells from the expired lot, recorded');
   await A.evalJs('snsWaitForSync(CURRENT_ORG)');await A.sync();
   const p=plain(A.call(()=>{const p=findProduct('amx');return {qty:p.qty,lots:p.batches.reduce((t,b)=>t+(+b.qty||0),0),bal:fatTrialBalance('','').balanced};}));
   assert.deepEqual(p,{qty:2,lots:2,bal:true});
   // 4) نشاط من غير تشغيلات مايتأثرش
   assert.equal(A.call(()=>snsBatchExpiredShort({id:'z',name:'z',qty:5}, 3)),0);
   assert.deepEqual([...(A.errors||[]),...(C.errors||[])],[]);
-  console.log('PASS r163 expired batches: sales take valid lots first and leave expired ones; the cashier cannot sell from an expired lot (checkout or tap); the owner is warned and decides, and the expired lot is recorded on the sale');
+  console.log('PASS r171 expired batches: sales take valid lots first and leave expired ones; the cashier cannot sell from an expired lot (checkout or tap); the owner is warned and decides, and the expired lot is recorded on the sale');
   process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

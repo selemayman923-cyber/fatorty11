@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r170",
+  "release": "2026.12.25-r171",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r170 round: full safety pull every 30 minutes instead of 10; optional backup retention SQL (30 days + monthly); not a new Git commit",
-  "parentRelease": "r169",
+  "source": "User-supplied archive; local r171 round: pharmacy: sales take valid lots before expired ones; cashier blocked from expired stock, owner warned; not a new Git commit",
+  "parentRelease": "r170",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }

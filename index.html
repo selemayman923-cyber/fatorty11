@@ -3738,10 +3738,25 @@ function snsDeviceNumberingHtml(st){
 // Expiry status: 'expired' | 'soon' (<=30d) | '' . expSoonDays default 30
 // r146: صنف منتهي الصلاحية مايتباعش من الكاشير؛ المدير بيتسأل الأول ويقدر يكمل
 let _snsExpiredOk=null;
+// r171: الكمية اللي هتطلع من تشغيلات منتهية (لو السليم مش مكفّي)
+function snsBatchExpiredShort(p,qty){
+  try{if(!p||!(typeof fatBatchOn==='function'&&fatBatchOn(p))||!Array.isArray(p.batches))return 0;
+    const br=typeof fatCurBranch==='function'?fatCurBranch():((db.branches||[])[0]||{}).id||'';const t=today();
+    const lots=p.batches.filter(b=>(!br||!b.branch||b.branch===br)&&(+b.qty||0)>1e-9);
+    const expired=lots.filter(b=>b.expiry&&String(b.expiry)<t).reduce((s,b)=>s+(+b.qty||0),0);if(expired<=1e-9)return 0;
+    const valid=lots.filter(b=>!(b.expiry&&String(b.expiry)<t)).reduce((s,b)=>s+(+b.qty||0),0);
+    return Math.max(0,Math.round(((+qty||0)-valid)*1000)/1000);}catch(_){return 0;}
+}
+function snsExpiredLotText(p){const t=today();const lot=(p.batches||[]).filter(b=>b.expiry&&String(b.expiry)<t&&(+b.qty||0)>0).sort((a,b)=>String(a.expiry).localeCompare(String(b.expiry)))[0];
+  return lot?` (${L('تشغيلة','lot')} ${lot.code?'\u2066'+lot.code+'\u2069 ':''}${L('انتهت','expired')} \u2066${lot.expiry}\u2069)`:'';}
 function snsExpiredGate(p,retry){
-  if(!p||expiryStatus(p)!=='expired')return false;
+  if(!p)return false;
+  const inCart=(typeof cart!=='undefined'&&Array.isArray(cart)?cart:[]).filter(l=>l.pid===p.id).reduce((t,l)=>t+(+l.qty||0),0);
+  const batchShort=snsBatchExpiredShort(p,inCart+1)>0;
+  if(expiryStatus(p)!=='expired'&&!batchShort)return false;
   if(_snsExpiredOk&&_snsExpiredOk.pid===p.id&&Date.now()-_snsExpiredOk.at<15000)return false;
-  const msg=L('«'+p.name+'» منتهي الصلاحية من ','"'+p.name+'" expired on ')+'\u2066'+p.expiry+'\u2069';
+  const msg=expiryStatus(p)==='expired'?L('«'+p.name+'» منتهي الصلاحية من ','"'+p.name+'" expired on ')+'\u2066'+p.expiry+'\u2069'
+    :L('«'+p.name+'»: السليم منه خلص، والباقي من تشغيلة منتهية','"'+p.name+'": the valid stock is used up; the rest is from an expired lot')+snsExpiredLotText(p);
   if(!isManager()){toast('⛔ '+msg+L('، مايتباعش. لو محتاج تبيعه اسأل المدير.','. It cannot be sold; ask the manager.'),'err');return true;}
   confirmBox(msg+L('. تبيعه برضه؟','. Sell it anyway?')).then(ok=>{if(!ok)return;_snsExpiredOk={pid:p.id,at:Date.now()};try{retry();}finally{_snsExpiredOk=null;}});
   return true;
@@ -8766,6 +8781,15 @@ function snsNegativeDrawerHtml(){
 }
 function snsOpeningCashForm(){cashForm('in');setTimeout(()=>{const o=document.getElementById('c_offset');if(o&&[...o.options].some(x=>x.value==='3100')){o.value='3100';o.dispatchEvent(new Event('change',{bubbles:true}));}
   const n=document.getElementById('c_note');if(n&&!n.value)n.value=L('رصيد أول المدة','Opening balance');const a=document.getElementById('c_acct');if(a)a.value='cash';},0);}
+/* r171: قبل حفظ الفاتورة: لو أي سطر هيطلع من تشغيلة منتهية — الكاشير يتمنع، والمالك يتسأل */
+{const _snsPcExp=window.posCheckout;window.posCheckout=function(){
+  try{if(!window._snsExpiredBatchOk&&typeof cart!=='undefined'&&Array.isArray(cart)){const seen=new Map();for(const l of cart)seen.set(l.pid,(seen.get(l.pid)||0)+(+l.qty||0));
+    const bad=[...seen].map(([pid,q])=>[findProduct(pid),q]).filter(([p,q])=>p&&snsBatchExpiredShort(p,q)>0);
+    if(bad.length){const [p,q]=bad[0];const short=snsBatchExpiredShort(p,q);
+      const msg=L(`«${p.name}»: ${fmtQty(short)} من الكمية هتطلع من تشغيلة منتهية`,`"${p.name}": ${fmtQty(short)} would come from an expired lot`)+snsExpiredLotText(p);
+      if(!isManager()){toast('⛔ '+msg+L('، مايتباعش. قلّل الكمية أو اسأل المدير.','. It cannot be sold; reduce the quantity or ask the manager.'),'err');return;}
+      const args=arguments,self=this;confirmBox(msg+L('. تبيعه برضه؟','. Sell it anyway?')).then(ok=>{if(!ok)return;window._snsExpiredBatchOk=Date.now();try{_snsPcExp.apply(self,args);}finally{window._snsExpiredBatchOk=0;}});return;}}}catch(_){}
+  return _snsPcExp.apply(this,arguments);};}
 /* r156: الأصناف اللي وصلت لحد التنبيه (من غير مخازن التخزين)، وشريط صغير في شاشة البيع */
 function snsLowStock(){return db.products.filter(p=>!p.archived&&+p.min>0&&+p.qty<=+p.min).sort((a,b)=>(+a.qty/+a.min)-(+b.qty/+b.min));}
 function snsRenderLowStrip(){
@@ -23156,7 +23180,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r170';
+const SNS_RELEASE_ID='2026.12.25-r171';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -33379,7 +33403,10 @@ try{setTimeout(function(){typeof fatEmit==='function'&&fatEmit('app:ready',{vers
     if (need <= 0) return used;
 
     var pool = window.fatBatchesIn(p, branch).filter(function (b) { return (+b.qty || 0) > 1e-9; });
+    // r171 (قرار المالك): التشغيلة المنتهية آخر حاجة — مابتتخصمش غير لو السليم خلص والمالك وافق
+    var t0 = today(), expired = function (b) { return !!(b.expiry && String(b.expiry) < t0); };
     pool.sort(function (a, b) {
+      if (expired(a) !== expired(b)) return expired(a) ? 1 : -1;
       if (!a.expiry && !b.expiry) return 0;
       if (!a.expiry) return 1;   // من غير تاريخ ← الأخير
       if (!b.expiry) return -1;
