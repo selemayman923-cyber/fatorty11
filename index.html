@@ -5687,7 +5687,7 @@ views.pos=()=>{try{if(_activeShift&&_activeShift.openDate&&_activeShift.openDate
   }, 50);
 };
 function snsPosProductCodes(product){
-  return [product.barcode,product.sku,product.code,product.upholstery?.roll,upholsteryRollLabel(product),product.cartonIdentity?.code,product.foamOffcut?product.id:'']
+  return [product.barcode,product.sku,product.code,product.partNo,product.upholstery?.roll,upholsteryRollLabel(product),product.cartonIdentity?.code,product.foamOffcut?product.id:'']
     .filter(value=>value!==null&&value!==undefined&&String(value).trim()!=='');
 }
 // r171: البحث بالأرقام العربي (١٢٠×٢٠٠ / ٣٠)، وبـ x أو * بدل ×، و«اسفنج» = «فوم»
@@ -5698,7 +5698,7 @@ function snsPosMatches(product,query,terms=norm(query).trim().split(/\s+/).filte
   if(!terms.length)return true;
   // r85: «قطيفة بيج» ماكانتش بتلاقي حاجة لأن كل كلمة لازم تبقى في نفس الحقل؛ دلوقتي كل كلمة تتدور في الاسم ورقم التوب واللون مع بعض
   const words=snsSearchNorm(typeof query==='string'&&query.trim()?query:terms.join(' ')).split(/\s+/).filter(Boolean);
-  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product)].map(value=>snsSearchNorm(value)).join(' ');
+  const haystack=[snsCartonItemName(product),...snsPosProductCodes(product),product.fits||''].map(value=>snsSearchNorm(value)).join(' ');
   return words.every(term=>(SNS_SEARCH_SYN[term]||[term]).some(t=>haystack.includes(t)));
 }
 const snsPosNameSort=new Intl.Collator('ar');
@@ -6043,11 +6043,11 @@ function renderPosGrid(q){
     const stockLabel=away?away.label
       :L('المتاح في المخزن','Available here')+' '+fmtQty(available)+(prodUnit(product)?' '+prodUnit(product):'');
     const image=product.img?`<img class="sns-pos-thumb" src="${esc(product.img)}" alt="" loading="lazy">`:'';
-    const code=product.sku||product.barcode||product.code||'';
+    const code=product.sku||product.partNo||product.barcode||product.code||'';
     return `<button type="button" class="pos-card sns-pos-product ${away?.found?'sns-elsewhere':available<=0?'out':''}" data-pid="${esc(product.id)}" onclick="posTap(this.dataset.pid)">
       ${image}${code?`<span class="sns-pos-code"><bdi>${esc(code)}</bdi></span>`:''}
       <span class="nm">${snsFabricSwatch(product)}${esc(product.name)}</span>
-      ${upholsteryRollLabel(product)||snsCartonLabel(product)?`<span class="q">${esc(upholsteryRollLabel(product)||snsCartonLabel(product))}</span>`:''}
+      ${snsPartLine(product)}${upholsteryRollLabel(product)||snsCartonLabel(product)?`<span class="q">${esc(upholsteryRollLabel(product)||snsCartonLabel(product))}</span>`:''}
       ${snsLegacyFoamSheet(product)?`<span class="q">${L('بيع ثابت · إعداد تسعير المقاس','Fixed price · Configure dimensions')}</span>`:''}
       <span class="pr">${upholsteryKind(product)==='foamPiece'?snsFoamPieceDisplay(product,effPrice(product)):
         money(effPrice(product))+(snsFinishedBedding(upholsteryKind(product))?' / '+snsBeddingRateUnit(snsBeddingBasis(upholsteryKind(product),product.upholstery.priceBasis)):product.byWeight?' / '+L('كجم','kg'):upholsteryKind(product)&&prodUnit(product)?' / '+prodUnit(product):'')}</span>
@@ -8711,8 +8711,8 @@ function snsAlternatives(pid){const p=findProduct(pid);const g=String(p?.generic
   return db.products.filter(x=>x.id!==pid&&!x.archived&&String(x.generic||'').trim()===g&&snsPosStockHere(x)>0).sort((a,b)=>(+a.price||0)-(+b.price||0));}
 function snsAlternativesModal(pid){const p=findProduct(pid);const list=snsAlternatives(pid);if(!p||!list.length)return false;
   openModal(`<div class="modal-h"><h3>🔁 ${L('بدائل','Alternatives')}: ${esc(p.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
-    <div class="modal-b"><p class="hint">${L('الصنف ده خلص هنا. دول أصناف بنفس المادة الفعالة','This item is out of stock here. Items with the same active ingredient')}: <b>${esc(p.generic)}</b></p>
-      ${list.map(x=>`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;justify-content:space-between;margin-bottom:6px" data-pid="${esc(x.id)}" onclick="closeModal();addToCart(this.dataset.pid)"><span>${esc(x.name)}</span><span>${money(effPrice(x))} · ${L('متاح','in stock')} <bdi>${fmtQty(snsPosStockHere(x))}</bdi></span></button>`).join('')}</div>
+    <div class="modal-b"><p class="hint">${snsPartsActive()?L('القطعة دي خلصت هنا. دي بدائلها من نفس المجموعة','This part is out of stock here. Alternatives from the same group'):L('الصنف ده خلص هنا. دول أصناف بنفس المادة الفعالة','This item is out of stock here. Items with the same active ingredient')}: <b>${esc(p.generic)}</b></p>
+      ${list.map(x=>`<button type="button" class="btn btn-ghost" style="width:100%;min-height:44px;justify-content:space-between;margin-bottom:6px" data-pid="${esc(x.id)}" onclick="closeModal();addToCart(this.dataset.pid)"><span>${esc(x.name)}${snsPartGrade(x)?` · <b>${snsPartGrade(x)}</b>`:''}</span><span>${money(effPrice(x))} · ${L('متاح','in stock')} <bdi>${fmtQty(snsPosStockHere(x))}</bdi></span></button>`).join('')}</div>
     <div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">${L('إغلاق','Close')}</button></div>`);return true;}
 {const _snsPtAlt=window.posTap;window.posTap=function(pid){try{const p=findProduct(pid);if(p&&String(p.generic||'').trim()&&snsPosStockHere(p)<=0&&!(typeof snsPosAway==='function'&&snsPosAway(p).found)&&snsAlternativesModal(pid))return;}catch(_){}return _snsPtAlt.apply(this,arguments);};}
 {const _snsPfGen=window.productForm;window.productForm=function(id){const out=_snsPfGen.apply(this,arguments);
@@ -8721,6 +8721,37 @@ function snsAlternativesModal(pid){const p=findProduct(pid);const list=snsAltern
 {const _snsSpGen=window.saveProduct;window.saveProduct=async function(id){const el=document.getElementById('f_generic');const g=el?String(el.value||'').trim().slice(0,80):null;const name=String(document.getElementById('f_name')?.value||'').trim();const n=db.products.length;
   const r=await _snsSpGen.apply(this,arguments);
   try{if(g!==null){const p=id?findProduct(id):(db.products.length>n?db.products.at(-1):db.products.find(x=>x.name===name));if(p&&String(p.generic||'')!==g){if(g)p.generic=g;else delete p.generic;save();}}}catch(_){}return r;};}
+// r172: قطع غيار الموتوسيكلات والتكاتك (وأي محل قطع غيار): «رقم القطعة» و«يركب على» بيتدور عليهم في الكاشير،
+// «أصلي / تقليد»، «مجموعة البدائل» (لو القطعة خلصت يطلع البديل)، وسعر الجملة اسمه «سعر الميكانيكي» ومجموعة العملاء «ميكانيكي / ورشة».
+// كله حقول وصف على الصنف بس: مفيش تغيير في المخزون ولا الحسابات.
+const SNS_MOTO_CATS=['موتور وجيربوكس','فرامل وعفشة','كهرباء وإضاءة','كاوتش وجنوط','زيوت وشحوم','بودي واكسسوار','قطع تكاتك'];
+const SNS_PART_GRADES={orig:['أصلي','Original'],copy:['تقليد','Aftermarket']};
+function snsPartsActive(){try{return snsActivityType()==='autoparts';}catch(_){return false;}}
+function snsPartGrade(p){const g=SNS_PART_GRADES[p?.grade];return g?L(g[0],g[1]):'';}
+function snsPartLine(p){if(!p||!snsPartsActive())return '';const bits=[snsPartGrade(p),p.fits?L('يركب على','Fits')+': '+String(p.fits):''].filter(Boolean);
+  return bits.length?`<span class="q sns-part-line">${esc(bits.join(' · '))}</span>`:'';}
+{const _snsCatsMoto=window.snsActivityCategories;window.snsActivityCategories=function(type){
+  if(type==='autoparts'&&db.settings.bizProfile?.industryKey==='moto_parts')return SNS_MOTO_CATS.slice();return _snsCatsMoto.apply(this,arguments);};}
+{const _snsTnParts=window.snsTierName;window.snsTierName=function(tier){const saved=db?.settings?.priceTierNames?.[tier];
+  if(tier==='wholesale'&&snsPartsActive()&&!(typeof saved==='string'&&saved.trim()))return L('ميكانيكي / جملة','Mechanic / wholesale');return _snsTnParts.apply(this,arguments);};}
+{const _snsCgParts=window.snsCustomerGroup;window.snsCustomerGroup=function(c){
+  if(c?.tier==='wholesale'&&snsPartsActive()){const saved=db.settings.priceTierNames?.wholesale;if(!(typeof saved==='string'&&saved.trim()&&saved.trim()!=='جملة (كميات)'))return L('ميكانيكي / ورشة','Mechanic / workshop');}
+  return _snsCgParts.apply(this,arguments);};}
+{const _snsPfParts=window.productForm;window.productForm=function(id){const out=_snsPfParts.apply(this,arguments);
+  setTimeout(()=>{try{if(!snsPartsActive()||document.getElementById('f_fits'))return;const n=document.getElementById('f_name');if(!n)return;const p=id?findProduct(id):null;
+    const groups=[...new Set(db.products.map(x=>String(x.generic||'').trim()).filter(Boolean))];
+    n.closest('.field')?.insertAdjacentHTML('afterend',`<div class="sns-part-fields">
+      <div class="grid2"><div class="field"><label for="f_partNo">${L('رقم القطعة','Part number')}</label><input id="f_partNo" dir="ltr" maxlength="40" value="${esc(p?.partNo||'')}" placeholder="${L('مثال: 2441-BJ','e.g. 2441-BJ')}"></div>
+      <div class="field"><label for="f_grade">${L('النوع','Grade')}</label><select id="f_grade"><option value="">${L('مش محدد','Not set')}</option>${Object.entries(SNS_PART_GRADES).map(([k,v])=>`<option value="${k}" ${p?.grade===k?'selected':''}>${L(v[0],v[1])}</option>`).join('')}</select></div></div>
+      <div class="field"><label for="f_fits">${L('يركب على','Fits')}</label><input id="f_fits" maxlength="160" value="${esc(p?.fits||'')}" placeholder="${L('مثال: بوكسر 150، تكتك باجاج','e.g. Boxer 150, Bajaj tuk-tuk')}"></div>
+      <div class="field"><label for="f_generic">${L('مجموعة البدائل (نفس القطعة من ماركة تانية)','Alternatives group (same part, another brand)')}</label><input id="f_generic" maxlength="80" list="snsGenericList" value="${esc(p?.generic||'')}" placeholder="${L('مثال: تيل فرامل أمامي بوكسر','e.g. Boxer front brake pads')}"><datalist id="snsGenericList">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div></div>`);
+    const ws=document.getElementById('f_wholesale')?.closest('.field')?.querySelector('label');if(ws)ws.textContent='🔧 '+L('سعر الميكانيكي / الجملة (اختياري)','Mechanic / wholesale price (optional)');}catch(_){}},0);return out;};}
+{const _snsSpParts=window.saveProduct;window.saveProduct=async function(id){const g=k=>{const el=document.getElementById(k);return el?String(el.value||'').trim():null;};
+  const vals={partNo:g('f_partNo'),fits:g('f_fits'),grade:g('f_grade')};const n=db.products.length;
+  const r=await _snsSpParts.apply(this,arguments);
+  try{if(vals.fits!==null){const p=id?findProduct(id):(db.products.length>n?db.products.at(-1):null);if(p){let changed=false;const lim={partNo:40,fits:160,grade:8};
+    for(const [k,raw] of Object.entries(vals)){let v=String(raw||'').slice(0,lim[k]);if(k==='grade'&&!SNS_PART_GRADES[v])v='';if(String(p[k]||'')!==v){if(v)p[k]=v;else delete p[k];changed=true;}}
+    if(changed)save();}}}catch(_){}return r;};}
 /* r159: الملابس والأحذية — «مقاسات وألوان»: من صنف واحد يتعمل صنف لكل لون ومقاس، بباركود خاص ومخزون لوحده،
    وكلهم في نفس المجموعة (family) علشان الاستبدال بمقاس تاني يبقى سهل */
 function snsSizeActivity(){return ['clothing','shoes'].includes(snsActivityType());}
@@ -23180,7 +23211,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r171';
+const SNS_RELEASE_ID='2026.12.25-r172';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -23814,7 +23845,7 @@ const SNS_INDUSTRY_CATALOG = {
     { key:'transport', ar:'النقل', en:'Transport', icon:'🚚',
       fields:['transport_trips'] },
     { key:'automotive', ar:'السيارات', en:'Automotive', icon:'🚗',
-      fields:['car_repair','car_dealers','car_parts','car_rentals'] },
+      fields:['car_repair','car_dealers','car_parts','moto_parts','car_rentals'] },
     { key:'property', ar:'المقاولات والعقارات', en:'Construction & property', icon:'🏭',
       fields:['construction','real_estate'] }
   ],
@@ -23862,6 +23893,7 @@ const SNS_INDUSTRY_CATALOG = {
     ecommerce:{ar:'التجارة الإلكترونية',en:'E-commerce',description:['مخزون المتجر وفواتير الطلبات الأونلاين.','Store inventory and online order invoices.'],keywords:'متجر إلكتروني online store ecommerce'},
     hardware_paints:{activity:'other',ar:'حدايد وبويات',en:'Hardware & paint stores',description:['بيع العِدد والدهانات ومتابعة الموردين.','Tools, paint sales and supplier balances.'],keywords:'حديد دهانات بويه'},
     car_parts:{activity:'autoparts',ar:'قطع غيار السيارات',en:'Auto parts stores',description:['مخزون قطع الغيار والزيوت وفواتير البيع.','Parts and oil inventory with sales invoices.'],keywords:'سيارات غيار autoparts spare parts'},
+    moto_parts:{activity:'autoparts',ar:'قطع غيار الموتوسيكلات والتكاتك',en:'Motorcycle & tuk-tuk parts',description:['رقم القطعة و«يركب على» والأصلي والتقليد وسعر الميكانيكي.','Part numbers, fitment, original vs aftermarket and mechanic prices.'],keywords:'موتوسيكل موتسيكل تكتك توكتوك تك تك دراجة بخارية motorcycle tuktuk scooter'},
     upholstery:{ar:'أقمشة وإسفنج',en:'Fabric & foam',description:['متابعة الأتواب وبيع الإسفنج بالمقاس أو الوزن.','Track rolls and sell foam by dimensions or weight.'],keywords:'قماش اسفنج تنجيد اقمشة قماش مفروشات upholstery fabric foam'},
     supermarket:{ar:'سوبر ماركت',en:'Supermarkets',description:['أصناف البقالة وبيع سريع بالباركود.','Grocery inventory and quick barcode sales.']},
     grocery:{ar:'محلات البقالة',en:'Grocery shops',description:['تنظيم المبيعات والمخزون اليومي.','Daily sales and stock.']},
@@ -48940,6 +48972,7 @@ const SNS_R83_ICONS={
   stocktake:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 13l2 2 4-4'
 };
 const SNS_R83_CSS=`
+.sns-part-line{font-size:11.5px;color:var(--muted)}
 /* r144: كروت الملخص السريع في الكاشير ماتطلعش برا الصندوق، واختصارات الكيبورد مالهاش لازمة على الموبايل */
 #posKpiBar.pos-kpi{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
 #posKpiBar .pos-kpi-card{min-width:0}

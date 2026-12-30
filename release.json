@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r171",
+  "release": "2026.12.25-r172",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r171 round: pharmacy: sales take valid lots before expired ones; cashier blocked from expired stock, owner warned; not a new Git commit",
-  "parentRelease": "r170",
+  "source": "User-supplied archive; local r172 round: motorcycle and tuk-tuk parts: part number, fits, grade, alternatives, mechanic price; not a new Git commit",
+  "parentRelease": "r171",
   "parentArchiveSha256": "unrecorded",
   "files": 33
 }
