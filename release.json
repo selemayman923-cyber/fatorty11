@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r180",
+  "release": "2026.12.25-r181",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r180 round: Cashier, items, customers, expenses, settings in the new look; month fixes in reports and loyalty; 44px buttons on mobile; dark mode colours; not a new Git commit",
-  "parentRelease": "r179",
+  "source": "User-supplied archive; local r181 round: Items table fits on 1280-1600 screens, mobile totals on one line, settings jump links labelled; not a new Git commit",
+  "parentRelease": "r180",
   "parentArchiveSha256": "unrecorded",
   "files": 38
 }

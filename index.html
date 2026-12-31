@@ -16815,8 +16815,8 @@ function snsSettingsJumpLinks(){
     ['sns-settings-team',L('المستخدمون والصلاحيات','Users & permissions')],
     ['sns-settings-backup',L('النسخ والأمان','Backup & safety')]
   ];
-  return `<nav class="sns-dashboard-actions sns-setup-guide" aria-label="${L('أقسام الإعدادات','Settings sections')}">
-    ${links.map(([id,label])=>`<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('${id}')?.scrollIntoView({block:'start'})">${label}</button>`).join('')}
+  return `<nav class="sns-dashboard-actions sns-setup-guide sns-settings-jump" aria-label="${L('أقسام الإعدادات','Settings sections')}">
+    <span class="sns-jump-lbl">${L('انتقل إلى:','Jump to:')}</span>${links.map(([id,label])=>`<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('${id}')?.scrollIntoView({block:'start'})">${label}</button>`).join('')}
   </nav>`;
 }
 views.settings=()=>{const st=db.settings;
@@ -23309,7 +23309,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r180';
+const SNS_RELEASE_ID='2026.12.25-r181';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -50449,6 +50449,19 @@ html body.sns-pro input.sns-workspace-search:focus{border-color:#3B82F6!importan
 html body.sns-pro.dark{--gold:#4ADE80}
 html body.sns-pro.dark .main button[onclick*="_permRole"]{color:var(--ink)!important}
 html body.sns-pro.dark .badge[style*="#8a5a3b"]{color:#E0B48C!important}
+/* الإعدادات: صف «انتقل إلى» روابط جوّه الصفحة مش تبويبات — شكل أخف عشان مايتلخبطش مع التبويبات اللي فوقه */
+html body.sns-pro nav.sns-settings-jump{background:transparent!important;border:0!important;box-shadow:none!important;padding:4px 0!important;align-items:center;gap:6px!important}
+html body.sns-pro nav.sns-settings-jump .sns-jump-lbl{font-size:12.5px;font-weight:600;color:var(--muted);margin-inline-end:4px}
+html body.sns-pro nav.sns-settings-jump .btn{background:transparent!important;border:1px dashed var(--line-strong,#CBD5E1)!important;color:var(--muted)!important;font-weight:500!important}
+html body.sns-pro nav.sns-settings-jump .btn:hover{color:var(--ink)!important;border-style:solid!important;background:var(--panel)!important}
+/* جدول الأصناف على شاشات 1280–1599: كان 1157px وعمودي «الحالة» و«الإجراءات» بيستخبوا ورا تمرير أفقي */
+@media screen and (min-width:900px) and (max-width:1599px){
+  html body.sns-pro #prodTable :is(td.sns-p-cost,td.sns-p-price,td.sns-p-val){white-space:normal!important}
+  html body.sns-pro #prodTable td.sns-p-qty .sns-stock-inline{max-width:128px}
+  html body.sns-pro #prodTable td.sns-p-actions .sns-record-controls{flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important}}
+@media screen and (min-width:900px) and (max-width:1365px){html body.sns-pro #prodTable :is(th,td){padding-inline:9px!important}}
+/* أرقام كروت الإجمالي على الموبايل في سطر واحد (كانت بتتكسر: الرقم فوق و«ج.م» تحت) */
+@media (max-width:480px){html body.sns-pro .main .cards .card .val{font-size:clamp(13px,3.8vw,19px)!important;white-space:nowrap!important}}
 `;
 /* SNS PRO: اختيار «الشكل الجديد / الكلاسيكي» في قائمة Aa — بيحفظ في db.settings.uiClassic ويرجع الشكل فورًا من غير إعادة تحميل */
 function snsSetUiClassic(on){
