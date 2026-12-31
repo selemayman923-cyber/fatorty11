@@ -6244,6 +6244,7 @@ function snsCustomerGroups(){
   return keys.map(tier=>[tier,snsCustomerGroup({tier})]);
 }
 function snsCustomerTierMatches(customer){
+  if(custTierFilter==='nophone')return snsCustomerNeedsPhone(customer); // r176
   return !custTierFilter||(customer.tier||'')===(custTierFilter==='regular'?'':custTierFilter);
 }
 function priceTierLabel(tier){
@@ -15218,6 +15219,7 @@ views.customers=()=>{
         <div class="sns-filter-row" role="group" aria-label="${L('تصنيف العملاء','Customer tier')}">
           ${[['all',L('الكل','All')],...snsCustomerGroups()].map(([tier,label])=>
             `<button type="button" class="cat-chip" data-tier="${tier==='all'?'':tier||'regular'}" onclick="custTierFilter=this.dataset.tier;renderCustomersList()">${esc(label)}</button>`).join('')}
+          ${snsNoPhoneChip()}
         </div>
       </div>
       <div class="panel-b" id="snsCustomersList"></div>
@@ -23302,7 +23304,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r175';
+const SNS_RELEASE_ID='2026.12.25-r176';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -45442,7 +45444,10 @@ function snsPrepareAppUpdate(){
     var cells = prods.map(function (p) {
       return '<div class="lbl"><div class="nm">' + escP(p.name) + '</div>' +
         '<div class="pr">' + (typeof money === 'function' ? money(p.price) : (p.price || 0)) + '</div>' +
-        (p.sku ? '<div class="sk">' + escP(p.sku) + '</div>' : '') + '</div>';
+        (p.sku ? '<div class="sk">' + escP(p.sku) + '</div>' : '') +
+        // r176: محل قطع الغيار: رقم القطعة و«يركب على» على الملصق
+        (snsPartsActive() && p.partNo && p.partNo !== p.sku ? '<div class="sk">' + escP(p.partNo) + '</div>' : '') +
+        (snsPartsActive() && p.fits ? '<div class="sk">' + escP(L('يركب على', 'Fits') + ': ' + String(p.fits).slice(0, 40)) + '</div>' : '') + '</div>';
     }).join('');
     var w = window.open('', '_blank', 'width=800,height=900'); if (!w) return toast(L('اسمح بالنوافذ المنبثقة', 'Allow pop-ups'), 'err');
     w.document.write('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + L('ملصقات أسعار', 'Price labels') + '</title>' +
@@ -49963,6 +49968,10 @@ function snsBalanceDrift(){
       if(due>0.009&&bal<due-0.009&&!rows.some(r=>r.id===c.id))rows.push({kind:'customer',id:c.id,name:c.name,type:'credit',bal,due});}catch(_){}}
   SNS_DRIFT_CACHE={key,rows};return rows;
 }
+// r176: عملاء عليهم فلوس ومن غير رقم تليفون — مايوصلهمش كشف حساب على الواتساب. فلتر في قايمة العملاء يجمعهم
+function snsCustomerNeedsPhone(c){return !String(c?.phone||'').trim()&&!String(c?.phone2||'').trim()&&(+c?.balance||0)>0.009;}
+function snsNoPhoneChip(){const n=(db.customers||[]).filter(snsCustomerNeedsPhone).length;if(!n&&custTierFilter!=='nophone')return '';
+  return `<button type="button" class="cat-chip" data-tier="nophone" title="${L('عليهم فلوس ومالهمش رقم: ضيف الرقم عشان تبعت كشف الحساب واتساب','Owe money and have no phone')}" onclick="custTierFilter=this.dataset.tier;renderCustomersList()">📵 ${L('من غير رقم','No phone')} (${n})</button>`;}
 function snsDriftCardHtml(){
   const rows=snsBalanceDrift();if(!rows.length)return '';
   const item=r=>`<button type="button" class="btn btn-ghost sns-drift-item" data-drift-party="${esc(r.id)}" data-kind="${r.kind}" onclick="statement(this.dataset.kind,this.dataset.driftParty)">${esc(r.name)} · ${r.type==='gap'
@@ -49976,6 +49985,8 @@ function snsDriftCardHtml(){
   const dashboard=views.dashboard;
   if(typeof dashboard==='function')views.dashboard=function(){const result=dashboard.apply(this,arguments);
     try{const ws=document.querySelector('#content .sns-dashboard-workspace')||document.getElementById('content');if(ws&&!ws.querySelector('[data-drift]')){const html=snsDriftCardHtml();if(html)ws.insertAdjacentHTML('afterbegin',html);}}catch(_){}
+    // r176: تنبيه الدرج بالسالب كمان في لوحة المالك (كان في شاشة الخزينة بس ومحدش بيشوفه)
+    try{const ws=document.querySelector('#content .sns-dashboard-workspace')||document.getElementById('content');if(ws&&!ws.querySelector('[data-negative-drawer]')){const html=snsNegativeDrawerHtml();if(html)ws.insertAdjacentHTML('afterbegin',html);}}catch(_){}
     return result;};
 })();
 // r175: مراجعة نشاط «قطع غيار الموتوسيكلات والتكاتك»:
