@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r177",
+  "release": "2026.12.25-r178",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r177 round: calm theme refresh: softer cards and shadows, quieter top bar, negative numbers in red, dark mode fixes; not a new Git commit",
-  "parentRelease": "r176",
+  "source": "User-supplied archive; local r178 round: SNS PRO redesign: design system, navy sidebar, header, dashboard, Classic/New switch; not a new Git commit",
+  "parentRelease": "r177",
   "parentArchiveSha256": "unrecorded",
-  "files": 33
+  "files": 38
 }
