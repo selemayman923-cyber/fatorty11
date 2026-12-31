@@ -9,6 +9,9 @@ const grab=(name)=>{const i=html.indexOf('function '+name+'(');assert.ok(i>=0,'m
   let d=0,j=html.indexOf('{',i);for(let k=j;k<html.length;k++){if(html[k]==='{')d++;else if(html[k]==='}'){d--;if(!d)return html.slice(i,k+1);}}};
 const tpl=(name)=>{const i=html.indexOf('const '+name+'=`');assert.ok(i>=0,'missing '+name);return html.slice(i+name.length+8,html.indexOf('`;',i));};
 
+// يقسم المحدد عند الفواصل اللي برّه الأقواس بس (:is(a,b) فاصلها جوّه ومش محدد جديد)
+const splitTop=sel=>{const out=[];let depth=0,cur='';for(const ch of sel){if(ch==='(')depth++;else if(ch===')')depth--;if(ch===','&&depth===0){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out;};
+assert.deepEqual(splitTop('html body.sns-pro x :is(a,b),html body.sns-pro y'),['html body.sns-pro x :is(a,b)','html body.sns-pro y']);
 // 1) النطاق
 for(const name of ['SNS_PRO_CSS','SNS_PRO_DASH_CSS']){
   const css=tpl(name).replace(/\/\*[\s\S]*?\*\//g,'');
@@ -16,7 +19,7 @@ for(const name of ['SNS_PRO_CSS','SNS_PRO_DASH_CSS']){
   assert.ok(blocks.length>20,name+' too small');
   for(const [sel,body] of blocks){
     if(/^:root$/.test(sel.trim()))continue;
-    for(const raw of sel.split(',')){const part=raw.trim();
+    for(const raw of splitTop(sel)){const part=raw.trim();
       if(/^(html )?body:not\(\.sns-pro\)/.test(part)){assert.match(body,/^\s*display:\s*none(!important)?;?\s*$/,`${name}: classic-only rule may only hide: «${part}»`);continue;}
       assert.match(part,/^html body\.sns-pro\b/,`${name}: unscoped selector «${part}»`);}
   }

@@ -23304,7 +23304,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r178';
+const SNS_RELEASE_ID='2026.12.25-r179';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -50177,6 +50177,20 @@ html body.sns-pro .panel,html body.sns-pro .card{border:1px solid var(--line)!im
 html body.sns-pro .panel-h{border-bottom:1px solid var(--line)}
 html body.sns-pro .panel-h h3{font-weight:700;color:var(--ink);font-size:15px}
 html body.sns-pro .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .field select,html body.sns-pro .modal select{min-height:44px}
+/* r178.1: شاشة الكاشير على الكمبيوتر بنفس مقاسات r177 بالظبط: سطر «SNS › القسم» يستخبى (العنوان فاضل)، وخانات السلة بارتفاعها القديم —
+   عشان الإجمالي و«إتمام البيع» يفضلوا ظاهرين تحت السلة وبعيد عن زرار Aa والبحث */
+@media screen and (min-width:900px){html body.sns-pro.pos-pro .topbar .sns-crumbs{display:none!important}
+  html body.sns-pro.pos-pro #snsPosCart .field :is(input:not([type=checkbox]):not([type=radio]),select){min-height:0!important}}
+/* r178.1: أرقام Inter أعرض شوية — نرجّع عرض جدول الأصناف لعرضه القديم */
+html body.sns-pro #prodTable :is(th,td){padding-inline:11px!important}
+/* r178.1: عنوان الصفحة ما يتكسرش على أكتر من سطر لما خانة البحث تاخد مكانه */
+@media screen and (min-width:741px){html body.sns-pro .topbar .ttl{flex-shrink:0!important;min-width:max-content!important}
+  html body.sns-pro .topbar{grid-template-columns:max-content minmax(0,1fr)!important}
+  html body.sns-pro .topbar .ttl>*{white-space:nowrap}}
+@media screen and (min-width:1366px) and (max-width:1439px){html body.sns-pro #snsGlobalSearch{min-width:200px!important}}
+@media screen and (min-width:741px) and (max-width:1365px){html body.sns-pro #snsGlobalSearch{min-width:0!important;width:40px!important;padding-inline:0!important;justify-content:center!important}
+  html body.sns-pro #snsGlobalSearch::after,html body.sns-pro #snsGlobalSearch kbd{display:none!important}
+  html body.sns-pro .topbar .acts{flex:1 1 0!important;min-width:0!important;flex-wrap:wrap!important;row-gap:6px!important;justify-content:flex-end!important}}
 html body.sns-pro .modal .field select,html body.sns-pro .modal .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .modal select{min-height:46px}
 @media (max-width:899px){html body.sns-pro .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .field select,html body.sns-pro .modal select,html body.sns-pro .modal input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){min-height:44px}}
 html body.sns-pro input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html body.sns-pro select,html body.sns-pro textarea{border-color:var(--line-strong);border-radius:var(--sns-r-sm)}

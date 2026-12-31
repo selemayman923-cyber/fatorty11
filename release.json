@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r178",
+  "release": "2026.12.25-r179",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r178 round: SNS PRO redesign: design system, navy sidebar, header, dashboard, Classic/New switch; not a new Git commit",
-  "parentRelease": "r177",
+  "source": "User-supplied archive; local r179 round: r178 follow-up: top bar title on 741-1365px screens, cashier cart spacing, items table width; not a new Git commit",
+  "parentRelease": "r178",
   "parentArchiveSha256": "unrecorded",
   "files": 38
 }
