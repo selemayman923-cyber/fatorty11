@@ -50272,6 +50272,7 @@ function snsProDashboardData(){
     salesTotal:r2(sales.reduce((t,s)=>t+(+s.total||0),0)),salesCount:sales.length,
     customers:access('customers')?{total:pos(db.customers),count:(db.customers||[]).filter(c=>(+c.balance||0)>0).length}:null,
     suppliers:access('suppliers')?{total:pos(db.suppliers),count:(db.suppliers||[]).filter(s=>(+s.balance||0)>0).length}:null,
+    funds:access('treasury')&&typeof cashBalance==='function'?r2(cashBalance()+(db.banks||[]).reduce((t,b)=>t+(typeof bankBalance==='function'?bankBalance(b.id):0),0)):null,
     cash:access('treasury')?bf(db.cash||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.ts||b.updatedAt||'').localeCompare(String(a.ts||a.updatedAt||''))).slice(0,6):[],
     low:access('products')?db.products.filter(p=>fatShowsInStock(p)&&(+p.min||0)>0&&(+p.qty||0)<=(+p.min||0)).sort((a,b)=>((+a.qty||0)/(+a.min||1))-((+b.qty||0)/(+b.min||1))).slice(0,6):[]};
 }
@@ -50281,6 +50282,7 @@ function snsProKpisHtml(d){
   if(d.fin){cards.push(snsProKpi('reports',L('الإيرادات','Revenue'),d.fin.revenue,period));
     cards.push(snsProKpi('expenses',L('المصروفات والتكلفة','Expenses and cost'),d.fin.expenses,period));
     cards.push(snsProKpi('forecast',L('صافي الربح','Net profit'),d.fin.netProfit,period,d.fin.netProfit<0?'neg':'pos'));}
+  if(d.funds!=null)cards.push(snsProKpi('treasury',L('رصيد الخزنة والحسابات','Cash and accounts'),d.funds,L('كل الحسابات','All accounts'),d.funds<0?'neg':''));
   if(d.customers)cards.push(snsProKpi('customers',L('ذمم العملاء','Customer balances'),d.customers.total,`${d.customers.count} ${L('عميل','customers')}`));
   if(d.suppliers)cards.push(snsProKpi('suppliers',L('مستحقات الموردين','Supplier balances'),d.suppliers.total,`${d.suppliers.count} ${L('مورد','suppliers')}`));
   return cards.length?`<section class="sns-pro-kpis" aria-label="${L('ملخص الأرقام','Key figures')}">${cards.join('')}</section>`:'';
@@ -50326,7 +50328,8 @@ const SNS_PRO_DASH_CSS=`
 html body.sns-pro .sns-pro-hidden{display:none!important}
 html body.sns-pro .sns-pro-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
 @media (min-width:900px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (min-width:1700px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1200px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1800px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(7,minmax(0,1fr))}}
 html body.sns-pro .sns-kpi{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
 html body.sns-pro .sns-kpi-h{display:flex;align-items:center;gap:8px;min-width:0}
 html body.sns-pro .sns-kpi-ic{flex:none;width:30px;height:30px;border-radius:8px;background:#EFF6FF;position:relative}

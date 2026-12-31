@@ -27,11 +27,11 @@ const ctx={esc:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
   money:v=>(+v).toFixed(2)+' ج.م',L:(a)=>a,r2:v=>Math.round(v*100)/100,today:()=>'2026-12-31',
   addDays:(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);},
   SNS_LUCIDE:{sales:'<path d="M1 1"/>',reports:'<path/>',expenses:'<path/>',forecast:'<path/>',customers:'<path/>',suppliers:'<path/>'},
-  snsViewAccess:()=> 'open',fatShowsInStock:()=>true,
+  snsViewAccess:()=> 'open',fatShowsInStock:()=>true,cashBalance:()=>-700,bankBalance:id=>id==='b1'?200:0,
   fatFinStatements:(f,t)=>({revenue:1000,expenses:1250,netProfit:-250}),
   bf:a=>a.filter(x=>!x.voided),
   db:{sales:[{date:'2026-12-30',total:600},{date:'2026-12-31',total:400},{date:'2026-12-01',total:9999},{date:'2026-12-31',total:50,voided:true}],
-      customers:[{balance:300},{balance:-40},{balance:0}],suppliers:[{balance:500}],cash:[],products:[{name:'أ',qty:1,min:5},{name:'ب',qty:9,min:5}]}};
+      banks:[{id:'b1'}],customers:[{balance:300},{balance:-40},{balance:0}],suppliers:[{balance:500}],cash:[],products:[{name:'أ',qty:1,min:5},{name:'ب',qty:9,min:5}]}};
 vm.createContext(ctx);
 vm.runInContext(['snsLucideUrl','snsProKpi','snsProDashboardData','snsProKpisHtml','snsProLowStockHtml'].map(grab).join('\n')+';this.data=snsProDashboardData;this.kpis=snsProKpisHtml;this.kpi=snsProKpi;this.low=snsProLowStockHtml;',ctx);
 const d=ctx.data();
@@ -40,10 +40,14 @@ assert.equal(d.salesCount,2);
 assert.equal(d.customers.total,300,'customer balances = positive balances only');
 assert.equal(d.customers.count,1);
 assert.equal(d.suppliers.total,500);
+assert.equal(d.funds,-500,'cash + banks, same as the old card');
 assert.equal(d.low.length,1,'only items at or under their minimum');
 const out=ctx.kpis(d);
-for(const label of ['إجمالي المبيعات','الإيرادات','المصروفات والتكلفة','صافي الربح','ذمم العملاء','مستحقات الموردين'])assert.ok(out.includes(label),'missing card '+label);
+for(const label of ['إجمالي المبيعات','الإيرادات','المصروفات والتكلفة','صافي الربح','رصيد الخزنة والحسابات','ذمم العملاء','مستحقات الموردين'])assert.ok(out.includes(label),'missing card '+label);
 assert.match(out,/sns-kpi is-neg[\s\S]*صافي الربح/,'negative net profit flagged');
+const card=label=>out.split('</article>').find(c=>c.includes(label));
+assert.match(card('رصيد الخزنة والحسابات'),/class="sns-kpi is-neg"/,'negative cash flagged');
+assert.doesNotMatch(card('إجمالي المبيعات'),/is-neg/);
 assert.match(ctx.kpi('sales','x',5,''),/style='--ic:url\("data:image\/svg\+xml,/,'icon style must use single quotes');
 assert.match(out,/<bdi>1000\.00 ج\.م<\/bdi>/,'numbers wrapped in bdi');
 // من غير صلاحية الحسابات: مفيش كروت أرباح
