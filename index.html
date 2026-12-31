@@ -6286,7 +6286,8 @@ function renderPriceTier(){
     '</div>';
 }
 const lineUnit=c=>{
-  const rate=_safeNum(c.measure?upholsteryPrice(c,findProduct(c.pid)):(c.price!=null?c.price:effPrice(findProduct(c.pid))));
+  // r182: سطر فاتورة إلغاء مرتجع (revRet) سعره ثابت بسعر المرتجع حتى لو قماش بالمتر — غير كده الفاتورة العكسية ماتساويش المرتجع
+  const rate=_safeNum(c.measure&&!(c.revRet&&c.price!=null)?upholsteryPrice(c,findProduct(c.pid)):(c.price!=null?c.price:effPrice(findProduct(c.pid))));
   if(c.lineDiscPct<=0||!c.lineDiscPct)return c.measure&&c.qty>0?r2(rate*c.qty)/c.qty:rate;
   if(c.measure&&c.qty>0){
     const gross=r2(rate*c.qty);
@@ -23309,7 +23310,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r181';
+const SNS_RELEASE_ID='2026.12.25-r182';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -50493,6 +50494,26 @@ body.dark .sns-ui-row button[aria-pressed="true"]{background:#3B82F6;border-colo
 @media (max-width:899px){.sns-ui-row button{min-height:44px}}
 `;
 {const st=document.createElement('style');st.id='snsUiToggleCss';st.textContent=SNS_PRO_UI_CSS;document.head.appendChild(st);}
+
+/* r182 (بلاغ التقوى 31/12): فاتورة «إلغاء المرتجع» لازم تساوي المرتجع بالظبط — نفس الأصناف والكميات والأسعار والخصم، لنفس العميل وبنفس طريقة الدفع.
+   كان ممكن تتغير في السلة قبل «إتمام البيع» (سعر 65 بدل 650 ونقدي بدل آجل)، فالإلغاء رجّع 650 بس من 6500 ودخّل 650 للدرج من غير فلوس. */
+function snsReversalCartProblem(){
+  const rev=(typeof cart!=='undefined'?cart:[]).filter(l=>l&&l.revRet);if(!rev.length)return '';
+  const rid=rev[0].revRet,r=(db.returns||[]).find(x=>x.id===rid);
+  if(!r)return L('المرتجع الأصلي مش موجود','The original return was not found');
+  if(rev.length!==cart.length||rev.some(l=>l.revRet!==rid))return L('فاتورة إلغاء المرتجع لازم يبقى فيها أصناف المرتجع بس — شيل أي صنف تاني وبيعه في فاتورة لوحده.','A return-cancelling sale may only contain the return items — sell anything else separately.');
+  const plan=snsReturnReversalPlan(r);if(plan.error)return plan.error;
+  const key=(pid,q,p)=>pid+'|'+Math.round(q*1000)+'|'+Math.round(p*100);
+  const want=plan.lines.map(l=>key(l.pid,+l.qty,+l.price)).sort().join(','),have=cart.map(l=>key(l.pid,+l.qty,lineUnit(l))).sort().join(',');
+  const pay=document.getElementById('posPay')?.value||'',cust=document.getElementById('posCustomer')?.value||'';
+  const disc=Math.abs((+posDiscount||0)-(+plan.disc||0))>0.009;
+  if(want!==have||disc||pay!==plan.pay||cust!==(plan.customerId||''))
+    return L('فاتورة إلغاء المرتجع','The cancelling sale for return')+' #'+r.no+' '+L('لازم تبقى بنفس قيمته','must match it exactly')+' ('+money(plan.target)+') '
+      +L('ونفس الأصناف والأسعار، لنفس العميل و','with the same items and prices, for the same customer and ')+(plan.pay==='credit'?L('على حسابه (آجل).','on account.'):L('بنفس طريقة رد الفلوس.','with the same refund method.'))
+      +' '+L('لو سعر المرتجع كان غلط: الغيه زي ما هو، وبعدين اعمل مرتجع جديد بالسعر الصح.','If the return price was wrong: cancel it as it is, then make a new return with the right price.');
+  return '';
+}
+{const _snsRevCk=window.posCheckout;if(typeof _snsRevCk==='function')window.posCheckout=function(){const p=snsReversalCartProblem();if(p){toast(p,'err');return;}return _snsRevCk.apply(this,arguments);};}
 setTimeout(snsProRefresh,0);
 
 </script>
