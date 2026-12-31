@@ -130,7 +130,8 @@ test('mobile Arabic owner: navigate sectors, search, return, select and persist 
   expect(await chooser.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390);
   const signOut = chooser.getByRole('button', { name: 'تسجيل الخروج' });
   await expect(signOut).toBeInViewport();
-  await expect(signOut).toHaveCSS('background-color', 'rgb(180, 35, 50)');
+  // r178: لون الخطر في التصميم الجديد #DC2626 (التباين مع الأبيض 4.8:1)
+  await expect(signOut).toHaveCSS('background-color', 'rgb(220, 38, 38)');
   await signOut.click();
   await expect(page.locator('#dlg')).toContainText('تسجيل الخروج من الحساب؟');
   await page.locator('#dlgNo').click();

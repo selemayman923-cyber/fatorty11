@@ -50176,7 +50176,9 @@ html body.sns-pro :focus-visible{outline:2px solid #3B82F6!important;outline-off
 html body.sns-pro .panel,html body.sns-pro .card{border:1px solid var(--line)!important;border-radius:var(--sns-r)!important;box-shadow:var(--shadow)!important;background:var(--panel)}
 html body.sns-pro .panel-h{border-bottom:1px solid var(--line)}
 html body.sns-pro .panel-h h3{font-weight:700;color:var(--ink);font-size:15px}
-html body.sns-pro .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .field select,html body.sns-pro .modal select{min-height:42px}
+html body.sns-pro .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .field select,html body.sns-pro .modal select{min-height:44px}
+html body.sns-pro .modal .field select,html body.sns-pro .modal .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .modal select{min-height:46px}
+@media (max-width:899px){html body.sns-pro .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),html body.sns-pro .field select,html body.sns-pro .modal select,html body.sns-pro .modal input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){min-height:44px}}
 html body.sns-pro input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html body.sns-pro select,html body.sns-pro textarea{border-color:var(--line-strong);border-radius:var(--sns-r-sm)}
 html body.sns-pro input:not([type=checkbox]):not([type=radio]):focus,html body.sns-pro select:focus,html body.sns-pro textarea:focus{border-color:#3B82F6!important;box-shadow:0 0 0 3px rgba(59,130,246,.18)!important;outline:none}
 html body.sns-pro .field label{color:#334155;font-weight:600}
@@ -50210,14 +50212,22 @@ function snsProStyle(){
   let el=document.getElementById('snsProDesign');
   if(!el){el=document.createElement('style');el.id='snsProDesign';
     const v=(k,n)=>`--ic-${k}:${snsLucideUrl(n)};`;
-    el.textContent=`:root{${v('search','_search')}${v('help','_help')}${v('bell','_bell')}${v('menu','_menu')}${v('logout','_logout')}${v('moon','_moon')}${v('sun','_sun')}${v('chev','_chev')}}`+SNS_PRO_CSS;}
+    el.textContent=`:root{${v('search','_search')}${v('help','_help')}${v('bell','_bell')}${v('menu','_menu')}${v('logout','_logout')}${v('moon','_moon')}${v('sun','_sun')}${v('chev','_chev')}}`+SNS_PRO_CSS+(typeof SNS_PRO_DASH_CSS==='string'?SNS_PRO_DASH_CSS:'');}
   if(document.head.lastElementChild!==el)document.head.appendChild(el);
 }
 // أيقونات Lucide لكل الأقسام (بدل الإيموجي والأيقونات المرسومة باليد)
 function snsProNavIcons(){
-  if(!snsProActive())return;
+  if(!snsProActive()){ // الشكل الكلاسيكي: نرجّع الأيقونة الأصلية
+    for(const link of document.querySelectorAll('#nav a[data-pro-icon]')){
+      const o=link.dataset.proOrig||'';if(o)link.style.setProperty('--sns-ic',o);else link.style.removeProperty('--sns-ic');
+      if(link.dataset.proHadClass!=='1')link.classList.remove('sns-line-icon');
+      delete link.dataset.proIcon;delete link.dataset.proOrig;delete link.dataset.proHadClass;
+    }
+    return;
+  }
   for(const link of document.querySelectorAll('#nav a[data-view]')){
     const v=link.dataset.view;if(!SNS_LUCIDE[v]||link.dataset.proIcon===v)continue;
+    if(!link.dataset.proIcon){link.dataset.proOrig=link.style.getPropertyValue('--sns-ic')||'';link.dataset.proHadClass=link.classList.contains('sns-line-icon')?'1':'0';}
     link.style.setProperty('--sns-ic',snsLucideUrl(v));link.classList.add('sns-line-icon');link.dataset.proIcon=v;
   }
 }
@@ -50245,6 +50255,137 @@ function snsProRefresh(){try{snsProStyle();snsProNavIcons();snsProCrumbs();snsPr
 {const _snsProNav=window.renderNav;if(typeof _snsProNav==='function')window.renderNav=function(){const r=_snsProNav.apply(this,arguments);snsProRefresh();return r;};}
 {const _snsProGo=window.go;if(typeof _snsProGo==='function')window.go=function(){const r=_snsProGo.apply(this,arguments);setTimeout(snsProRefresh,0);return r;};}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&String(e.key).toLowerCase()==='k'&&snsProActive()&&typeof globalSearch==='function'){e.preventDefault();globalSearch();}});
+/* ─── SNS PRO — المرحلة ٣: لوحة التحكم ───
+   إعادة ترتيب (مش حذف): ٦ كروت أرقام بأيقونات فوق، عمود رئيسي (الرسم، آخر الفواتير، آخر الحركات، شغل اليوم والتفاصيل)،
+   وعمود جانبي للتنبيهات (الدرج، الحسابات، محتاج انتباهك، المخزون، إعداد المحل). الأرقام من نفس الدوال اللي اللوحة بتستخدمها. */
+function snsProKpi(icon,label,value,caption,tone){
+  return `<article class="sns-kpi${tone?' is-'+tone:''}"><div class="sns-kpi-h"><span class="sns-kpi-ic" style='--ic:${snsLucideUrl(icon)}' aria-hidden="true"></span><div class="lbl">${esc(label)}</div></div>
+    <div class="val"><bdi>${esc(money(value))}</bdi></div>${caption?`<div class="sub">${esc(caption)}</div>`:''}</article>`;
+}
+function snsProDashboardData(){
+  const date=today(),days=Array.from({length:7},(_,i)=>addDays(date,i-6)),from=days[0];
+  const access=v=>snsViewAccess(v)==='open';
+  const sales=access('sales')?bf(db.sales).filter(s=>s.date>=from&&s.date<=date):[];
+  let fin=null;try{if(access('ledger')&&typeof fatFinStatements==='function')fin=fatFinStatements(from,date);}catch(_){}
+  const pos=list=>r2((list||[]).reduce((t,p)=>t+Math.max(0,+p.balance||0),0));
+  return {date,from,sales,fin,
+    salesTotal:r2(sales.reduce((t,s)=>t+(+s.total||0),0)),salesCount:sales.length,
+    customers:access('customers')?{total:pos(db.customers),count:(db.customers||[]).filter(c=>(+c.balance||0)>0).length}:null,
+    suppliers:access('suppliers')?{total:pos(db.suppliers),count:(db.suppliers||[]).filter(s=>(+s.balance||0)>0).length}:null,
+    cash:access('treasury')?bf(db.cash||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.ts||b.updatedAt||'').localeCompare(String(a.ts||a.updatedAt||''))).slice(0,6):[],
+    low:access('products')?db.products.filter(p=>fatShowsInStock(p)&&(+p.min||0)>0&&(+p.qty||0)<=(+p.min||0)).sort((a,b)=>((+a.qty||0)/(+a.min||1))-((+b.qty||0)/(+b.min||1))).slice(0,6):[]};
+}
+function snsProKpisHtml(d){
+  const period=L('آخر ٧ أيام','Last 7 days'),cards=[];
+  if(d.salesCount||snsViewAccess('sales')==='open')cards.push(snsProKpi('sales',L('إجمالي المبيعات','Total sales'),d.salesTotal,`${d.salesCount} ${L('فاتورة','invoices')} · ${period}`));
+  if(d.fin){cards.push(snsProKpi('reports',L('الإيرادات','Revenue'),d.fin.revenue,period));
+    cards.push(snsProKpi('expenses',L('المصروفات والتكلفة','Expenses and cost'),d.fin.expenses,period));
+    cards.push(snsProKpi('forecast',L('صافي الربح','Net profit'),d.fin.netProfit,period,d.fin.netProfit<0?'neg':'pos'));}
+  if(d.customers)cards.push(snsProKpi('customers',L('ذمم العملاء','Customer balances'),d.customers.total,`${d.customers.count} ${L('عميل','customers')}`));
+  if(d.suppliers)cards.push(snsProKpi('suppliers',L('مستحقات الموردين','Supplier balances'),d.suppliers.total,`${d.suppliers.count} ${L('مورد','suppliers')}`));
+  return cards.length?`<section class="sns-pro-kpis" aria-label="${L('ملخص الأرقام','Key figures')}">${cards.join('')}</section>`:'';
+}
+function snsProRecentCashHtml(d){
+  if(!d.cash.length)return '';
+  const rows=d.cash.map(m=>{const out=m.type==='out'||(+m.amount||0)<0;const amt=Math.abs(+m.amount||0);
+    return `<tr><td><bdi class="sns-st-date">${esc(m.date||'')}</bdi></td><td>${esc(String(m.desc||m.note||'').slice(0,60))}</td><td class="t-num ${out?'sns-amt-out':'sns-amt-in'}"><bdi>${out?'−':'+'}${esc(money(amt))}</bdi></td></tr>`;}).join('');
+  return `<section class="panel sns-pro-cash"><div class="panel-h"><h3>${L('آخر الحركات المالية','Recent transactions')}</h3><button type="button" class="btn btn-ghost btn-sm" onclick="go('treasury')">${L('الخزينة','Treasury')}</button></div>
+    <div class="panel-b"><table><thead><tr><th>${L('التاريخ','Date')}</th><th>${L('البيان','Description')}</th><th>${L('المبلغ','Amount')}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function snsProLowStockHtml(d){
+  if(!d.low.length)return '';
+  const rows=d.low.map(p=>`<li><button type="button" class="sns-pro-low-item" data-pid="${esc(p.id)}" onclick="go('products')"><span>${esc(p.name)}</span><b class="t-num"><bdi>${esc(fmtQty?fmtQty(+p.qty||0):String(+p.qty||0))}</bdi> / <bdi>${esc(String(+p.min||0))}</bdi></b></button></li>`).join('');
+  return `<section class="panel sns-pro-low"><div class="panel-h"><h3>${L('تنبيهات المخزون','Inventory alerts')}</h3><span class="badge">${d.low.length}</span></div><ul class="sns-pro-list">${rows}</ul></section>`;
+}
+function snsProDashboard(){
+  if(!snsProActive()||typeof current==='undefined'||current!=='dashboard')return;
+  const content=document.getElementById('content');if(!content)return;
+  const ws=content.querySelector('.sns-dashboard-workspace')||content;
+  if(ws.querySelector(':scope > .sns-pro-dash'))return;
+  const d=snsProDashboardData();
+  const wrap=document.createElement('div');wrap.className='sns-pro-dash';
+  wrap.innerHTML=snsProKpisHtml(d)+`<div class="sns-pro-grid"><div class="sns-pro-main"></div><aside class="sns-pro-side" aria-label="${L('تنبيهات','Alerts')}"></aside></div>`;
+  const main=wrap.querySelector('.sns-pro-main'),side=wrap.querySelector('.sns-pro-side');
+  const sideSel=['[data-negative-drawer]','[data-drift]','.sns-attention','#snsOnboardPanel','.sns-dash-tools'];
+  const kids=[...ws.children];
+  const hasKpis=!!wrap.querySelector('.sns-pro-kpis');
+  for(const el of kids){
+    if(hasKpis&&el.matches('.sns-metrics')){el.classList.add('sns-pro-hidden');main.appendChild(el);continue;}
+    (sideSel.some(s=>el.matches(s))?side:main).appendChild(el);
+  }
+  // الترتيب في العمود الرئيسي: الرسم ثم آخر الفواتير ثم آخر الحركات ثم الباقي زي ما هو
+  const chart=main.querySelector(':scope > .sns-dashboard-charts'),recent=main.querySelector(':scope > .sns-recent-sales');
+  if(recent)main.prepend(recent);if(chart)main.prepend(chart);
+  const cashHtml=snsProRecentCashHtml(d);if(cashHtml){const anchor=recent||chart;anchor?anchor.insertAdjacentHTML('afterend',cashHtml):main.insertAdjacentHTML('afterbegin',cashHtml);}
+  const lowHtml=snsProLowStockHtml(d);if(lowHtml){const att=side.querySelector('.sns-attention');att?att.insertAdjacentHTML('afterend',lowHtml):side.insertAdjacentHTML('beforeend',lowHtml);}
+  if(!side.children.length)wrap.classList.add('no-side');
+  ws.appendChild(wrap);
+}
+{const _snsProDash=views.dashboard;if(typeof _snsProDash==='function')views.dashboard=function(){const r=_snsProDash.apply(this,arguments);try{snsProDashboard();}catch(_){}setTimeout(()=>{try{snsProDashboard();}catch(_){}},0);return r;};}
+const SNS_PRO_DASH_CSS=`
+html body.sns-pro .sns-pro-hidden{display:none!important}
+html body.sns-pro .sns-pro-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (min-width:900px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1700px){html body.sns-pro .sns-pro-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+html body.sns-pro .sns-kpi{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+html body.sns-pro .sns-kpi-h{display:flex;align-items:center;gap:8px;min-width:0}
+html body.sns-pro .sns-kpi-ic{flex:none;width:30px;height:30px;border-radius:8px;background:#EFF6FF;position:relative}
+html body.sns-pro.dark .sns-kpi-ic{background:#16233D}
+html body.sns-pro .sns-kpi-ic::before{content:'';position:absolute;inset:6px;background:#3B82F6;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+html body.sns-pro .sns-kpi.is-neg .sns-kpi-ic{background:#FEF2F2}html body.sns-pro .sns-kpi.is-neg .sns-kpi-ic::before{background:#DC2626}
+html body.sns-pro .sns-kpi.is-pos .sns-kpi-ic{background:#F0FDF4}html body.sns-pro .sns-kpi.is-pos .sns-kpi-ic::before{background:#16A34A}
+html body.sns-pro.dark .sns-kpi.is-pos .sns-kpi-ic{background:#10291C}html body.sns-pro.dark .sns-kpi.is-neg .sns-kpi-ic{background:#2C1416}
+html body.sns-pro .sns-kpi .lbl{font-size:13px;color:var(--muted);font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body.sns-pro .sns-kpi .val{font-size:clamp(17px,1.5vw,22px);font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+@media (max-width:899px){html body.sns-pro .sns-kpi{padding:12px}html body.sns-pro .sns-kpi .val{font-size:17px}html body.sns-pro .sns-kpi .lbl{font-size:12.5px}}
+html body.sns-pro .sns-kpi.is-neg .val{color:#DC2626}
+html body.sns-pro .sns-kpi .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body.sns-pro .sns-pro-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media (min-width:1100px){html body.sns-pro .sns-pro-grid{grid-template-columns:minmax(0,1fr) 340px}html body.sns-pro .sns-pro-dash.no-side .sns-pro-grid{grid-template-columns:minmax(0,1fr)}}
+html body.sns-pro .sns-pro-main,html body.sns-pro .sns-pro-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+html body.sns-pro .sns-pro-main>*,html body.sns-pro .sns-pro-side>*{margin:0!important}
+@media (max-width:1099px){html body.sns-pro .sns-pro-side{order:-1}}
+html body.sns-pro .sns-pro-side .panel-h,html body.sns-pro .sns-pro-cash .panel-h,html body.sns-pro .sns-pro-low .panel-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px}
+html body.sns-pro .sns-pro-list{list-style:none;margin:0;padding:6px 8px 10px}
+html body.sns-pro .sns-pro-low-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:8px 10px;border:0;background:transparent;border-radius:8px;color:var(--ink);text-align:start;cursor:pointer}
+html body.sns-pro .sns-pro-low-item:hover{background:#F8FAFC}
+html body.sns-pro.dark .sns-pro-low-item:hover{background:#16213A}
+html body.sns-pro .sns-pro-low-item b{color:#D97706;font-weight:700;white-space:nowrap}
+html body.sns-pro .sns-amt-in{color:#16A34A;font-weight:600}html body.sns-pro .sns-amt-out{color:#DC2626;font-weight:600}
+html body.sns-pro .sns-pro-cash table{width:100%}html body.sns-pro .sns-pro-cash td,html body.sns-pro .sns-pro-cash th{padding:9px 14px}
+html body.sns-pro .sns-pro-side .badge{background:#FEF3C7;color:#92400E;padding:2px 9px;font-size:12px}
+@media (max-width:899px){html body.sns-pro .sns-pro-low-item{min-height:44px}}
+`;
+/* SNS PRO: اختيار «الشكل الجديد / الكلاسيكي» في قائمة Aa — بيحفظ في db.settings.uiClassic ويرجع الشكل فورًا من غير إعادة تحميل */
+function snsSetUiClassic(on){
+  db.settings.uiClassic=!!on;try{save();}catch(_){}
+  try{snsProStyle();}catch(_){}
+  try{renderNav();}catch(_){}
+  try{if(typeof current!=='undefined'&&current)go(current);}catch(_){}
+  document.querySelectorAll('#snsUiRow button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.ui==='classic')===!!on)));
+}
+{const _snsDm=window.fatDisplayMenu;
+ if(typeof _snsDm==='function'&&!_snsDm._snsUiWrapped){
+  const w=function(){const r=_snsDm.apply(this,arguments);
+    try{const pop=document.getElementById('fatDispPop');if(pop&&!document.getElementById('snsUiRow')){
+      const classic=!!db.settings.uiClassic;
+      const lbl=document.createElement('div');lbl.className='sns-ui-lbl';lbl.textContent=L('شكل البرنامج','App look');
+      const row=document.createElement('div');row.id='snsUiRow';row.className='sns-ui-row';row.setAttribute('role','group');
+      row.innerHTML=`<button type="button" data-ui="pro" aria-pressed="${!classic}">${L('الجديد','New')}</button><button type="button" data-ui="classic" aria-pressed="${classic}">${L('الكلاسيكي','Classic')}</button>`;
+      row.querySelectorAll('button').forEach(b=>b.onclick=()=>snsSetUiClassic(b.dataset.ui==='classic'));
+      pop.appendChild(lbl);pop.appendChild(row);}}catch(_){}
+    return r;};
+  w._snsUiWrapped=true;w._fatThemeWrapped=_snsDm._fatThemeWrapped;window.fatDisplayMenu=w;
+ }}
+const SNS_PRO_UI_CSS=`
+.sns-ui-lbl{font-size:12px;font-weight:700;color:var(--ink,#111);margin:12px 0 6px}
+.sns-ui-row{display:flex;gap:6px}
+.sns-ui-row button{flex:1;min-height:36px;border-radius:8px;border:1px solid var(--line,#E2E8F0);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.sns-ui-row button[aria-pressed="true"]{background:#101C36;color:#fff;border-color:#101C36}
+body.dark .sns-ui-row button[aria-pressed="true"]{background:#3B82F6;border-color:#3B82F6}
+@media (max-width:899px){.sns-ui-row button{min-height:44px}}
+`;
+{const st=document.createElement('style');st.id='snsUiToggleCss';st.textContent=SNS_PRO_UI_CSS;document.head.appendChild(st);}
 setTimeout(snsProRefresh,0);
 
 </script>

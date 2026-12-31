@@ -22,7 +22,8 @@ test('the calm layer stays the last style, uses the bundled font and keeps the h
   const errors=await boot(page);
   for(const view of ['pos','products','dashboard']){
     await page.evaluate(v=>go(v),view);
-    expect(await page.evaluate(()=>document.head.lastElementChild.id)).toBe('snsR83Design');
+    // r178: طبقة SNS PRO بقت الأخيرة، وطبقة r83 لازم تفضل موجودة قبلها على طول
+    expect(await page.evaluate(()=>{const ids=[...document.head.querySelectorAll('style')].map(s=>s.id);return [document.head.lastElementChild.id,ids.indexOf('snsR83Design')<ids.indexOf('snsProDesign')&&ids.includes('snsR83Design')];})).toEqual(['snsProDesign',true]);
   }
   await expect(page.locator('#snsWarehouseManager')).toBeVisible();
   // r145: the program is Arabic only, so the language button is hidden in Arabic (it shows «ع» for someone in English)
@@ -51,7 +52,8 @@ test('the owner dashboard leads with numbers and a needs-attention list that ope
   await page.evaluate(()=>go('dashboard'));
   const ws=page.locator('#content .sns-dashboard-workspace');
   await expect(ws.locator('.sns-setup-bar')).toBeVisible();
-  await expect(ws.locator(':scope > .sns-metrics').first()).toBeVisible();
+  // r178: كروت الأرقام بقت أول حاجة في اللوحة (sns-pro-kpis) والقديمة متخبية تحتها
+  await expect(ws.locator('.sns-pro-kpis .sns-kpi').first()).toBeVisible();
   const attention=ws.locator('.sns-attention');
   await expect(attention).toContainText('جلد · C / بني نفد في كل المخازن');
   await expect(attention).toContainText('كتان · B / رمادي: 22 متر في مخزن البيت');
