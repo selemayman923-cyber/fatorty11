@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r179",
+  "release": "2026.12.25-r180",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r179 round: r178 follow-up: top bar title on 741-1365px screens, cashier cart spacing, items table width; not a new Git commit",
-  "parentRelease": "r178",
+  "source": "User-supplied archive; local r180 round: Cashier, items, customers, expenses, settings in the new look; month fixes in reports and loyalty; 44px buttons on mobile; dark mode colours; not a new Git commit",
+  "parentRelease": "r179",
   "parentArchiveSha256": "unrecorded",
   "files": 38
 }

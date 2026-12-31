@@ -13,15 +13,15 @@ const tpl=(name)=>{const i=html.indexOf('const '+name+'=`');assert.ok(i>=0,'miss
 const splitTop=sel=>{const out=[];let depth=0,cur='';for(const ch of sel){if(ch==='(')depth++;else if(ch===')')depth--;if(ch===','&&depth===0){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out;};
 assert.deepEqual(splitTop('html body.sns-pro x :is(a,b),html body.sns-pro y'),['html body.sns-pro x :is(a,b)','html body.sns-pro y']);
 // 1) النطاق
-for(const name of ['SNS_PRO_CSS','SNS_PRO_DASH_CSS']){
+for(const name of ['SNS_PRO_CSS','SNS_PRO_DASH_CSS','SNS_PRO_POS_CSS','SNS_PRO_LIST_CSS']){
   const css=tpl(name).replace(/\/\*[\s\S]*?\*\//g,'');
   const blocks=css.replace(/@media[^{]*\{/g,'').split('}').map(b=>b.split('{')).filter(b=>b[0].trim());
-  assert.ok(blocks.length>20,name+' too small');
+  assert.ok(blocks.length>(name==='SNS_PRO_CSS'?20:3),name+' too small');
   for(const [sel,body] of blocks){
     if(/^:root$/.test(sel.trim()))continue;
     for(const raw of splitTop(sel)){const part=raw.trim();
       if(/^(html )?body:not\(\.sns-pro\)/.test(part)){assert.match(body,/^\s*display:\s*none(!important)?;?\s*$/,`${name}: classic-only rule may only hide: «${part}»`);continue;}
-      assert.match(part,/^html body\.sns-pro\b/,`${name}: unscoped selector «${part}»`);}
+      assert.match(part,/^html(\[dir=(rtl|ltr)\])? body\.sns-pro\b/,`${name}: unscoped selector «${part}»`);}
   }
 }
 

@@ -2018,6 +2018,11 @@ const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US',{minimumFracti
 const cur=()=>{const value=db.settings.currency||'ج.م';return LANG==='en'&&value==='ج.م'?'EGP':value;};
 const money=n=>fmt(n)+' '+cur();
 const today=()=>{const d=new Date(),off=d.getTimezoneOffset(),loc=new Date(d.getTime()-off*60000);return loc.toISOString().slice(0,10);};
+// r180: «الشهر من n شهور» كـ YYYY-MM بحساب السنة والشهر كأرقام — setMonth على يوم 31 كان بيعدّي للشهر اللي بعده
+// (31 ديسمبر − شهر = «31 نوفمبر» = 1 ديسمبر)، و toISOString كان بيرجع يوم بالتوقيت العالمي بعد نص الليل
+// r180: «التاريخ من n شهور» كـ YYYY-MM-DD — لو اليوم مش موجود في الشهر (31 → فبراير) ياخد آخر يوم فيه بدل ما يعدّي للشهر اللي بعده
+function snsDateMonthsBack(n,base){const b=String(base||today()).slice(0,10);const k=snsMonthKeyBack(n,b);const [y,m]=k.split('-').map(Number);const last=new Date(Date.UTC(y,m,0)).getUTCDate();return k+'-'+String(Math.min(+b.slice(8,10)||1,last)).padStart(2,'0');}
+function snsMonthKeyBack(n,base){const t=String(base||today()).slice(0,7).split('-').map(Number);let y=t[0],m=t[1]-(+n||0);while(m<1){m+=12;y--;}while(m>12){m-=12;y++;}return y+'-'+String(m).padStart(2,'0');}
 let _uidCounter=0;const uid=()=>Date.now().toString(36)+'-'+(_uidCounter=(_uidCounter+1)%0x100000).toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>(s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* r102: الوقت المحلي من ts (ISO بالـUTC أو رقم) — slice(11,16) كان بيطلع وقت جرينتش (ساعتين بدري في مصر) */
@@ -16442,7 +16447,7 @@ views.reports=()=>{if(!repFrom){repFrom=today().slice(0,8)+'01';repTo=today();}
   const topP=Object.entries(prodProfit).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const custSales={};sales.forEach(s=>{const n=s.customerName||L('عميل نقدي','Cash');custSales[n]=(custSales[n]||0)+s.total;});
   const topC=Object.entries(custSales).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);months.push(d.toISOString().slice(0,7));}
+  const months=[];for(let i=5;i>=0;i--)months.push(snsMonthKeyBack(i));
   const mN=L(['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']);
   const mRev=months.map(m=>plCompute(m+'-01',m+'-31').rev),maxM=Math.max(...mRev,1);
   document.getElementById('content').innerHTML=`<div class="panel"><div class="panel-b pad" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
@@ -17976,7 +17981,7 @@ views.targets=()=>{
   const monthProfit=db.sales.filter(s=>s.date.slice(0,7)===thisMonth).reduce((s,i)=>s+i.profit,0);
   
   // last 6 months comparison
-  const months6=[];for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);months6.push(d.toISOString().slice(0,7));}
+  const months6=[];for(let i=5;i>=0;i--)months6.push(snsMonthKeyBack(i));
   const mNames=L(['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']);
   
   document.getElementById('content').innerHTML=
@@ -18021,7 +18026,7 @@ views.targets=()=>{
     <div class="panel" style="margin-top:22px"><div class="panel-h"><h3>${L('مقارنة المبيعات — الشهر الحالي مقابل السابق','Sales Comparison — This Month vs Last')}</h3></div>
     <div class="panel-b pad">
       ${(()=>{
-        const prev=new Date();prev.setMonth(prev.getMonth()-1);const prevM=prev.toISOString().slice(0,7);
+        const prevM=snsMonthKeyBack(1);
         const curSales=db.sales.filter(s=>s.date.slice(0,7)===thisMonth).reduce((s,i)=>s+i.total,0);
         const prevSales=db.sales.filter(s=>s.date.slice(0,7)===prevM).reduce((s,i)=>s+i.total,0);
         const curProfit=db.sales.filter(s=>s.date.slice(0,7)===thisMonth).reduce((s,i)=>s+i.profit,0);
@@ -19233,7 +19238,7 @@ function renderPosCatBar(){var bar=document.getElementById('posCatBar');if(!bar)
   if(!cats.length){bar.innerHTML='';bar.style.display='none';return;}
   bar.style.display='flex';
   var btn=function(val,label){var on=(posCatFilter===val);
-    return '<button type="button" data-cat="'+esc(val)+'" onclick="setPosCat(this.dataset.cat)" style="padding:6px 13px;border:1px solid '+(on?'var(--primary)':'var(--line)')+';border-radius:999px;background:'+(on?'var(--primary)':'var(--panel)')+';color:'+(on?'#fff':'var(--ink)')+';font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">'+label+'</button>';};
+    return '<button type="button" data-cat="'+esc(val)+'" aria-pressed="'+(on?'true':'false')+'"'+(on?' class="active"':'')+' onclick="setPosCat(this.dataset.cat)" style="padding:6px 13px;border:1px solid '+(on?'var(--primary)':'var(--line)')+';border-radius:999px;background:'+(on?'var(--primary)':'var(--panel)')+';color:'+(on?'#fff':'var(--ink)')+';font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">'+label+'</button>';};
   bar.innerHTML=btn('','📦 '+L('الكل','All'))+cats.map(function(c){return btn(c,esc(c));}).join('');}
 function setPosCat(c){posCatFilter=c||'';posPage=1;renderPosCatBar();var q=(document.getElementById('posSearch')||{}).value||'';renderPosGrid(q);}
 async function cartNote(lid){var c=cart.find(function(x){return x.lid===lid;});if(!c)return;
@@ -22596,7 +22601,7 @@ function runSelfDiagnostic(){return snsOperationalDiagnostics();}
 function businessHealthPanel(){
   var tdy=today();var month=tdy.slice(0,7);var SALES=bf(db.sales);
   // This month vs last month
-  var lm=new Date(tdy+'T12:00:00');lm.setMonth(lm.getMonth()-1);var lmStr=lm.toISOString().slice(0,7);
+  var lmStr=snsMonthKeyBack(1,tdy);
   var thisRev=0,lastRev=0,thisProfit=0,thisCount=0;
   SALES.forEach(function(s){if(s.date.slice(0,7)===month){thisRev+=s.total;thisProfit+=s.profit||0;thisCount++;}else if(s.date.slice(0,7)===lmStr)lastRev+=s.total;});
   var growth=lastRev>0?Math.round((thisRev-lastRev)/lastRev*100):(thisRev>0?100:0);
@@ -23304,7 +23309,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r179';
+const SNS_RELEASE_ID='2026.12.25-r180';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -25002,9 +25007,7 @@ function monthlyComparePanel(){
     var now = today();
     var thisMonth = now.slice(0,7);
     // Last month
-    var dt = new Date(now);
-    dt.setMonth(dt.getMonth() - 1);
-    var lastMonth = dt.toISOString().slice(0,7);
+    var lastMonth = snsMonthKeyBack(1, now);
 
     function monthStats(ym){
       var sales = bf(db.sales).filter(function(s){ return (s.date||'').slice(0,7) === ym; });
@@ -36762,9 +36765,7 @@ function snsPrepareAppUpdate(){
       months = months || window.fatLoyCfg().months || 12;
       var cutoff = '';
       try {
-        var d = new Date(today() + 'T12:00:00');
-        d.setMonth(d.getMonth() - months);
-        cutoff = d.toISOString().slice(0, 10);
+        cutoff = snsDateMonthsBack(months);
       } catch (e) {}
       var sales = db.sales || [];
       try { if (typeof bf === 'function') sales = bf(sales); } catch (e) {}
@@ -38705,9 +38706,7 @@ function snsPrepareAppUpdate(){
         months = months || (window.fatLoyCfg ? window.fatLoyCfg().months : 12) || 12;
         var cutoff = '';
         try {
-          var d = new Date((typeof today === 'function' ? today() : '') + 'T12:00:00');
-          d.setMonth(d.getMonth() - months);
-          cutoff = d.toISOString().slice(0, 10);
+          cutoff = snsDateMonthsBack(months);
         } catch (e) {}
         var sales = db.sales || [];
         try { if (typeof bf === 'function') sales = bf(sales); } catch (e) {}
@@ -50226,7 +50225,7 @@ function snsProStyle(){
   let el=document.getElementById('snsProDesign');
   if(!el){el=document.createElement('style');el.id='snsProDesign';
     const v=(k,n)=>`--ic-${k}:${snsLucideUrl(n)};`;
-    el.textContent=`:root{${v('search','_search')}${v('help','_help')}${v('bell','_bell')}${v('menu','_menu')}${v('logout','_logout')}${v('moon','_moon')}${v('sun','_sun')}${v('chev','_chev')}}`+SNS_PRO_CSS+(typeof SNS_PRO_DASH_CSS==='string'?SNS_PRO_DASH_CSS:'');}
+    el.textContent=`:root{${v('search','_search')}${v('help','_help')}${v('bell','_bell')}${v('menu','_menu')}${v('logout','_logout')}${v('moon','_moon')}${v('sun','_sun')}${v('chev','_chev')}}`+SNS_PRO_CSS+(typeof SNS_PRO_DASH_CSS==='string'?SNS_PRO_DASH_CSS:'')+(typeof SNS_PRO_POS_CSS==='string'?SNS_PRO_POS_CSS:'')+(typeof SNS_PRO_LIST_CSS==='string'?SNS_PRO_LIST_CSS:'');}
   if(document.head.lastElementChild!==el)document.head.appendChild(el);
 }
 // أيقونات Lucide لكل الأقسام (بدل الإيموجي والأيقونات المرسومة باليد)
@@ -50372,6 +50371,84 @@ html body.sns-pro .sns-amt-in{color:#16A34A;font-weight:600}html body.sns-pro .s
 html body.sns-pro .sns-pro-cash table{width:100%}html body.sns-pro .sns-pro-cash td,html body.sns-pro .sns-pro-cash th{padding:9px 14px}
 html body.sns-pro .sns-pro-side .badge{background:#FEF3C7;color:#92400E;padding:2px 9px;font-size:12px}
 @media (max-width:899px){html body.sns-pro .sns-pro-low-item{min-height:44px}}
+`;
+/* ─── SNS PRO — المرحلة ٤: شاشة الكاشير (شكل بس — مفيش أي تغيير في البيع أو السلة أو الحسابات) ─── */
+const SNS_PRO_POS_CSS=`
+@media screen and (min-width:900px){html body.sns-pro.pos-pro:not(.pos-d-compact):not(.pos-d-large) .pos-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:10px!important}}
+html body.sns-pro .pos-card.sns-pos-product{background:var(--panel)!important;background-image:none!important;border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:0 1px 2px rgba(16,28,54,.05)!important;transition:border-color .15s,box-shadow .15s,transform .08s}
+html body.sns-pro .pos-card.sns-pos-product:hover{border-color:#93C5FD!important;box-shadow:0 6px 14px -8px rgba(59,130,246,.45)!important}
+html body.sns-pro .pos-card.sns-pos-product:active{transform:scale(.98)}
+html body.sns-pro .pos-card.sns-pos-product:focus-visible{outline:2px solid #3B82F6!important;outline-offset:2px}
+html body.sns-pro .pos-card.sns-pos-product .nm{color:var(--ink)!important;font-weight:600!important}
+html body.sns-pro .pos-card.sns-pos-product .pr{color:#1D4ED8!important;font-weight:700!important;font-variant-numeric:tabular-nums}
+html body.sns-pro.dark .pos-card.sns-pos-product .pr{color:#93C5FD!important}
+html body.sns-pro .pos-card.sns-pos-product .sns-pos-code{color:var(--muted)!important}
+html body.sns-pro .pos-card.sns-pos-product .is-low{color:#B45309!important;font-weight:600}
+html body.sns-pro.dark .pos-card.sns-pos-product .is-low{color:#FCD34D!important}
+html body.sns-pro #snsLowStrip>button{min-height:38px!important;background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important;font-size:13px!important;font-weight:600!important;border-radius:8px!important;box-shadow:none!important}
+html body.sns-pro #snsLowStrip>button:hover{background:#FEF3C7!important}
+@media (max-width:899px){html body.sns-pro #snsLowStrip>button{min-height:44px!important}}
+html body.sns-pro.dark #snsLowStrip>button{background:#2A2112!important;border-color:#5C4413!important;color:#FCD34D!important}
+html body.sns-pro #posHotBar button{background:var(--panel)!important;background-image:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:999px!important;font-weight:500!important;box-shadow:none!important}
+html body.sns-pro #posHotBar button:hover{border-color:#93C5FD!important;background:#EFF6FF!important}
+html body.sns-pro.dark #posHotBar button:hover{background:#16233D!important}
+html body.sns-pro #posCatBar button:not(.active):not([aria-pressed="true"]){background:var(--panel)!important;background-image:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:none!important}
+html body.sns-pro #posCatBar button:not(.active):not([aria-pressed="true"]):hover{border-color:#93C5FD!important}
+html body.sns-pro #posCatBar button:is(.active,[aria-pressed="true"]){background:#101C36!important;border-color:#101C36!important;color:#fff!important;box-shadow:none!important}
+html body.sns-pro.dark #posCatBar button:is(.active,[aria-pressed="true"]){background:#3B82F6!important;border-color:#3B82F6!important}
+html body.sns-pro #posKeysHint{opacity:1!important;color:var(--muted)!important}
+html body.sns-pro #posKeysHint :is(b,kbd,strong){display:inline-block;min-width:22px;padding:0 5px;margin-inline-end:3px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:#F8FAFC;color:var(--ink);font:600 11px/18px Inter,system-ui,sans-serif;text-align:center}
+html body.sns-pro.dark #posKeysHint :is(b,kbd,strong){background:#16213A}
+html body.sns-pro .cart #cartCountBadge{background:#3B82F6!important;color:#fff!important}
+html body.sns-pro .cart .cart-row{border-bottom:1px solid var(--line)!important}
+html body.sns-pro .cart .cart-row .ci-n{font-weight:600!important;color:var(--ink)!important}
+html body.sns-pro .cart .cart-row .ci-p{font-variant-numeric:tabular-nums}
+html body.sns-pro .cart .qstep>button:not(.del){background:var(--panel)!important;background-image:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:none!important}
+html body.sns-pro .cart .qstep>button:not(.del):hover{border-color:#93C5FD!important;background:#EFF6FF!important}
+html body.sns-pro.dark .cart .qstep>button:not(.del):hover{background:#16233D!important}
+html body.sns-pro .cart .qstep>button.del{background:transparent!important;border:1px solid #FECACA!important;color:#DC2626!important;box-shadow:none!important}
+html body.sns-pro .cart .qstep>button.del:hover{background:#FEF2F2!important}
+html body.sns-pro.dark .cart .qstep>button.del{border-color:#7F1D1D!important;color:#FCA5A5!important}
+html body.sns-pro.dark .cart .qstep>button.del:hover{background:#2C1416!important}
+html body.sns-pro #snsPosCart #posGrandRow{background:#EFF6FF!important;background-image:none!important;border-radius:10px!important}
+html body.sns-pro #snsPosCart #posGrandRow span,html body.sns-pro #snsPosCart #posFinalTotal{color:#101C36!important}
+html body.sns-pro.dark #snsPosCart #posGrandRow{background:#16233D!important}
+html body.sns-pro.dark #snsPosCart #posGrandRow span,html body.sns-pro.dark #snsPosCart #posFinalTotal{color:#F1F5F9!important}
+html body.sns-pro #snsPosCart #posCheckoutBtn{background:#101C36!important;background-image:none!important;border-color:#101C36!important;color:#fff!important}
+html body.sns-pro #snsPosCart #posCheckoutBtn:hover{background:#263B60!important}
+html body.sns-pro.dark #snsPosCart #posCheckoutBtn{background:#3B82F6!important;border-color:#3B82F6!important}
+html body.sns-pro.dark #snsPosCart #posCheckoutBtn:hover{background:#2563EB!important}
+html body.sns-pro .cart .pa-btn{background:var(--panel)!important;background-image:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:none!important;border-radius:10px!important}
+html body.sns-pro .cart .pa-btn:hover{border-color:#93C5FD!important;background:#EFF6FF!important}
+html body.sns-pro.dark .cart .pa-btn:hover{background:#16233D!important}
+`;
+/* ─── SNS PRO — المرحلة ٥: الأصناف والعملاء والموردين وكروت الأرقام في كل الشاشات (شكل بس) ─── */
+const SNS_PRO_LIST_CSS=`
+html body.sns-pro .main .card .ic-bg{top:14px!important;left:14px!important;width:36px;height:36px;border-radius:8px;background:#EFF6FF;display:grid;place-items:center;font-size:18px!important;line-height:1;opacity:1!important}
+html[dir=ltr] body.sns-pro .main .card .ic-bg{left:auto!important;right:14px!important}
+html body.sns-pro.dark .main .card .ic-bg{background:#16233D}
+html body.sns-pro .sns-c-name>.hint{display:block!important;background:none!important;padding:0!important;margin:3px 0 0!important;border-radius:0!important;font-size:11px!important;color:var(--muted)!important;font-family:Inter,"IBM Plex Sans Arabic",system-ui,sans-serif}
+html body.sns-pro #prodTable .sns-stock-inline small{font-size:11.5px!important;color:var(--muted)!important;line-height:1.45!important}
+@media screen and (min-width:900px){
+  html body.sns-pro #prodTable .sns-stock-inline .btn,html body.sns-pro .sns-record-controls .btn-sm{min-height:30px!important;padding:3px 10px!important;font-size:12.5px!important}
+}
+@media screen and (min-width:1366px){html body.sns-pro .sns-cust-table td.sns-c-actions{width:330px;min-width:300px}}
+html body.sns-pro .btn.btn-accent{background:#101C36!important;background-image:none!important;border-color:#101C36!important;color:#fff!important;box-shadow:none!important}
+html body.sns-pro .btn.btn-accent:hover{background:#263B60!important;border-color:#263B60!important}
+html body.sns-pro.dark .btn.btn-accent{background:#3B82F6!important;border-color:#3B82F6!important}
+html body.sns-pro.dark .btn.btn-accent:hover{background:#2563EB!important;border-color:#2563EB!important}
+html body.sns-pro input.sns-workspace-search{min-height:42px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--panel)!important;box-shadow:none!important;padding-inline:12px!important;color:var(--ink)!important}
+html body.sns-pro input.sns-workspace-search:focus{border-color:#3B82F6!important;box-shadow:0 0 0 3px rgba(59,130,246,.18)!important;outline:none!important}
+@media (max-width:899px){html body.sns-pro input.sns-workspace-search{min-height:44px!important}}
+/* r180 المرحلة ٧ (فحص المقاسات): زراير الشريط اللي فوق 44px على الموبايل والتابلت */
+@media (max-width:899px){html body.sns-pro .topbar :is(.acts,.ttl) :is(button,.btn,select):not([hidden]){min-height:44px!important;min-width:44px!important}
+  html body.sns-pro .sns-kpi .lbl{white-space:normal!important;line-height:1.3}
+  html body.sns-pro :is(.main,.modal,#topActions) :is(.btn,button,.lookOpt):not(.pg-btn):not([role=switch]):not([hidden]){min-height:44px!important}
+  html body.sns-pro :is(.main,.modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select){min-height:44px!important}}
+/* الوضع الليلي: ألوان كانت مكتوبة للفاتح بس */
+html body.sns-pro.dark{--gold:#4ADE80}
+html body.sns-pro.dark .main button[onclick*="_permRole"]{color:var(--ink)!important}
+html body.sns-pro.dark .badge[style*="#8a5a3b"]{color:#E0B48C!important}
 `;
 /* SNS PRO: اختيار «الشكل الجديد / الكلاسيكي» في قائمة Aa — بيحفظ في db.settings.uiClassic ويرجع الشكل فورًا من غير إعادة تحميل */
 function snsSetUiClassic(on){
