@@ -4982,7 +4982,7 @@ function birthdayBanner(){
     '<div style="display:flex;flex-wrap:wrap;align-items:center">'+names+'</div></div>';
 }
 function snsDashboardMetric(label,value,caption){
-  return `<article class="card sns-metric"><div class="lbl">${label}</div><div class="val">${esc(value)}</div>${caption?`<div class="sub">${esc(caption)}</div>`:''}</article>`;
+  return `<article class="card sns-metric${/^\s*[-−]\s*\d/.test(String(value))?' is-negative':''}"><div class="lbl">${label}</div><div class="val">${esc(value)}</div>${caption?`<div class="sub">${esc(caption)}</div>`:''}</article>`;
 }
 function snsStartShopStep(step){
   if(!isManager()||snsViewAccess('dashboard')!=='open')return;
@@ -23304,7 +23304,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r176';
+const SNS_RELEASE_ID='2026.12.25-r177';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -49109,12 +49109,12 @@ body.dark #posKpiBar .pos-kpi-lbl{color:var(--muted)!important}
 .sns-credit-apply p,.sns-balance-gap p{margin:0 0 8px}
 
 /* ── الأساس: خط واحد، ألوان هادية، أرقام متساوية العرض ── */
-html body:not(.dark){--bg:#F5F6F8;--panel:#fff;--card2:#fff;--line:#E3E7ED;--ink:#16202E;--muted:#5B6576;--primary:#1F3A68;--primary-d:#14284A;--primary-soft:#E8EDF5;--ok:#146C3E;--danger:#B42318;background:#F5F6F8}
+html body:not(.dark){--bg:#F3F5F9;--panel:#fff;--card2:#fff;--line:#E7EBF1;--line-strong:#D9E0EA;--ink:#16202E;--muted:#5B6576;--primary:#1F3A68;--primary-d:#14284A;--primary-soft:#EAF0F8;--ok:#146C3E;--danger:#B42318;--shadow:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.045);--shadow-hover:0 2px 6px rgba(16,24,40,.06),0 10px 26px rgba(16,24,40,.08);background:#F3F5F9}
 html body,html body button,html body input,html body select,html body textarea{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,'Segoe UI',sans-serif}
 html body h1,html body h2,html body h3,html body h4,html body .brand .mark{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,sans-serif!important;letter-spacing:0}
 html body [style*="font-family:Cairo"]{font-family:'SNS Plex','IBM Plex Sans Arabic',system-ui,sans-serif!important}
 html body .t-num,html body .val,html body .pr,html body [class*="total"],html body .num{font-variant-numeric:tabular-nums}
-html body:not(.dark) .panel,html body:not(.dark) .card{box-shadow:none!important;border:1px solid #E3E7ED!important;border-radius:14px!important}
+html body:not(.dark) .panel,html body:not(.dark) .card{box-shadow:var(--shadow)!important;border:1px solid #E9EDF2!important;border-radius:16px!important}
 html body:not(.dark) .btn{border-radius:10px;box-shadow:none}
 html body:not(.dark) .btn-ghost{background:#fff;border:1px solid #DDE2E9;color:#1F2937}
 html body:not(.dark) .btn-ghost:hover{background:#F5F6F8;border-color:#C9D1DC}
@@ -49140,7 +49140,11 @@ html body:not(.dark) #snsSidebar .sns-logout:hover{background:#FDF2F1!important}
 /* ── الهيدر: صف واحد هادي، والإجراءات بتتمرر بدل ما تنزل صفوف ── */
 html body:not(.dark) .topbar{background:#fff!important;border-bottom:1px solid #E3E7ED!important;box-shadow:none!important}
 html body .topbar .acts .iconbtn{width:38px;height:38px;min-width:38px;min-height:38px;border-radius:10px}
-html body:not(.dark) .topbar .acts .iconbtn{background:#fff;border:1px solid #E3E7ED}
+html body:not(.dark) .topbar .acts .iconbtn{background:transparent;border:1px solid transparent}
+html body:not(.dark) .topbar .acts .iconbtn:hover,html body:not(.dark) .topbar .acts .btn-ghost:hover{background:#EEF2F7!important}
+html body:not(.dark) .topbar .acts .btn-ghost{background:transparent!important;border-color:transparent!important}
+html body:not(.dark) #topActions .btn-ghost{background:#EEF2F7;border-color:transparent;color:#1F2937}
+html body:not(.dark) #topActions .btn-ghost:hover{background:#E2E9F3;color:#1F3A68}
 html body #pageTitle{font-size:20px!important;font-weight:700}
 html body #pageSub{font-size:12px!important;color:var(--muted)!important}
 html body #topActions{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:8px!important;padding-bottom:2px}
@@ -49157,14 +49161,14 @@ html body #topActions>*{flex:none!important}
 
 /* ── الكاشير: كارت واضح (لون القماش، الاسم، سعر المتر، سطر رصيد واحد) ── */
 html body .pos-card.sns-pos-product{text-align:right!important;align-items:stretch!important;padding:12px 12px 10px!important;gap:4px!important;border-radius:14px!important}
-html body:not(.dark) .pos-card.sns-pos-product{background:#fff!important;border:1px solid #E3E7ED!important;box-shadow:none!important}
-html body:not(.dark) .pos-card.sns-pos-product:hover{border-color:#1F3A68!important;transform:none!important;box-shadow:0 2px 10px -4px rgba(16,24,40,.18)!important}
+html body:not(.dark) .pos-card.sns-pos-product{background:#fff!important;border:1px solid #E9EDF2!important;box-shadow:0 1px 2px rgba(16,24,40,.04)!important;border-radius:12px!important}
+html body:not(.dark) .pos-card.sns-pos-product:hover{border-color:#A9BBDA!important;transform:none!important;box-shadow:var(--shadow-hover)!important}
 html body .pos-card.sns-pos-product .nm{display:flex!important;align-items:center;gap:7px;justify-content:flex-start!important;text-align:right!important;font-size:15px!important;font-weight:700!important;min-height:0!important;margin:0!important;padding:0!important}
 html body .pos-card .sns-sw{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.14);display:inline-block;vertical-align:-3px;margin-inline-end:7px}
 html body .pos-card.sns-pos-product .q{justify-content:flex-start!important;padding:0!important;font-size:11.5px!important}
 html body .pos-card.sns-pos-product .sns-pos-code{display:none!important}
 html body .pos-card.sns-pos-product .pr{font-size:20px!important;font-weight:700!important;padding:0!important;margin:4px 0 0!important;text-align:right!important;background:none!important}
-html body:not(.dark) .pos-card.sns-pos-product .pr{color:#16202E!important}
+html body:not(.dark) .pos-card.sns-pos-product .pr{color:#1F3A68!important}
 html body .pos-card.sns-pos-product .sns-pos-stock-text{display:none!important}
 html body .pos-card.sns-pos-product .sns-pos-availability{font-size:12px!important;font-weight:700!important;padding:0!important}
 html body:not(.dark) .pos-card.sns-pos-product .sns-av-ok{color:#146C3E!important}
@@ -49728,6 +49732,43 @@ table.sns-void-list td:last-child{text-align:end;white-space:nowrap}
 /* r170: تاريخ الكشف مايتقسمش على سطرين، وخانات الصفر ماتتطبعش */
 .sns-st-date{white-space:nowrap}
 @media print{.sns-st-dr.is-zero,.sns-st-cr.is-zero{color:transparent}}
+
+/* ═══ r177: الشكل الجديد — هادي ومرتب، بنفس ألوان SNS (كحلي) ═══
+   الألوان والظلال الفاتحة فوق في قواعد r83 (اتعدّلت هناك). هنا: الحاجات المشتركة والوضع الغامق.
+   كله ألوان وحدود ومسافات بس: مفيش تغيير في الأحجام اللي الاختبارات بتقيسها (٤٤ بكسل على الموبايل). */
+body.dark{--bg:#0f1828;--panel:#162236;--ink:#e9eef7;--muted:#9fb0c6;--line:#24344c;--line-strong:#31445e;--primary-soft:#1b2c48;
+  --shadow:0 1px 2px rgba(0,0,0,.28),0 6px 18px rgba(0,0,0,.22);--shadow-hover:0 2px 8px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.3)}
+body.dark .card,body.dark .panel{border-color:var(--line);box-shadow:var(--shadow);border-radius:16px}
+body.dark .topbar .acts .btn-ghost,body.dark .topbar .acts .iconbtn{background:transparent!important;border-color:transparent!important}
+body.dark #topActions .btn-ghost{background:rgba(255,255,255,.05);border-color:transparent}
+.val,.pr,.t-num,td,.sns-metric .val,#posTotal{font-variant-numeric:tabular-nums}
+.btn{transition:background-color .15s,border-color .15s,box-shadow .15s,transform .08s}
+.btn:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 38%,transparent);outline-offset:2px}
+/* كروت الأرقام: خط جانبي بلون المحل والرقم أوضح */
+@media (min-width:900px){.card.sns-metric{padding-inline-start:22px}}
+.card.sns-metric::before{content:'';position:absolute;inset-inline-start:0;top:18px;bottom:18px;width:3px;border-radius:3px;background:var(--primary);opacity:.5}
+.card.sns-metric .lbl{color:var(--muted);font-weight:600}
+.card.sns-metric .val{font-weight:700;letter-spacing:-.2px}
+/* الخانات: لون هادي وتركيز واضح */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):focus,select:focus,textarea:focus{border-color:var(--primary)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)!important;outline:none}
+/* الرقم السالب أحمر والخط الجانبي أحمر */
+.card.sns-metric.is-negative .val{color:var(--danger,#B42318)!important}
+.card.sns-metric.is-negative::before{background:var(--danger,#B42318);opacity:.7}
+/* الوضع الغامق: الشريط اللي فوق بنفس لون الصفحة (كان مايل للأخضر)، ومجموعات القايمة من غير حدود تقيلة */
+body.dark .topbar{background:color-mix(in srgb,var(--panel) 92%,transparent)!important;border-bottom:1px solid var(--line)!important}
+body.dark #snsSidebar .nav summary,body.dark #snsSidebar #nav .group[data-fatacc],body.dark #snsSidebar .nav details{border-color:transparent!important;box-shadow:none!important}
+body.dark #snsSidebar .nav a:hover,body.dark #snsSidebar .nav summary:hover{background:rgba(255,255,255,.05)!important}
+/* الفلاتر */
+.cat-chip{background:var(--bg);border-color:transparent;color:var(--ink)}
+.cat-chip:hover{background:var(--primary-soft);color:var(--primary)}
+.cat-chip.active,.cat-chip[aria-pressed="true"]{background:var(--primary);border-color:transparent;color:#fff}
+/* الجداول */
+table th{color:var(--muted);font-weight:600}
+tbody tr:hover>td{background:color-mix(in srgb,var(--primary-soft) 55%,transparent)}
+/* النوافذ */
+.modal{border-radius:20px;box-shadow:0 24px 70px rgba(10,20,40,.26)}
+.modal-h h3{font-weight:700}
 `;
 function snsCalmStyle(){
   let el=document.getElementById('snsR83Design');
