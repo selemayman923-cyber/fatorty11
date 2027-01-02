@@ -6349,13 +6349,15 @@ function snsCartonText(qty,unit,unitName){
 }
 function snsReturnLineName(line,invoice){
   const name=String(line?.name||'');
-  const item=(invoice?.items||[])[+line?.lineId]||null;
+  const items=invoice?.items||[],item=items.find(row=>row.lineId&&row.lineId===line?.lineId)||items[+line?.lineId]||null;
   // r106: مرتجع جزء من سطر مقاس (3 م ورجع منهم 1 م) كان بيتسجل باسم السطر الأصلي «— 3 م»
   const ret=+line?.ret||0;
   if(item?.measure&&!item.boxStock&&ret>0&&Math.abs(ret-(+item.qty||0))>1e-9){
     const cut=name.indexOf(' — '),base=cut>0?name.slice(0,cut):name,product=findProduct(item.pid),kind=upholsteryKind(product);
     const measureUnit=['kg','kg_size'].includes(item.measure.mode)?L('كجم','kg'):(kind==='fabric'||kind==='foam')?upholsteryUnit(kind):(product?.unit||L('قطعة','pcs'));
     const n=v=>Number((+v).toFixed(3));
+    if(item.measure.mode==='fabric_size')return base+' — '+n(item.measure.length*100)+' × '+item.measure.width+' '+L('سم','cm')+' · '+
+      L('مرتجع','returned')+' '+Math.round(ret/snsFabricPieceQty(item.measure))+' '+L('قطعة','pcs')+' '+L('من','of')+' '+item.measure.count;
     return base+' — '+L('مرتجع','returned')+' '+n(ret)+' '+measureUnit+' '+L('من','of')+' '+n(item.qty);
   }
   const unit=+item?.cartonUnitQty;
@@ -10482,7 +10484,31 @@ function snsFoamPieceDisplay(product,price){
   if(price>0)return money(price)+' / '+L('قطعة','pc');
   return kgRate>0?money(kgRate)+' / '+L('كجم','kg'):L('اضبط سعر البيع','Set a sale price');
 }
-const SNS_FABRIC_MODES=['m','yd','fabric_cm','fabric_cuts','fabric_roll'];
+const SNS_FABRIC_MODES=['m','yd','fabric_cm','fabric_cuts','fabric_roll','fabric_size'];
+/* r184: «قطعة بالمقاس (طول × عرض)» للقماش زي نظام الإسفنج: المساحة ÷ عرض التوب = متر من التوب، فالسعر والمخزون من نفس الرقم.
+   العرض بيتحفظ في measure.rollWidth عشان الفاتورة القديمة ماتتأثرش لو عرض التوب اتعدّل بعدين. */
+function snsFabricPieceQty(measure){
+  const {width,length,rollWidth}=measure||{};
+  if(![width,length,rollWidth].every(n=>Number.isFinite(n)&&n>0))return 0;
+  return Math.round(width*length/rollWidth*1000000)/1000000;
+}
+function snsCanSetFabricWidth(){return isManager()&&fatCan('editProduct');}
+function snsFabricSizeIssue(product,width,lengthCm,rollWidth){
+  const cm=L('سم','cm'),eps=1e-7;
+  if(!(rollWidth>0))return L('اكتب عرض التوب بالسنتيمتر (مرة واحدة وهيتحفظ على الصنف).','Enter the roll width in centimetres (once; it is saved on the item).');
+  if(!(width>0&&lengthCm>0))return '';
+  const short=Math.min(width,lengthCm),long=Math.max(width,lengthCm),cut=product?.sourceCut;
+  if(cut?.width>0&&cut?.length>0)return short<=Math.min(cut.width,cut.length)+eps&&long<=Math.max(cut.width,cut.length)+eps?'':
+    L('المقاس أكبر من القصّة المرتجعة','The size is larger than the returned cut')+' ('+cut.length+' × '+cut.width+' '+cm+').';
+  return short<=rollWidth+eps?'':L('المقاس أكبر من عرض التوب','The size is wider than the roll')+' ('+rollWidth+' '+cm+').';
+}
+// الطول اللي المقص هياخده فعلًا من التوب لو القطع اترصّت جنب بعض في اتجاه واحد (للعرض بس، مابيدخلش في الحساب)
+function snsFabricCutLength(measure){
+  const length=measure.length*100,options=[[measure.width,length],[length,measure.width]].flatMap(([across,along])=>{
+    const perRow=Math.floor((measure.rollWidth+1e-7)/across);
+    return perRow>0?[Math.ceil(measure.count/perRow)*along/100]:[];});
+  return options.length?Number(Math.min(...options).toFixed(3)):0;
+}
 function snsFoamShapeLabel(shape){
   return ({rectangle:L('مستطيل','Rectangle'),round:L('دائري','Round'),semicircle:L('نصف دائرة','Semicircle'),
     triangle:L('مثلث','Triangle'),wedge:L('إسفين','Wedge')})[shape]||'';
@@ -10500,7 +10526,7 @@ function snsFoamShapeVolume(shape,widthCm,lengthM,heightCm,lowHeightCm){
   return shape==='rectangle'?width*lengthM*height:NaN;
 }
 function snsFabricCutIssue(product,mode,amount){
-  if(upholsteryKind(product)!=='fabric'||!SNS_FABRIC_MODES.includes(mode)||mode==='fabric_roll'||!(amount>0))return '';
+  if(upholsteryKind(product)!=='fabric'||!SNS_FABRIC_MODES.includes(mode)||['fabric_roll','fabric_size'].includes(mode)||!(amount>0))return '';
   const cm=mode==='m'?amount*100:mode==='yd'?amount*91.44:amount;
   const {minCutCm,cutStepCm}=product.upholstery;
   if(minCutCm>0&&cm+1e-7<minCutCm)
@@ -10632,7 +10658,8 @@ function upholsteryPicker(p,lid,invoiceIndex){
     ...(pieceKgRate>0||m.mode==='weighed_piece'?[['weighed_piece',L('وزن الميزان × سعر الكيلو','Scale weight × kg rate')]]:[])
   ]:finished?[[basis==='unit'||m.mode==='fixed_piece'?'fixed_piece':'finished',snsBeddingRateUnit(basis)]]:fabric?[
     ['m',L('متر','Metre')],['yd',L('ياردة','Yard')],['fabric_cm',L('سنتيمتر','Centimetre')],
-    ['fabric_cuts',L('قصّات متساوية','Equal cuts')],['fabric_roll',L('بيع المتبقي من التوب','Sell remaining roll')]
+    ['fabric_cuts',L('قصّات متساوية','Equal cuts')],['fabric_roll',L('بيع المتبقي من التوب','Sell remaining roll')],
+    ...(m.mode==='fabric_size'||u.widthCm>0||snsCanSetFabricWidth()?[['fabric_size',L('قطعة بالمقاس (طول × عرض)','Piece by size (length × width)')]]:[])
   ]:[['size',L('بالمقاس','By dimensions')],['piece',L('بالقطعة حسب المقاس','By piece and dimensions')],...(canWeigh?[['kg_size',L('بالوزن المحسوب من المقاس','By weight from dimensions')],['kg',L('بالوزن الفعلي من الميزان','By actual scale weight')]]:[])];
   const input=(id,label,value)=>'<label class="field">'+label+'<input id="up_pick_'+id+'" type="number" inputmode="decimal" step="any" min="0" value="'+esc(value??'')+'" oninput="upholsteryPreview()"></label>';
   const roll=fabric?' · '+esc(upholsteryRollLabel(p)):'';
@@ -10658,7 +10685,7 @@ function upholsteryPicker(p,lid,invoiceIndex){
     input('length',L('الطول','Length'),lengthAsCm&&m.length?Number((m.length*100).toPrecision(12)):m.length??savedGeometry?.length)+
     input('height',L('السُمك (سم)','Thickness (cm)'),m.height??savedGeometry?.height)+
     (u.kind==='foamPiece'?input('low_height',L('السُمك عند الطرف الرفيع (سم)','Thin-end thickness (cm)'),m.lowHeight??0):'')+
-    lengthUnit+
+    lengthUnit+(fabric?input('roll_width',L('عرض التوب (سم)','Roll width (cm)'),m.rollWidth??u.widthCm):'')+
     (isFoam?'<label class="field" id="up_pick_volume_field">'+L('الحجم المحسوب (م³)','Calculated volume (m³)')+
       '<input id="up_pick_volume" readonly></label><label class="field" id="up_pick_rate_field">'+
       L('سعر المتر المكعب','Cubic-metre rate')+'<input id="up_pick_rate" readonly></label>':'')+
@@ -10695,6 +10722,11 @@ function snsUpholsteryPickerReason(){
   if(!isManager()&&limit>0&&discount>limit)return L('أقصى خصم مسموح لك','Your maximum discount is')+' '+limit+'% — '+L('اطلب من المدير لو محتاج أكتر.','ask the manager for more.');
   const count=document.getElementById('up_pick_count');
   if(count&&!count.closest('[hidden]')&&count.offsetParent!==null&&!(Number.isSafeInteger(+count.value)&&+count.value>=1))return L('اكتب العدد (رقم صحيح 1 أو أكتر).','Enter the count (a whole number, 1 or more).');
+  if(value('mode')==='fabric_size'){
+    const product=findProduct(document.getElementById('up_picker')?.dataset.pid);
+    const issue=snsFabricSizeIssue(product,+value('width'),+value('length'),+value('roll_width'));
+    if(issue)return issue;
+  }
   return L('اكتب المقاس أو الكمية (رقم أكبر من صفر).','Enter the size or quantity (a number above zero).');
 }
 function upholsteryReadPicker(){
@@ -10704,9 +10736,9 @@ function upholsteryReadPicker(){
   const mode=read('mode'), amount=+read('amount');
   if(!mode)return null;
   const fixed=mode==='fixed_piece', weighed=mode==='weighed_piece';
-  const wholeRoll=mode==='fabric_roll', fabricCuts=mode==='fabric_cuts';
+  const wholeRoll=mode==='fabric_roll', fabricCuts=mode==='fabric_cuts', fabricSize=mode==='fabric_size';
   const [width,inputLength,height]=['width','length','height'].map(key=>+read(key));
-  const lengthInputUnit=read('length_unit');
+  const lengthInputUnit=fabricSize?'cm':read('length_unit');
   const length=lengthInputUnit==='cm'?inputLength/100:inputLength;
   const old=snsInvoiceMeasureLine()||cart.find(c=>c.lid===form.dataset.lid);
   const finished=mode==='finished';
@@ -10715,8 +10747,10 @@ function upholsteryReadPicker(){
   const round=['round','semicircle'].includes(shape);
   const lowHeight=shape==='wedge'?+read('low_height'):0;
   const sized=['size','piece','kg_size'].includes(mode);
-  const count=finished||fixed||weighed||fabricCuts||mode==='piece'||mode==='kg_size'?+read('count'):1;
-  const values=fixed||wholeRoll?[]:finished?(basis==='linear'?[length]:basis==='area'?[width,length]:round?[width,height]:[width,length,height]):sized?[width,length,height]:[amount];
+  const count=finished||fixed||weighed||fabricCuts||fabricSize||mode==='piece'||mode==='kg_size'?+read('count'):1;
+  const rollWidth=fabricSize?(old?.measure?.mode===mode?old.measure.rollWidth:+p.upholstery.widthCm||(snsCanSetFabricWidth()?+read('roll_width'):0)):0;
+  if(fabricSize&&snsFabricSizeIssue(p,width,inputLength,rollWidth))return null;
+  const values=fixed||wholeRoll?[]:fabricSize?[width,length,rollWidth]:finished?(basis==='linear'?[length]:basis==='area'?[width,length]:round?[width,height]:[width,length,height]):sized?[width,length,height]:[amount];
   if(!Number.isSafeInteger(count)||count<1)return null;
   const discByAmount=snsPickDiscountType()==='amount';
   const discInput=+(document.getElementById('up_pick_discount')?.value||0);
@@ -10728,9 +10762,9 @@ function upholsteryReadPicker(){
   const volume=width*length*height*count/10000;
   const before=wholeRoll?snsSaleStockQuantities(editSaleCtx?.orig?.items||[],true)?.get(p)||0:0;
   const qty=upholsteryQty(p,finished||fixed||weighed?count:sized?volume:mode==='kg'?amount/u.density:
-    mode==='yd'?amount*0.9144:fabricCuts?upholsteryQty(p,amount/100)*count:mode==='fabric_cm'?amount/100:wholeRoll?snsWholeRollLength(p,before):amount);
+    mode==='yd'?amount*0.9144:fabricCuts?upholsteryQty(p,amount/100)*count:fabricSize?snsFabricPieceQty({width,length,rollWidth})*count:mode==='fabric_cm'?amount/100:wholeRoll?snsWholeRollLength(p,before):amount);
   if(!Number.isFinite(qty)||qty<=0)return null;
-  const measure=sized||finished?{mode,width,length,height,lengthInputUnit}: {mode,amount};
+  const measure=fabricSize?{mode,width,length,lengthInputUnit,rollWidth,count}:sized||finished?{mode,width,length,height,lengthInputUnit}: {mode,amount};
   if(wholeRoll)Object.assign(measure,{amount:qty,branch:fatCurBranch()});
   if(fabricCuts)Object.assign(measure,{count});
   if(u.kind==='fabric'&&Number.isFinite(old?.measure?.quotedRate))measure.quotedRate=old.measure.quotedRate;
@@ -10774,6 +10808,7 @@ function upholsteryReadPicker(){
   const details=fixed?pieces:weighed?pieces+' · '+amount+' '+L('كجم','kg'):finished?finishedText+' · '+pieces:sized?dimensions+(mode==='size'?'':' · '+pieces)+(mode==='kg_size'?' · '+measure.amount+' '+L('كجم محسوب','kg estimated'):''):
     wholeRoll?L('كامل المتبقي من التوب','Remaining roll')+' · '+qty+' '+L('م','m'):
     fabricCuts?count+' × '+amount+' '+L('سم','cm'):
+    fabricSize?inputLength+' × '+width+' '+L('سم','cm')+' · '+pieces:
     amount+' '+({m:L('م','m'),yd:L('ياردة','yd'),kg:L('كجم','kg'),fabric_cm:L('سم','cm')})[mode];
   const extra=u.kind==='fabric'?' · '+upholsteryRollLabel(p):'';
   delete measure.discAmount;
@@ -10806,7 +10841,13 @@ function upholsteryStockCheck(lines,silent=false){
       if(!silent)upholsteryUsePicker();
       return false;
     }
-    const cutIssue=snsFabricCutIssue(p,mode,line.measure.amount);
+    if(mode==='fabric_size'&&(!Number.isSafeInteger(line.measure.count)||line.measure.count<1||
+      Math.abs(snsFabricPieceQty(line.measure)*line.measure.count-line.qty)>0.0000005)){
+      if(!silent)toast(L('راجع مقاس القطعة قبل الحفظ.','Review the piece size before saving.'),'err');
+      return false;
+    }
+    const cutIssue=mode==='fabric_size'?snsFabricSizeIssue(p,line.measure.width,line.measure.length*100,line.measure.rollWidth):
+      snsFabricCutIssue(p,mode,line.measure.amount);
     if(cutIssue){if(!silent)toast(cutIssue,'err');return false;}
     if(mode==='fabric_roll'&&!snsWholeRollFits(line,lines)){
       if(!silent)toast(L('المتبقي من التوب اتغيّر أو اتضاف منه بند تاني. راجع البند قبل الحفظ.','The roll balance or its cart lines changed. Review the line before saving.'),'err');
@@ -10832,6 +10873,7 @@ function snsMeasuredSaleFormula(line, product){
   const lengths=volume?[width/100,length,height/100]:finished&&basis==='area'?[width/100,length]:[];
   const dimensions=line.measure.shape?snsFoamShapeLabel(line.measure.shape)+' · ':
     mode==='fabric_cuts'?count+' × '+amount+' '+L('سم','cm')+' = ':
+    mode==='fabric_size'?count+' × ('+Number((length*100).toPrecision(12))+' × '+width+' '+L('سم','cm')+') ÷ '+L('عرض','width')+' '+line.measure.rollWidth+' = ':
     lengths.length?lengths.map(value=>Number(value.toPrecision(12))).join(' × ')+
     (count>1?' × '+count:'')+' = ':'';
   return L('معادلة السعر','Price formula')+' · '+dimensions+value+' '+unit+' × '+money(unitRate)+' / '+unit+
@@ -10844,8 +10886,8 @@ function upholsteryPreview(){
   const p=findProduct(picker.dataset.pid);
   const invoiceLine=snsInvoiceMeasureLine();
   const basis=(invoiceLine||cart.find(row=>row.lid===picker.dataset.lid))?.measure?.basis||snsBeddingBasis(upholsteryKind(p),p.upholstery.priceBasis);
-  const weighed=mode==='weighed_piece', fixed=mode==='fixed_piece';
-  const size=finished||['size','piece','kg_size'].includes(mode);
+  const weighed=mode==='weighed_piece', fixed=mode==='fixed_piece', fabricSize=mode==='fabric_size';
+  const size=finished||fabricSize||['size','piece','kg_size'].includes(mode);
   const shapeField=document.getElementById('up_pick_shape_field');
   const shape=finished&&shapeField?document.getElementById('up_pick_shape').value:'rectangle';
   const round=['round','semicircle'].includes(shape);
@@ -10856,10 +10898,18 @@ function upholsteryPreview(){
   const widthLabel=document.getElementById('up_pick_width').closest('label');
   widthLabel.firstChild.nodeValue=round?L('القطر (سم)','Diameter (cm)'):L('العرض (سم)','Width (cm)');
   widthLabel.hidden=finished&&basis==='linear';
-  document.getElementById('up_pick_length').closest('label').hidden=round;
-  document.getElementById('up_pick_length_unit').closest('label').hidden=round;
-  document.getElementById('up_pick_height').closest('label').hidden=finished&&basis!=='volume';
-  document.getElementById('up_pick_count_box').hidden=!finished&&!fixed&&!weighed&&!['piece','kg_size','fabric_cuts'].includes(mode);
+  const lengthLabel=document.getElementById('up_pick_length').closest('label');
+  lengthLabel.hidden=round;
+  lengthLabel.firstChild.nodeValue=fabricSize?L('الطول (سم)','Length (cm)'):L('الطول','Length');
+  document.getElementById('up_pick_length_unit').closest('label').hidden=round||fabricSize;
+  document.getElementById('up_pick_height').closest('label').hidden=fabricSize||finished&&basis!=='volume';
+  const rollWidthField=document.getElementById('up_pick_roll_width');
+  if(rollWidthField){
+    const savedLine=invoiceLine||cart.find(row=>row.lid===picker.dataset.lid);
+    // الخانة بتظهر مرة واحدة بس: لما العرض مش متسجل على الصنف
+    rollWidthField.closest('label').hidden=!fabricSize||p.upholstery.widthCm>0||savedLine?.measure?.mode==='fabric_size';
+  }
+  document.getElementById('up_pick_count_box').hidden=!finished&&!fixed&&!weighed&&!['piece','kg_size','fabric_cuts','fabric_size'].includes(mode);
   document.getElementById('up_pick_amount_box').hidden=size||fixed||mode==='fabric_roll';
   document.getElementById('up_pick_weight_hint').hidden=!weighed;
   document.getElementById('up_pick_size_box').style.display=size?'':'none';
@@ -10891,7 +10941,7 @@ function upholsteryPreview(){
     document.getElementById('snsSaleOffcutMatches').replaceChildren();
   }
   const alternatives=document.getElementById('snsFindAlternativeRoll');
-  if(alternatives)alternatives.hidden=!(line&&mode!=='fabric_roll'&&(!available||cutIssue));
+  if(alternatives)alternatives.hidden=!(line&&mode!=='fabric_roll'&&!fabricSize&&(!available||cutIssue));
   const fullRollButton=document.getElementById('up_pick_full_roll');
   if(fullRollButton)fullRollButton.hidden=!(available&&mode!=='fabric_roll'&&reserved===0&&remaining>0&&remaining<=p.upholstery.remnantAt&&
     snsWarehouseSellable(p,fatCurBranch(),prior?.get(p)||0,snsStockHoldRef(cart))+1e-9>=snsWholeRollLength(p,prior?.get(p)||0));
@@ -10913,10 +10963,11 @@ function upholsteryPreview(){
     !available?(invoiceLine?shortages:snsSaleStockShortages(new Map([[p,reserved+line.qty]]),fatCurBranch(),new Map(),snsStockHoldRef(cart))).map(snsStockShortageText).join('\n')||L('راجع كميات السلة','Check the cart quantities'):
     price<=0?L('اضبط سعر البيع للوحدة المختارة','Set a selling price for the selected unit'):
     snsMeasuredSaleFormula(line,p)+'\n'+
-    ((finished||fixed||mode==='piece')?L('سعر القطعة بعد الخصم','Price per piece after discount')+' '+money(r2(price*line.qty)/line.measure.count)+'\n':'')+
+    ((finished||fixed||fabricSize||mode==='piece')?L('سعر القطعة بعد الخصم','Price per piece after discount')+' '+money(r2(price*line.qty)/line.measure.count)+'\n':'')+
     (line.lineDiscPct?L('قبل الخصم','Before discount')+' '+money(r2(upholsteryPrice(line,p)*line.qty))+' · '+L('قيمة الخصم','Discount amount')+' '+money(r2(upholsteryPrice(line,p)*line.qty)-r2(price*line.qty))+(line.measure.discAmount?'':' ('+line.lineDiscPct+'%)')+'\n':'')+
     L('إجمالي الصنف','Line total')+' '+money(r2(price*line.qty))+'\n'+
     L('المتبقي في الفرع بعد السلة','Branch stock after this cart')+' '+remaining+' '+unit+
+    snsFabricCutLengthText(p,line,remaining)+
     snsFabricPickWarnings(p,remaining,otherLines);
 }
 /* r121: تنبيهات القص للكاشير: «ده آخر التوب» (فضلة)، و«لوط صبغة مختلف» لنفس القماش في نفس الطلب */
@@ -10928,6 +10979,13 @@ function snsFabricLotClash(p,lines){
   return [...new Set((lines||[]).map(line=>findProduct(line.pid)).filter(other=>other&&other.id!==p.id&&upholsteryKind(other)==='fabric'&&snsFabricKey(other)===key&&
     String(other.upholstery?.lot||'').trim()&&String(other.upholstery.lot).trim()!==lot).map(other=>other.upholstery.roll+' ('+L('لوط','lot')+' '+other.upholstery.lot+')'))];
 }
+function snsFabricCutLengthText(p,line,remaining){
+  if(line?.measure?.mode!=='fabric_size'||p.sourceCut?.width>0)return '';
+  const cut=snsFabricCutLength(line.measure);
+  if(!(cut>line.qty+0.005))return '';
+  return '\n✂️ '+L('القص الفعلي هياخد حوالي','Actual cutting takes about')+' '+cut+' '+L('متر من طول التوب، والباقي شريط تقدر تبيعه بالمقاس.','m of roll length; the leftover strip can be sold by size.')+
+    (cut>remaining+line.qty+1e-9?'\n⚠️ '+L('المتبقي أقل من الطول ده. اتأكد إن فيه حتة تكفي المقاس.','Less than that remains. Check that a large enough piece exists.'):'');
+}
 function snsFabricPickWarnings(p,remaining,lines){
   if(upholsteryKind(p)!=='fabric')return '';
   let out='';
@@ -10937,12 +10995,20 @@ function snsFabricPickWarnings(p,remaining,lines){
   if(clash.length)out+='\n⚠️ '+L('لوط صبغة مختلف عن','Different dye lot from')+' '+clash.join('، ')+' — '+L('اللون ممكن يختلف شوية؛ قول للزبون أو قص من توب واحد.','the shade may differ; tell the customer or cut from one roll.');
   return out;
 }
+function snsRememberFabricWidth(line){
+  const product=findProduct(line.pid);
+  if(line.measure.mode!=='fabric_size'||product.upholstery.widthCm>0||!snsCanSetFabricWidth())return;
+  product.upholstery.widthCm=line.measure.rollWidth;
+  logAudit(L('تسجيل عرض التوب','Set roll width'),snsStockItemName(product)+' · '+line.measure.rollWidth+' '+L('سم','cm'));
+  save();
+}
 function upholsteryConfirm(){
   const line=upholsteryReadPicker();
   const invoiceLine=snsInvoiceMeasureLine();
   if(invoiceLine){
     if(!line||invoiceLine.pid!==line.pid||document.getElementById('up_pick_add').disabled)return;
     Object.assign(invoiceLine,{qty:line.qty,price:lineUnit(line),label:line.label,measure:line.measure,lineDiscPct:line.lineDiscPct});
+    snsRememberFabricWidth(line);
     document.getElementById('snsInvoiceMeasurement').replaceChildren();
     renderInvLines();calcInv();
     return;
@@ -10951,6 +11017,7 @@ function upholsteryConfirm(){
   const i=cart.findIndex(c=>c.lid===line.lid);
   if(i<0)cart.push({...line,lid:uid()});
   else cart[i]=line;
+  snsRememberFabricWidth(line);
   closeModal();
   renderCart();
 }
@@ -10959,7 +11026,7 @@ function snsInvoiceMeasuredDiscount(item){
   if(!item.measure&&item.itemDisc>0&&item.grossUnit>0)
     return `<div style="font-size:10px">${L('السعر قبل الخصم','Price before discount')} ${fmt(item.grossUnit)} · ${L('خصم الصنف','Item discount')} ${item.itemDiscType==='pct'?esc(item.itemDisc)+'%':fmt(item.itemDisc)}</div>`;
   // r82: القماش يظهر سعر المتر على الفاتورة والإيصال عشان العميل يراجع الحساب
-  const linear=['fabric_cm','fabric_cuts','fabric_roll','m','yd'].includes(item.measure?.mode);
+  const linear=['fabric_cm','fabric_cuts','fabric_roll','fabric_size','m','yd'].includes(item.measure?.mode);
   const rate=linear?Number(item.grossUnit??item.price):NaN;
   return (Number.isFinite(rate)&&rate>0?`<div style="font-size:10px">${L('سعر المتر','Price per metre')} ${fmt(rate)}</div>`:'')+
     (item.measure&&item.lineDiscPct>0
@@ -10970,7 +11037,7 @@ function snsInvoiceSaleUnit(item){
   const m=item.measure;
   if(item.boxStock)return {amount:item.qty,label:L('علبة','boxes')};
   if(m?.mode==='weighed_piece')return {amount:m.amount,label:L('كجم','kg')};
-  if(['piece','finished','fixed_piece'].includes(m?.mode))return {amount:m.count, label:L('قطعة','pcs')};
+  if(['piece','finished','fixed_piece','fabric_size'].includes(m?.mode))return {amount:m.count, label:L('قطعة','pcs')};
   if(['kg_size','kg'].includes(m?.mode))return {amount:m.amount, label:L('كجم','kg')};
   // r84: القصّة بالسنتيمتر تتكتب بالمتر في الفاتورة عشان عمود السعر يبقى سعر المتر (140) مش سعر السنتيمتر (1.40)
   if(m?.mode==='fabric_cm')return {amount:Math.round(Number(m.amount)*10)/1000,label:L('متر','m')};
@@ -13652,7 +13719,7 @@ async function delSale(id,reason=''){
   const s=db.sales.find(x=>x.id===id);if(!s||s.voided)return;
   if(snsSoldReceiptPrice(s.id).length)return toast(L('تم تصحيح تكلفة الصنف. استخدم المرتجع لتصحيح الفاتورة.','Item cost has been adjusted. Use a return to correct the invoice.'),'err');
   const isManager_=isManager();
-  if(s.items.some(item=>item.measure?.mode==='fabric_cuts'))
+  if(s.items.some(item=>['fabric_cuts','fabric_size'].includes(item.measure?.mode)))
     return toast(L('استخدم المرتجع علشان القصّات الراجعة تتسجل منفصلة عن التوب.','Use a return to receive the already cut lengths separately from the roll.'),'err');
   if(s.stockHoldAdvance>0)return toast(L('الفاتورة استخدمت عربون حجز. استخدم المرتجع لتصحيحها.','This invoice used a reservation advance. Use a return to correct it.'),'err');
   if(!snsCanPost(s.date,today()))return;
@@ -13687,6 +13754,7 @@ async function delPurchase(id){if(typeof fatCan==='function'&&!fatCan('deleteInv
 function snsSaleReturnUnit(line){
   const product=findProduct(line.pid);
   if(line.boxStock||snsCartonBoxes(product))return L('علبة','box');
+  if(line.measure?.mode==='fabric_size')return L('قطعة','pcs');
   if(snsIsFabricCutReturn(line))return L('متر','m');
   if(line.measure){
     const kind=upholsteryKind(product);
@@ -13761,6 +13829,12 @@ function snsPurchaseShortageNext(form){
   const head=document.querySelector('#modal .modal-b');
   if(head)head.insertAdjacentHTML('afterbegin',`<div class="hint" data-shortage-note>⚖️ ${L('الفرق اتحط في خانة «إرجاع». راجعه ودوس «تأكيد». لو الفاتورة مدفوعة، الفرق بيتساب رصيد ليك عند المورد، مش فلوس داخلة الدرج.','The difference is filled in. Review it and press Confirm. If the invoice is paid, the difference stays as credit with the supplier, not cash in the drawer.')}</div>`);
 }
+// r184: القطعة بالمقاس بتترجع بعدد القطع، والمتر المكافئ بيتحسب لوحده
+function snsFabricSizeReturnRow(line,index,label,unitLabel){
+  const each=snsFabricPieceQty(line.measure),pieces=qty=>Math.round((+qty||0)/each),max=pieces(line._maxRet);
+  return `<tr style="${max<=0?'opacity:.45':''}"><td>${esc(snsInvoiceItemName(line))}</td><td class="t-num">${pieces(line.qty)}</td><td class="t-num" style="color:var(--muted)">${pieces(line._alreadyRet)}</td><td class="t-num" style="color:${max>0?'var(--ok)':'var(--danger)'}">${max}</td><td>${max>0?
+    `<input type="number" aria-label="${esc(label)}" inputmode="numeric" step="1" min="0" max="${max}" value="0" oninput="retLines[${index}].ret=Math.min(${max},Math.max(0,+this.value||0))*${each};calcRet()">${unitLabel}`:L('لا يمكن','N/A')}</td></tr>`;
+}
 function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const isSale=kind==='sale';const s=(isSale?db.sales:db.purchases).find(x=>x.id===id);if(!s||s.voided)return;
   snsOpenReturnWarehouse(s);
   if(!isSale&&(s.priceAdjustment||snsReceiptPriceDocument(s.id)))
@@ -13784,13 +13858,14 @@ function returnForm(kind,id,selectedWarehouse){snsReturnRefundTo='cash';const is
     <select id="snsSaleReturnWarehouse" onchange="retCtx.saleWarehouse=this.value;snsSaleReturnWarehouseHint()">${saleWarehouses.map(branch=>
       `<option value="${esc(branch.id)}" ${branch.id===saleWarehouse?'selected':''}>${esc(branch.name)}</option>`).join('')}</select>
     <span class="muted" id="snsSaleReturnWarehouseHint" aria-live="polite">${snsSaleReturnWarehouseHintText(s,saleWarehouse)}</span></label>`:''}
-  ${kind==='sale'&&retLines.some(snsIsFabricCutReturn)?`<p class="hint">${L('اكتب طول القماش المرتجع بالمتر حتى لو اتباع بالسنتيمتر أو الياردة. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned length in metres, even if sold in centimetres or yards. A manager records each cut separately.')}</p>`:''}
+  ${kind==='sale'&&retLines.some(line=>snsIsFabricCutReturn(line)&&line.measure.mode!=='fabric_size')?`<p class="hint">${L('اكتب طول القماش المرتجع بالمتر حتى لو اتباع بالسنتيمتر أو الياردة. المدير يسجّل كل قصّة برصيد مستقل.','Enter the returned length in metres, even if sold in centimetres or yards. A manager records each cut separately.')}</p>`:''}
   ${!hasReturnable?`<div style="background:var(--danger-soft);color:var(--danger);padding:12px;border-radius:10px;font-weight:600">✋ ${availability.needsReview?L('فيه مرتجعات سابقة محتاجة مراجعة قبل ما تسجّل مرتجع جديد.','Review the previous returns for this invoice before recording another.'):L('هذه الفاتورة اترجعت بالكامل من قبل','This invoice was already fully returned')}</div>`:''}
   <table class="inv-items sns-own-labels"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('الأصلية','Original')}</th><th>${L('مرتجع سابق','Prev returned')}</th><th>${L('يمكن إرجاعه','Returnable')}</th><th>${L('إرجاع','Return qty')}</th></tr></thead><tbody>
   ${retLines.map((it,i)=>{
     const unit=isSale?snsSaleReturnUnit(it):'';
     const label=L('كمية المرتجع','Return quantity')+' · '+it.name+(unit?' · '+unit:'');
     const unitLabel=unit?` <span class="muted">${esc(unit)}</span>`:'';
+    if(isSale&&it.measure?.mode==='fabric_size')return snsFabricSizeReturnRow(it,i,label,unitLabel);
     return `<tr style="${it._maxRet<=0?'opacity:.45':''}"><td>${esc(snsInvoiceItemName(it))}${snsOwnerStockBadge(findProduct(it.pid))}</td><td class="t-num">${it.qty}</td><td class="t-num" style="color:var(--muted)">${it._alreadyRet||0}</td><td class="t-num" style="color:${it._maxRet>0?'var(--ok)':'var(--danger)'}">${it._maxRet}</td><td>${it._maxRet>0?(it.measure?.mode==='weighed_piece'?`<label><input type="checkbox" onchange="retLines[${i}].ret=this.checked?${it._maxRet}:0;calcRet()"> ${L('البند بالكامل','Whole line')}</label>`:
     `<input type="number" aria-label="${esc(label)}" inputmode="decimal" step="any" min="0" max="${it._maxRet}" value="0" oninput="retLines[${i}].ret=Math.min(${it._maxRet},Math.max(0,+this.value));calcRet()">${unitLabel}`):L('لا يمكن','N/A')}</td></tr>`;}).join('')}</tbody></table>
   <div class="inv-totals" id="retTotals" aria-live="polite"></div>
@@ -13917,8 +13992,8 @@ function snsReturnedFabricCuts(lines){
     if(!snsIsFabricCutReturn(line))continue;
     const source=findProduct(line.pid);
     if(upholsteryKind(source)!=='fabric'||!Number.isFinite(line.cost)||line.cost<0)return null;
-    const grouped=line.measure.mode==='fabric_cuts';
-    const length=grouped?upholsteryQty(source,line.measure.amount/100):line.ret;
+    const sized=line.measure.mode==='fabric_size',grouped=sized||line.measure.mode==='fabric_cuts';
+    const length=sized?snsFabricPieceQty(line.measure):grouped?upholsteryQty(source,line.measure.amount/100):line.ret;
     const count=grouped?Math.round(line.ret/length):1;
     if(!(length>0)||!Number.isSafeInteger(count)||count<1||
       (grouped&&(count>line.measure.count||Math.abs(count*length-line.ret)>0.0000005)))return null;
@@ -13930,14 +14005,15 @@ function snsReceiveFabricCuts(cuts,receipt,note){
   const stockItems=[];
   for(const {line,source,length,count} of cuts){
     const returned=receipt.items.find(item=>item.lineId===line.lineId);
+    const piece=line.measure?.mode==='fabric_size'?{width:line.measure.width,length:Number((line.measure.length*100).toPrecision(12))}:null;
     returned.remnantIds=[];
     for(let i=0;i<count;i++){
       const id=uid(),code='RET-'+id;
-      db.products.push({id,sku:code,name:L('قصّة مرتجعة','Returned cut')+' · '+source.name,cat:source.cat||'',
+      db.products.push({id,sku:code,name:L('قصّة مرتجعة','Returned cut')+' · '+source.name+(piece?' · '+piece.length+' × '+piece.width+' '+L('سم','cm'):''),cat:source.cat||'',
         itemType:'simple',unit:upholsteryUnit('fabric'),qty:0,bq:{},min:0,cost:line.cost,price:+source.price||0,
         ...(source.wholeSalePrice>0?{wholeSalePrice:source.wholeSalePrice}:{}),
-        upholstery:{...source.upholstery,roll:code},
-        sourceCut:{invoiceId:receipt.refId,receiptId:receipt.id,productId:source.id,lineId:line.lineId}});
+        upholstery:{...source.upholstery,roll:code,...(piece?{widthCm:line.measure.rollWidth}:{})},
+        sourceCut:{invoiceId:receipt.refId,receiptId:receipt.id,productId:source.id,lineId:line.lineId,...(piece||{})}});
       returned.remnantIds.push(id);
       stockItems.push({pid:id,qty:length});
     }
@@ -18659,7 +18735,7 @@ function snsCutAccess(write=false){
 function snsCutVisible(branch){return !!branch&&(!window._fatMyBranch||branch===window._fatMyBranch);}
 function snsCutSaleItems(sale){
   return (sale?.items||[]).map((line,index)=>({line,index})).filter(({line})=>
-    line.measure?.mode==='fabric_cuts'||(['size','piece','kg_size','finished'].includes(line.measure?.mode)&&
+    ['fabric_cuts','fabric_size'].includes(line.measure?.mode)||(['size','piece','kg_size','finished'].includes(line.measure?.mode)&&
       (line.measure.length>0||['round','semicircle'].includes(line.measure.shape))));
 }
 function snsCutSaleIssue(sale){
@@ -48179,9 +48255,11 @@ function snsReturnReversalPlan(r){
   const wh=snsReturnWarehouse(r),lines=[],need=new Map();let gross=0;
   for(const it of r.items||[]){
     const ids=it.remnantIds||[];
-    if(ids.length){const each=Math.round(it.qty/ids.length*1000)/1000;
-      for(const id of ids){const p=findProduct(id);if(!p)return {error:L('قصّة القماش المرتجعة اتمسحت','The returned cut was deleted')};
-        lines.push({pid:id,qty:each,price:+it.price||0,fabric:true});}}
+    if(ids.length){const each=Math.round(it.qty/ids.length*1000000)/1000000;
+      // r184: كل قطعة سطر لوحدها، فقروش التقريب بتتوزع عليهم والمجموع يفضل = قيمة السطر المرتجع بالظبط
+      const value=r2(it.qty*(+it.price||0)),upTo=n=>r2(value*n/ids.length);
+      for(const [n,id] of ids.entries()){const p=findProduct(id);if(!p)return {error:L('قصّة القماش المرتجعة اتمسحت','The returned cut was deleted')};
+        lines.push({pid:id,qty:each,price:r2(upTo(n+1)-upTo(n))/each,fabric:true});}}
     else{const p=findProduct(it.pid);if(!p)return {error:(it.name||'')+': '+L('الصنف مش موجود','item not found')};
       lines.push({pid:p.id,qty:+it.qty,price:+it.price||0,fabric:upholsteryKind(p)==='fabric'});}
   }
