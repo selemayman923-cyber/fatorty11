@@ -31,12 +31,9 @@ const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0
   await pay(A,'w',1000);await settle();
   const cashRows=A.call(()=>db.cash.length);
   const s1=sell(A,'w',4,'credit');await settle();
-  assert.equal(A.call(id=>db.sales.find(x=>x.id===id).dueAmount,s1),600,'the sale itself is saved as usual (no second write during checkout)');
+  // r183: المالك بيبيع آجل لعميل ليه رصيد مقدم → الفاتورة بتتقفل من الرصيد لوحدها بعد المزامنة (قبل كده كان لازم يدوس زرار)
   A.call(()=>{go('pos');const s=document.getElementById('posCustomer');s.value='w';s.dispatchEvent(new Event('change',{bubbles:true}));renderPosMemberCard();});
-  const hint=plain(A.call(()=>{const b=document.querySelector('[data-pos-credit-apply]');return b?{amount:+b.dataset.posCreditApply,button:!!b.querySelector('button')}:null;}));
-  assert.deepEqual(hint,{amount:600,button:true},'cashier screen: prepaid credit can settle 600');
-  A.call(()=>document.querySelector('[data-pos-credit-apply] button').click());await settle();
-  assert.equal(A.call(()=>document.querySelector('[data-pos-credit-apply]')),null,'hint gone');
+  assert.equal(A.call(()=>document.querySelector('[data-pos-credit-apply]')),null,'nothing left to press: it closed by itself');
   let inv=plain(A.call(id=>{const s=db.sales.find(x=>x.id===id);return {due:s.dueAmount,paid:s.paidAmount,fromCredit:s.creditApplied,total:s.total};},s1));
   assert.deepEqual(inv,{due:0,paid:600,fromCredit:600,total:600},'invoice closed from the advance');
   assert.equal(A.call(()=>findCustomer('w').balance),-400,'customer still has 400 credit');
@@ -51,7 +48,7 @@ const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0
   assert.match(A.call(()=>document.getElementById('toast')?.textContent||''),/عليها تحصيل/);
   assert.equal(A.call(()=>cashBalance()),cashNow);
   assert.match(A.call(id=>snsSaleCorrectionBlockers(db.sales.find(x=>x.id===id)).join(' '),s1),/اتقفل منها مبلغ من رصيد العميل المقدم/);
-  console.log('PASS owner credit sale to a workshop that paid in advance: the cashier screen offers to close it from the credit, one press closes it (balance −400 stays, no money moves, statement and server agree)');
+  console.log('PASS owner credit sale to a workshop that paid in advance closes from the credit by itself after sync (balance −400 stays, no money moves, statement and server agree)');
 
   // ٢) الكاشير بيبيع آجل لنفس الورشة → الفاتورة مفتوحة (الخادم مش بيسمح للكاشير)، والمالك بيقفلها من الكشف
   const C=createShopApp(pg,ids.cashier,'cashier');apps.push(C);C.day(day);C.online(true);await C.hydrateFromDatabase();

@@ -1160,6 +1160,11 @@ html[dir=ltr] .main .card .ic-bg {left:auto;right:12px}
 .sns-sale-preview {white-space:pre-line;font-variant-numeric:tabular-nums}
 .sns-stock-shortages {white-space:pre-line;margin:8px 0;padding:9px 12px;border-inline-start:3px solid var(--danger);font-variant-numeric:tabular-nums}
 .sns-stock-shortages[hidden],#up_pick_size_box label[hidden] {display:none}
+/* r183: الصندوق كان flex (من .hint) فاختيارات المخازن وزرار «اطلب من المخزن» اتزنقوا في عمود رفيع جنب النص — دلوقتي تحت النص بعرض الصندوق */
+.sns-stock-shortages:not([hidden]){display:block!important}
+.sns-stock-shortages>div{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#E3E7ED);white-space:normal}
+.sns-stock-shortages>div .btn{margin-inline-start:6px}
+@media (max-width:899px){.sns-stock-shortages>div .btn{min-height:44px}}
 #content #setTabBar {position:relative!important; top:auto!important;border:1px solid var(--line)!important;background:var(--panel)!important;box-shadow:none!important}
 #content .sns-settings-intro {margin-bottom:10px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 body.pos-pro .main .content {background:var(--bg)!important}
@@ -7522,7 +7527,7 @@ function posCheckout(){
     }
     // r121: البيعة الجاية بعد استبدال بتتربط بالمرتجع (نفس الزبون، وخلال نص ساعة)
     {const ex=window._snsExchange;if(ex&&db.returns.some(r=>r.id===ex.retId)&&(!ex.customerId||ex.customerId===rec.customerId)&&(!ex.at||Date.now()-ex.at<30*60000))rec.exchangeOf={retId:ex.retId,no:ex.no};}
-    snsPostInvoice(rec,'sale');db.sales.push(rec);window._snsExchange=null;/* r118: الاستبدال خلص */sourceQuotes.forEach(q=>{q.status='converted';});try{typeof fatEmit==='function'&&fatEmit('sale:completed',rec);}catch(_e){}saleStockOut(items,`بيع #${rec.no}`,rec.id);if(payMethod==='split'){if(splitCash>0)addCash('in',splitCash,`POS #${rec.no} · نقدي`,rec.id,'cash');if(splitCard>0)addCash('in',splitCard,`POS #${rec.no} · بطاقة`,rec.id,_splitAcct);}else if(paidNow>0){addCash('in',paidNow,`POS #${rec.no}`,rec.id,_payAcct);}if(dueNow>0&&party){rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=r2(rec.balanceBefore+dueNow);party.balance=(party.balance||0)+dueNow;}
+    snsPostInvoice(rec,'sale');db.sales.push(rec);window._snsExchange=null;/* r118: الاستبدال خلص */sourceQuotes.forEach(q=>{q.status='converted';});try{typeof fatEmit==='function'&&fatEmit('sale:completed',rec);}catch(_e){}saleStockOut(items,`بيع #${rec.no}`,rec.id);if(payMethod==='split'){if(splitCash>0)addCash('in',splitCash,`POS #${rec.no} · نقدي`,rec.id,'cash');if(splitCard>0)addCash('in',splitCard,`POS #${rec.no} · بطاقة`,rec.id,_splitAcct);}else if(paidNow>0){addCash('in',paidNow,`POS #${rec.no}`,rec.id,_payAcct);}if(dueNow>0&&party){rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=r2(rec.balanceBefore+dueNow);party.balance=(party.balance||0)+dueNow;}else if(party&&Math.abs(+party.balance||0)>0.009){/* r183: فاتورة كاش لعميل عليه قديم — يتطبع رصيده السابق عليها */rec.balanceBefore=r2(+party.balance||0);rec.balanceAfter=rec.balanceBefore;}
     if(_wal>0&&party){walletPush(party,'use',_wal,L('استخدام في فاتورة','Used on sale')+' #'+rec.no,rec.id);}
     if(_ptsU>0&&party){party.points=Math.max(0,(party.points||0)-_ptsU);}if(party)awardPoints(party,T.total);refProcess(party,rec);bumpOps();
     logAudit(L('بيع كاشير','POS sale'),`${invNo(rec)} — ${money(T.total)}`);try{if(typeof fatTrackEvent==='function')fatTrackEvent('sale',money(T.total));}catch(_e){}const savedSale=save();
@@ -12523,6 +12528,7 @@ function saveInvoice(next=''){if(!document.querySelector('#modalBg.open #inv_par
       addCash('in',paid,`بيع #${rec.no}`,rec.id,acct,date);
     }
     if(due>0&&party&&isSale){rec.balanceBefore=r2(Number(party.balance||0));rec.balanceAfter=r2(rec.balanceBefore+due);}
+    else if(party&&isSale&&Math.abs(Number(party.balance||0))>0.009){rec.balanceBefore=r2(Number(party.balance||0));rec.balanceAfter=rec.balanceBefore;} // r183: كاش لعميل عليه قديم
     if(due>0&&party)party.balance=r2(Number(party.balance||0)+due);
     if(party)awardPoints(party,T.total);bumpOps();const wasEdit=!!editSaleCtx;editSaleCtx=null;
     logAudit(wasEdit?L('تعديل فاتورة بيع','Edit sale'):L('فاتورة بيع','Sale invoice'),`${invNo(rec)} — ${money(T.total)}`);snsInvoiceDraftCommitted(rec,'sales');save();closeModal();go('sales');toast(wasEdit?L('تم تعديل الفاتورة','Invoice updated'):L('تم حفظ الفاتورة','Invoice saved'));viewInvoice('sale',rec.id);
@@ -12749,11 +12755,12 @@ function snsCreditInfo(s){
     :{key:'open',text:L('باقي','In')+' '+days+' '+L('يوم','days')};
   const installments=Array.isArray(s.installments)?s.installments:[];
   const fromCredit=r2(+s.creditApplied||0),paidOnIssue=snsPaidOnIssue(s),collected=r2(Math.max(0,paid-paidOnIssue-fromCredit));
-  const kind=paidOnIssue>0.009?L('فاتورة آجل جزئي','Part-credit invoice'):L('فاتورة آجل','Credit invoice');
+  const cashOnly=!['credit','partial'].includes(s.payMethod)&&due<=0.009&&fromCredit<=0.009;
+  const kind=cashOnly?L('فاتورة نقدي — حساب العميل','Cash invoice — customer account'):paidOnIssue>0.009?L('فاتورة آجل جزئي','Part-credit invoice'):L('فاتورة آجل','Credit invoice');
   const returned=r2((typeof snsInvoiceReturns==='function'?snsInvoiceReturns(s,'sale'):[]).reduce((sum,row)=>sum+(+row.total||0),0));
   return {paidOnIssue,collected,returned,customer,name:s.customerName||customer?.name||'',phone:customer?.phone||'',address:customer?.address||'',
     code:customer&&typeof snsPartyCode==='function'?snsPartyCode('customer',customer.id):'',
-    total,paid,due,before,after,now,days,status,kind,installments,fromCredit};
+    total,paid,due,before,after,now,days,status,kind,installments,fromCredit,cashOnly};
 }
 function snsCreditDocHtml(s){
   const c=snsCreditInfo(s);if(!c)return '';
@@ -12779,7 +12786,7 @@ function snsCreditDocHtml(s){
     ${c.installments.length?`<table class="sns-credit-inst"><thead><tr><th>${L('القسط','Instalment')}</th><th>${L('الميعاد','Due')}</th><th>${L('المبلغ','Amount')}</th><th>${L('الحالة','Status')}</th></tr></thead><tbody>
       ${c.installments.map((part,i)=>`<tr><td>${esc(String(part.no||i+1))}</td><td><bdi>${esc(dsp(part.dueDate||''))}</bdi></td><td class="t-num">${money(+part.amount||0)}</td><td>${part.paid?L('مدفوع','Paid'):(+part.paidAmt||0)>0?L('مدفوع منه','Paid')+' '+money(part.paidAmt):L('لسه','Open')}</td></tr>`).join('')}</tbody></table>`:''}
     ${snsInvoiceReceiptsHtml(s)}
-    <p class="sns-credit-terms">${esc(snsCreditTerms())}</p>
+    ${c.cashOnly?'':`<p class="sns-credit-terms">${esc(snsCreditTerms())}</p>`}
     <div class="sns-credit-sign">
       <div><span>${L('توقيع العميل / المستلم','Customer / receiver signature')}</span><i></i><small>${L('الاسم','Name')}: ..............................</small></div>
       <div><span>${L('توقيع البائع','Seller signature')}</span><i></i><small>${esc(snsCashierShown(s.cashier)||db.settings.company||'')}</small></div>
@@ -12795,7 +12802,7 @@ function snsCreditThermalHtml(s){
     ${row(L('المتبقي على الفاتورة','Remaining on invoice'),fmt(c.due))}
     ${c.after!=null?`<div class="rowf" style="font-weight:bold"><span>${L('إجمالي المستحق','Total owed')}</span><span>${fmt(c.after)}</span></div>`:''}
     ${s.dueDate?row(L('ميعاد السداد','Pay by'),esc(dsp(s.dueDate))):''}
-    <div class="muted" style="margin-top:4px">${esc(snsCreditTerms())}</div>
+    ${c.cashOnly?'':`<div class="muted" style="margin-top:4px">${esc(snsCreditTerms())}</div>`}
     <div style="margin-top:14px">${L('توقيع العميل','Customer signature')}: ____________</div>`;
 }
 function snsCreditWhatsAppLines(s){
@@ -23310,7 +23317,7 @@ function csvImportModal(){
   '<div class="modal-f"><button type="button" class="btn btn-ghost" onclick="closeModal()">'+L('إغلاق','Close')+'</button></div>');
   window._csvMode=isProduct?'products':(isSupplier?'suppliers':'customers');window._csvRows=null;}
 
-const SNS_RELEASE_ID='2026.12.25-r182';
+const SNS_RELEASE_ID='2026.12.25-r183';
 /* SNS_FINANCE_CORE_START */
 /* Pure validation rules. Embedded into index.html by tools/sync-finance-core.js. */
 (function(root){
@@ -50514,6 +50521,44 @@ function snsReversalCartProblem(){
   return '';
 }
 {const _snsRevCk=window.posCheckout;if(typeof _snsRevCk==='function')window.posCheckout=function(){const p=snsReversalCartProblem();if(p){toast(p,'err');return;}return _snsRevCk.apply(this,arguments);};}
+
+/* r183 (التقوى 31/12 — «رضا تبع عبده ورده» و«محمد مرسي الباز»): الرصيد الدائن كان بيتسجل على الحساب صح، بس الفواتير المفتوحة
+   بتفضل «باقي» لحد ما المالك يدوس «اقفلها من رصيدها» بإيده — فالفاتورة تقول باقي 800 والعميل عليه 425 بس، والكاشير ممكن يحصّل أكتر.
+   دلوقتي بعد بيع آجل لعميل أو مرتجع «على الحساب» الطرف بيدخل طابور، والطابور بيتنفذ بنفس «اقفلها من رصيدها» (الأقدم الأول)
+   بعد ما المزامنة تنجح والجهاز فاضي وأونلاين — نفس شرط الزرار اليدوي عشان جهازين مايقفلوش نفس الفاتورة مرتين. */
+window._snsCreditQueue=window._snsCreditQueue||new Set();
+function snsCreditQueueReady(){
+  if(!CURRENT_ORG)return true;
+  return !!(typeof V2_READY!=='undefined'&&V2_READY&&navigator.onLine&&!window._syncLock&&!V2_PENDING_BATCH&&!window._syncPending);
+}
+function snsRunCreditQueue(){
+  if(!window._snsCreditQueue.size||!snsOwnerBalanceTools()||!snsCreditQueueReady())return 0;
+  let total=0;const notes=[];
+  for(const key of [...window._snsCreditQueue]){
+    window._snsCreditQueue.delete(key);const i=key.indexOf('|'),kind=key.slice(0,i),id=key.slice(i+1);
+    try{const done=snsApplyPartyCredit(kind,id,{quiet:true});if(done>0){total=r2(total+done);const p=(kind==='customer'?db.customers:db.suppliers).find(x=>x.id===id);notes.push((p?.name||'')+' '+money(done));}}catch(e){console.warn('credit queue',e);}
+  }
+  if(total>0)toast(L('اتقفل من الرصيد الدائن:','Settled from credit:')+' '+notes.join('، '));
+  return total;
+}
+function snsQueueCreditApply(kind,id){if(!id)return;window._snsCreditQueue.add(kind+'|'+id);setTimeout(snsRunCreditQueue,0);}
+function snsQueueCreditFromNew(salesBefore,returnsBefore){
+  for(const s of (db.sales||[]).slice(salesBefore))if(s&&s.customerId&&!s.voided&&(+s.dueAmount||0)>0.009)snsQueueCreditApply('customer',s.customerId);
+  for(const r of (db.returns||[]).slice(returnsBefore)){
+    if(!r||r.mode!=='credit')continue;
+    const isSale=r.type!=='purchase';let id=r.partyId||'';
+    if(!id&&r.refId){const src=isSale?(db.sales||[]).find(x=>x.id===r.refId):(db.purchases||[]).find(x=>x.id===r.refId);id=isSale?(src?.customerId||''):(src?.supplierId||'');}
+    snsQueueCreditApply(isSale?'customer':'supplier',id);
+  }
+}
+for(const name of ['posCheckout','snsSaveFreeReturn','saveReturn']){
+  const orig=window[name];if(typeof orig!=='function'||orig._snsCreditWrapped)continue;
+  const w=function(){const sb=(db.sales||[]).length,rb=(db.returns||[]).length;const out=orig.apply(this,arguments);
+    const after=()=>{try{snsQueueCreditFromNew(sb,rb);}catch(e){console.warn('credit queue',e);}};
+    if(out&&typeof out.then==='function')return out.then(v=>{after();return v;},e=>{after();throw e;});after();return out;};
+  w._snsCreditWrapped=true;w._snsRevWrapped=orig._snsRevWrapped;window[name]=w;
+}
+{const _snsSyncCq=window.syncV2;if(typeof _snsSyncCq==='function'&&!_snsSyncCq._snsCreditWrapped){const w=async function(){const r=await _snsSyncCq.apply(this,arguments);setTimeout(snsRunCreditQueue,0);return r;};w._snsCreditWrapped=true;window.syncV2=w;}}
 setTimeout(snsProRefresh,0);
 
 </script>

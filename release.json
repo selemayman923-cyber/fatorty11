@@ -1,8 +1,8 @@
 {
-  "release": "2026.12.25-r182",
+  "release": "2026.12.25-r183",
   "sourceCommit": "dc06c9b94f50a63dca606b9564e8a23cb4865949",
-  "source": "User-supplied archive; local r182 round: Return-cancelling sale must match the return exactly; not a new Git commit",
-  "parentRelease": "r181",
+  "source": "User-supplied archive; local r183 round: Taqwa 2/1: auto-settle credit, old balance on cash invoices, shortage box layout; not a new Git commit",
+  "parentRelease": "r182",
   "parentArchiveSha256": "unrecorded",
   "files": 38
 }

@@ -142,7 +142,8 @@ test('each device prints its own invoice numbers (A-1, A-2) and they show everyw
   await expect(page.locator('#content')).not.toContainText('#A-2');
 
   const formatted=await page.evaluate(()=>{Object.assign(db.settings,{invNumOn:true,invPrefix:'NR',invYear:true,invPad:3});const s=db.sales.at(-1);return invNo(s);});
-  expect(formatted).toBe('NR-2026-A-002');
+  // r183: السنة من تاريخ البرنامج نفسه (كانت 2026 ثابتة ووقعت أول 2027)
+  expect(formatted).toBe(`NR-${await page.evaluate(()=>today().slice(0,4))}-A-002`);
 
   // تصحيح فاتورة مرحّلة: البديلة تاخد رقم جديد من نفس الجهاز، والأصلية تفضل بـA-2 وعليها «ملغية»
   await page.evaluate(async()=>{db.settings.invNumOn=false;await editSale(db.sales.at(-1).id);});

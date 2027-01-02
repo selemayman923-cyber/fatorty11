@@ -45,9 +45,9 @@ const plain=v=>JSON.parse(JSON.stringify(v));const r2=v=>Math.round(v*100)/100+0
   console.log('PASS owner: a paid invoice return «kept as credit» gives the workshop 150 on account, the drawer nets to zero, books are 4300 debit / 1300 credit, statement + day close + server agree');
 
   // ٢) الرصيد ده بيقفل فاتورتها الجاية (r125)
+  // r183: بيتقفل لوحده بعد المزامنة (مفيش زرار يتداس)
   const s2=sell(A,'w',1,'credit');await settle();
-  assert.equal(A.call(()=>snsPartyUnappliedCredit('customer',findCustomer('w'))),150);
-  A.call(()=>snsApplyPartyCredit('customer','w'));await settle();
+  assert.equal(A.call(()=>snsPartyUnappliedCredit('customer',findCustomer('w'))),0,'nothing left to settle by hand');
   assert.equal(A.call(id=>db.sales.find(x=>x.id===id).dueAmount,s2),0);assert.equal((await state()).bal,0);
   console.log('PASS the credit from the return settles the workshop\'s next credit invoice');
 

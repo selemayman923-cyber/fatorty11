@@ -120,14 +120,19 @@ test('every credit invoice shows the customer, previous balance, remaining, tota
   expect(errors).toEqual([]);
 });
 
-test('cash sales to a customer stay a plain invoice and the shop can write its own credit terms',async({page})=>{
+test('cash sales to a customer who owes from before show the old balance (no credit terms), and the shop can write its own credit terms',async({page})=>{
   const errors=await openShop(page);
   await page.locator('.pos-card[data-pid="m"]').click();
   await page.locator('#posCustSearch').fill('ورشة');await page.locator('.sns-finder-row').first().click();
   await page.locator('#posPay').selectOption('cash');
   await page.locator('#posCheckoutBtn').click();
   await expect(page.locator('#modal h3')).toContainText('فاتورة');
-  await expect(page.locator('#modal .sns-credit-doc')).toHaveCount(0);
+  // r183 (التقوى «مجابش انه عليه قديم»): الورشة عليها 300 قديم → الفاتورة النقدي بتطبع رصيدها السابق، من غير شروط الآجل
+  const doc=page.locator('#modal .sns-credit-doc');
+  await expect(doc).toHaveCount(1);
+  await expect(doc.locator('.sns-credit-row').filter({hasText:'الرصيد السابق'})).toContainText('300');
+  await expect(doc).toContainText('فاتورة نقدي');
+  await expect(page.locator('#modal .sns-credit-terms')).toHaveCount(0);
   await page.evaluate(()=>closeModal());
   await page.evaluate(()=>go('settings'));
   await page.evaluate(()=>{document.getElementById('s_credit_terms').value='السداد خلال 15 يوم من تاريخ الفاتورة.';saveBrand();go('pos');});

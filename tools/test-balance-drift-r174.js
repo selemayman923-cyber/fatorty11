@@ -16,7 +16,10 @@ const {ids,createAccountingDatabase}=require('./accounting-postgres-fixture');co
     const p=document.getElementById('posPay');p.value='credit';p.dispatchEvent(new Event('change',{bubbles:true}));posCheckout();try{closeModal();}catch(_){}},[cid,q]);
   // عمر: مقدم 1000 وبعدين فاتورة آجل 660 مش متقفلة من المقدم
   A.call(()=>{window.confirmBox=async()=>true;window.promptBox=async()=>'1000';});await A.evalJs(`snsSettleParty('sale','o')`);await settle();
+  // r183: الإصدار الجديد بيقفلها لوحده — هنا بنمثّل فاتورة جاية من إصدار قديم أو جهاز تاني (مااتقفلتش)
+  A.call(()=>{window._r174q=window.snsQueueCreditApply;window.snsQueueCreditApply=()=>{};});
   sell('o',2);await settle();
+  A.call(()=>{window.snsQueueCreditApply=window._r174q;});
   // مصطفى: فاتورتين آجل، والرصيد المحفوظ ناقص 330 (زي اللي حصل)
   sell('m',1);sell('m',2);await settle();A.call(()=>{findCustomer('m').balance-=330;save();});await settle();
   sell('k',1);await settle(); // كريم سليم
